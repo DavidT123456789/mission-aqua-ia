@@ -10,6 +10,10 @@ import {
   X,
   ShieldCheck,
   ChevronDown,
+  Users,
+  Timer,
+  Volume2,
+  PauseCircle,
 } from 'lucide-react';
 import Collapsible from './Collapsible';
 import {
@@ -29,6 +33,9 @@ import {
   resolveLevelRef,
   buildPrintableHtml,
   type SessionFormatId,
+  type SessionStep,
+  type KitTabId,
+  type QuickEssentialId,
   type LevelRefCode,
 } from '../utils/teacherKitData';
 
@@ -36,7 +43,64 @@ interface TeacherKitModalProps {
   onClose: () => void;
 }
 
-type KitTab = 'deroule' | 'programmes' | 'debat';
+const TABS: ReadonlyArray<{
+  id: KitTabId;
+  label: string;
+  mobileLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'deroule', label: 'Déroulé 1 h / 2 h', mobileLabel: 'Déroulé', icon: Clock },
+  { id: 'programmes', label: 'Programmes & Pix', mobileLabel: 'Programmes', icon: BookOpen },
+  { id: 'debat', label: 'Débat oral', mobileLabel: 'Débat', icon: MessageSquare },
+];
+
+const ESSENTIAL_ICONS: Record<QuickEssentialId, React.ComponentType<{ className?: string }>> = {
+  pairs: Users,
+  timer: Timer,
+  audio: Volume2,
+  save: PauseCircle,
+};
+
+function renderDurationEmphasis(text: string, keyPrefix: string): React.ReactNode {
+  return text.split(/(\b\d+\smin\b)/g).map((part, idx) =>
+    /^\d+\smin$/.test(part) ? (
+      <span key={`${keyPrefix}-${idx}`} className="font-medium text-slate-100">
+        {part}
+      </span>
+    ) : (
+      <React.Fragment key={`${keyPrefix}-${idx}`}>{part}</React.Fragment>
+    )
+  );
+}
+
+function renderStepDetail(
+  step: SessionStep,
+  onOpenTab: (tab: KitTabId) => void
+): React.ReactNode {
+  if (!step.tabLink) {
+    return renderDurationEmphasis(step.detail, 'd');
+  }
+  const { tab, matchText } = step.tabLink;
+  const idx = step.detail.indexOf(matchText);
+  if (idx === -1) {
+    return renderDurationEmphasis(step.detail, 'd');
+  }
+  const before = step.detail.slice(0, idx);
+  const after = step.detail.slice(idx + matchText.length);
+  return (
+    <>
+      {renderDurationEmphasis(before, 'b')}
+      <button
+        type="button"
+        onClick={() => onOpenTab(tab)}
+        className="text-indigo-300 hover:text-indigo-200 underline decoration-indigo-400/50 underline-offset-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-indigo-400 rounded-sm"
+      >
+        {matchText}
+      </button>
+      {renderDurationEmphasis(after, 'a')}
+    </>
+  );
+}
 
 /**
  * Interactive portal tooltip for level codes (e.g. N9, Bonus 1).
@@ -215,20 +279,71 @@ function LevelRefTooltip({ code }: { code: LevelRefCode }) {
   );
 }
 
+function LevelRefList({
+  refs,
+  ariaLabel,
+  className = 'flex flex-wrap items-center gap-1 shrink-0',
+}: {
+  refs: LevelRefCode[];
+  ariaLabel: string;
+  className?: string;
+}) {
+  return (
+    <div className={className} aria-label={ariaLabel}>
+      {refs.map((ref, idx) => (
+        <React.Fragment key={ref}>
+          {idx > 0 && (
+            <span className="text-slate-600 text-[10px] select-none" aria-hidden="true">
+              ·
+            </span>
+          )}
+          <LevelRefTooltip code={ref} />
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
 export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
-  const [activeTab, setActiveTab] = useState<KitTab>('deroule');
+  const [activeTab, setActiveTab] = useState<KitTabId>('deroule');
   const [sessionFormat, setSessionFormat] = useState<SessionFormatId>('two_sessions');
   const [openGuideId, setOpenGuideId] = useState<string | null>(null);
   const [openCurriculumIds, setOpenCurriculumIds] = useState<string[]>([]);
   const [isBridgesOpen, setIsBridgesOpen] = useState(false);
   const [openDebateIds, setOpenDebateIds] = useState<string[]>([]);
+  const [canScrollDown, setCanScrollDown] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
-  const handleTabChange = (tab: KitTab) => {
+  const updateScrollFade = useCallback(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    setCanScrollDown(el.scrollHeight - el.scrollTop - el.clientHeight > 6);
+  }, []);
+
+  useEffect(() => {
+    updateScrollFade();
+    const bodyEl = bodyRef.current;
+    const contentEl = contentRef.current;
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollFade) : null;
+    if (resizeObserver) {
+      if (bodyEl) resizeObserver.observe(bodyEl);
+      if (contentEl) resizeObserver.observe(contentEl);
+    }
+    window.addEventListener('resize', updateScrollFade);
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', updateScrollFade);
+    };
+  }, [updateScrollFade]);
+
+  const handleTabChange = (tab: KitTabId) => {
     setActiveTab(tab);
     if (bodyRef.current) {
       bodyRef.current.scrollTop = 0;
     }
+    requestAnimationFrame(updateScrollFade);
   };
 
   const currentPlan = SESSION_PLANS[sessionFormat];
@@ -256,7 +371,15 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
     iframe.style.border = '0';
     document.body.appendChild(iframe);
 
+    let cleanedUp = false;
+    let printTimer: number | undefined;
+    let fallbackTimer: number | undefined;
+
     const cleanup = () => {
+      if (cleanedUp) return;
+      cleanedUp = true;
+      if (printTimer !== undefined) window.clearTimeout(printTimer);
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
       if (iframe.parentNode) {
         iframe.parentNode.removeChild(iframe);
       }
@@ -274,7 +397,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
 
     const win = iframe.contentWindow;
     win.onafterprint = cleanup;
-    setTimeout(() => {
+    printTimer = window.setTimeout(() => {
       try {
         win.focus();
         win.print();
@@ -283,7 +406,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
       }
     }, 120);
     // Filet de sécurité si onafterprint n'est pas déclenché par le navigateur
-    setTimeout(cleanup, 60000);
+    fallbackTimer = window.setTimeout(cleanup, 60000);
   };
 
   return (
@@ -347,13 +470,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
           role="tablist"
           aria-label="Sections du kit enseignant"
         >
-          {(
-            [
-              { id: 'deroule' as const, label: 'Déroulé 1 h / 2 h', mobileLabel: 'Déroulé', icon: Clock },
-              { id: 'programmes' as const, label: 'Programmes & Pix', mobileLabel: 'Programmes', icon: BookOpen },
-              { id: 'debat' as const, label: 'Débat oral', mobileLabel: 'Débat', icon: MessageSquare },
-            ]
-          ).map((tab) => {
+          {TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -388,7 +505,13 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
         </div>
 
         {/* Body */}
-        <div ref={bodyRef} className="px-4 sm:px-6 py-3.5 overflow-y-auto overscroll-contain flex-1">
+        <div className="relative flex-1 min-h-0 flex flex-col">
+          <div
+            ref={bodyRef}
+            onScroll={updateScrollFade}
+            className="px-4 sm:px-6 py-3.5 overflow-y-auto overscroll-contain flex-1"
+          >
+            <div ref={contentRef}>
             {/* TAB 1: DÉROULÉ */}
             {activeTab === 'deroule' && (
               <motion.div
@@ -437,15 +560,17 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                       })}
                     </div>
                     <span className="text-xs text-slate-400">
-                      {currentPlan.recommended && currentPlan.subtitle.startsWith('Recommandé · ') ? (
-                        <>
-                          <span className="text-emerald-300/90 font-medium">Recommandé</span>
-                          {' · '}
-                          {currentPlan.subtitle.slice('Recommandé · '.length)}
-                        </>
-                      ) : (
-                        currentPlan.subtitle
-                      )}
+                      <span
+                        className={
+                          currentPlan.recommended
+                            ? 'text-emerald-300/90 font-medium'
+                            : 'text-slate-200 font-medium'
+                        }
+                      >
+                        {currentPlan.subtitleLead}
+                      </span>
+                      {' · '}
+                      {currentPlan.subtitleDetail}
                     </span>
                   </div>
 
@@ -456,7 +581,11 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                           key={step.duration}
                           className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4"
                         >
-                          <span className="font-mono text-xs font-semibold text-cyan-300 tabular-nums sm:w-32 shrink-0">
+                          <span
+                            className={`font-mono text-xs font-semibold text-cyan-300 tabular-nums shrink-0 ${
+                              sessionFormat === 'one_session' ? 'sm:w-16' : 'sm:w-32'
+                            }`}
+                          >
                             {step.duration}
                           </span>
                           <div className="space-y-0.5 min-w-0">
@@ -464,7 +593,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                               {step.label}
                             </div>
                             <p className="text-xs text-slate-300 leading-relaxed">
-                              {step.detail}
+                              {renderStepDetail(step, handleTabChange)}
                             </p>
                           </div>
                         </div>
@@ -478,29 +607,35 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
 
                 {/* 4 Scannable Classroom Essentials */}
                 <section className="space-y-2">
-                  <h3 className="text-xs font-semibold text-slate-300">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     L’essentiel en classe
                   </h3>
                   <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5 pt-2 border-t border-white/[0.08]">
-                    {QUICK_ESSENTIALS.map((item) => (
-                      <div key={item.id} className="space-y-0.5">
-                        <div className="text-xs font-semibold text-white">
-                          {item.title}
+                    {QUICK_ESSENTIALS.map((item) => {
+                      const EssentialIcon = ESSENTIAL_ICONS[item.id];
+                      return (
+                        <div key={item.id} className="space-y-0.5">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                            {EssentialIcon && (
+                              <EssentialIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                            )}
+                            <span>{item.title}</span>
+                          </div>
+                          <p className="text-xs text-slate-400 leading-relaxed">
+                            {item.summary}
+                          </p>
                         </div>
-                        <p className="text-xs text-slate-400 leading-relaxed">
-                          {item.summary}
-                        </p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </section>
 
                 {/* Progressive Disclosure Accordions */}
-                <section className="space-y-2">
-                  <h3 className="text-xs font-semibold text-slate-300">
+                <section className="space-y-2 pb-1">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Pour aller plus loin
                   </h3>
-                  <div className="rounded-xl border border-white/10 bg-slate-950/40 divide-y divide-white/[0.06]">
+                  <div className="rounded-xl border border-white/10 bg-slate-950/40 divide-y divide-white/[0.06] overflow-hidden">
                     {CLASSROOM_GUIDES.map((guide) => {
                       const isOpen = openGuideId === guide.id;
                       return (
@@ -572,7 +707,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 </p>
 
                 {/* Core Technologie Cycle 4 + Pix */}
-                <div className="rounded-xl border border-white/10 bg-slate-950/45 divide-y divide-white/[0.06]">
+                <div className="rounded-xl border border-white/10 bg-slate-950/45 divide-y divide-white/[0.06] overflow-hidden">
                   {TECHNO_CURRICULUM_ROWS.map((row) => {
                     const isOpen = openCurriculumIds.includes(row.id);
                     return (
@@ -599,21 +734,11 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                             </div>
                           </button>
 
-                          <div
+                          <LevelRefList
+                            refs={row.levelRefs}
+                            ariaLabel={`Niveaux associés pour ${row.title}`}
                             className="flex flex-wrap items-center gap-1 pl-6 sm:pl-0 shrink-0"
-                            aria-label={`Niveaux associés pour ${row.title}`}
-                          >
-                            {row.levelRefs.map((ref, idx) => (
-                              <React.Fragment key={ref}>
-                                {idx > 0 && (
-                                  <span className="text-slate-600 text-[10px] select-none" aria-hidden="true">
-                                    ·
-                                  </span>
-                                )}
-                                <LevelRefTooltip code={ref} />
-                              </React.Fragment>
-                            ))}
-                          </div>
+                          />
                         </div>
 
                         <Collapsible
@@ -679,21 +804,10 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                               {bridge.summary}
                             </p>
                           </div>
-                          <div
-                            className="flex flex-wrap items-center gap-1 shrink-0"
-                            aria-label={`Niveaux liés pour ${bridge.discipline}`}
-                          >
-                            {bridge.levelRefs.map((ref, idx) => (
-                              <React.Fragment key={ref}>
-                                {idx > 0 && (
-                                  <span className="text-slate-600 text-[10px] select-none" aria-hidden="true">
-                                    ·
-                                  </span>
-                                )}
-                                <LevelRefTooltip code={ref} />
-                              </React.Fragment>
-                            ))}
-                          </div>
+                          <LevelRefList
+                            refs={bridge.levelRefs}
+                            ariaLabel={`Niveaux liés pour ${bridge.discipline}`}
+                          />
                         </div>
                       ))}
                     </div>
@@ -744,21 +858,11 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                               </span>
                             </div>
 
-                            <div
+                            <LevelRefList
+                              refs={item.levelRefs}
+                              ariaLabel={`Niveaux liés : ${item.tag}`}
                               className="flex items-center gap-1"
-                              aria-label={`Niveaux liés : ${item.tag}`}
-                            >
-                              {item.levelRefs.map((ref, refIdx) => (
-                                <React.Fragment key={ref}>
-                                  {refIdx > 0 && (
-                                    <span className="text-slate-600 text-[10px] select-none" aria-hidden="true">
-                                      ·
-                                    </span>
-                                  )}
-                                  <LevelRefTooltip code={ref} />
-                                </React.Fragment>
-                              ))}
-                            </div>
+                            />
                           </div>
 
                           <p className="text-sm sm:text-[15px] font-semibold text-white leading-snug">
@@ -801,6 +905,14 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 </div>
               </motion.div>
             )}
+            </div>
+          </div>
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-slate-900 via-slate-900/60 to-transparent transition-opacity duration-200 ${
+              canScrollDown ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
         </div>
 
         {/* Footer */}

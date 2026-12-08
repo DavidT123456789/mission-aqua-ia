@@ -86,6 +86,18 @@ test('session plans and essentials stay concise and synchronized', () => {
   assert.equal(SESSION_PLANS.one_session.steps.length, 3);
   assert.equal(QUICK_ESSENTIALS.length, 4);
   assert.equal(CLASSROOM_GUIDES.length, 3);
+
+  for (const plan of Object.values(SESSION_PLANS)) {
+    assert.ok(plan.subtitleLead.length > 0 && plan.subtitleDetail.length > 0);
+    for (const step of plan.steps) {
+      if (step.tabLink) {
+        assert.ok(
+          step.detail.includes(step.tabLink.matchText),
+          `Step "${step.label}" detail must contain tabLink matchText "${step.tabLink.matchText}"`
+        );
+      }
+    }
+  }
 });
 
 test('escapeHtml escapes HTML special characters', () => {

@@ -8,25 +8,32 @@ import {
 } from '../constants';
 
 export type SessionFormatId = 'two_sessions' | 'one_session';
+export type KitTabId = 'deroule' | 'programmes' | 'debat';
+export type QuickEssentialId = 'pairs' | 'timer' | 'audio' | 'save';
 
 export interface SessionStep {
   duration: string;
   label: string;
   detail: string;
+  tabLink?: {
+    tab: KitTabId;
+    matchText: string;
+  };
 }
 
 export interface SessionPlan {
   id: SessionFormatId;
   tabLabel: string;
   title: string;
-  subtitle: string;
+  subtitleLead: string;
+  subtitleDetail: string;
   recommended?: boolean;
   steps: SessionStep[];
   footnote: string;
 }
 
 export interface QuickEssential {
-  id: string;
+  id: QuickEssentialId;
   title: string;
   summary: string;
 }
@@ -133,7 +140,8 @@ export const SESSION_PLANS: Record<SessionFormatId, SessionPlan> = {
     id: 'two_sessions',
     tabLabel: '2 séances (2 × 55 min)',
     title: 'Parcours complet en 2 séances',
-    subtitle: 'Recommandé · 55 à 75 min de jeu + débat approfondi',
+    subtitleLead: 'Recommandé',
+    subtitleDetail: '55 à 75 min de jeu + débat approfondi',
     recommended: true,
     steps: [
       {
@@ -156,7 +164,8 @@ export const SESSION_PLANS: Record<SessionFormatId, SessionPlan> = {
     id: 'one_session',
     tabLabel: '1 séance (55 min)',
     title: 'Format express en 1 séance',
-    subtitle: 'Découverte ciblée · Actes I & II + débrief rapide',
+    subtitleLead: 'Découverte ciblée',
+    subtitleDetail: 'Actes I & II + débrief rapide',
     steps: [
       {
         duration: '5 min',
@@ -171,11 +180,15 @@ export const SESSION_PLANS: Record<SessionFormatId, SessionPlan> = {
       {
         duration: '10 min',
         label: 'Débrief oral collectif',
-        detail: 'Animer 2 questions « Dès 1 h » (onglet Débat) pour formaliser les notions clés.',
+        detail: 'Animer 2 questions « Dès 1 h » (onglet Débat oral) pour formaliser les notions clés.',
+        tabLink: {
+          tab: 'debat',
+          matchText: 'onglet Débat oral',
+        },
       },
     ],
     footnote:
-      'Prolongement optionnel : le Niveau 13 (Innovation Lab, chrono en pause) peut être repris en atelier court.',
+      'Prolongement optionnel : le Niveau 13 (Innovation Lab) peut être lancé directement en atelier court via le Mode Enseignant.',
   },
 };
 
