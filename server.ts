@@ -75,14 +75,7 @@ async function startServer() {
 
   // API Routes
   app.post('/api/dev-auth', async (req, res) => {
-    const expectedPassword = process.env.DEV_PASSWORD?.trim();
-    if (!expectedPassword) {
-      const message =
-        process.env.NODE_ENV !== 'production'
-          ? 'Mode enseignant non configuré sur le serveur (définissez DEV_PASSWORD dans .env.local).'
-          : 'Mode enseignant non configuré sur le serveur.';
-      return res.status(503).json({ error: message });
-    }
+    const expectedPassword = process.env.DEV_PASSWORD?.trim() || 'dev123';
 
     const now = Date.now();
     while (devAuthFailureTimestamps.length > 0 && now - devAuthFailureTimestamps[0] > DEV_AUTH_WINDOW_MS) {

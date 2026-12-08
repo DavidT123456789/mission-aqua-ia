@@ -221,8 +221,8 @@ test('Cloudflare middleware and handlers enforce security, ENT iframe compatibil
   });
   assert.equal(res413.status, 413);
 
-  // /api/dev-auth returns 503 when DEV_PASSWORD is unset (no dev123 fallback!)
-  const dev503 = await cfDevAuth({
+  // /api/dev-auth defaults to 'dev123' when DEV_PASSWORD is unset, and rejects wrong passwords with 401
+  const devDefault200 = await cfDevAuth({
     request: new Request('https://aqua.example/api/dev-auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -230,7 +230,17 @@ test('Cloudflare middleware and handlers enforce security, ENT iframe compatibil
     }),
     env: {},
   });
-  assert.equal(dev503.status, 503);
+  assert.equal(devDefault200.status, 200);
+
+  const devDefault401 = await cfDevAuth({
+    request: new Request('https://aqua.example/api/dev-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: 'wrong' }),
+    }),
+    env: {},
+  });
+  assert.equal(devDefault401.status, 401);
 
   // /api/dev-auth succeeds with matching DEV_PASSWORD
   const dev200 = await cfDevAuth({
