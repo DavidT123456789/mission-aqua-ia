@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { X, Check } from 'lucide-react';
 import { TERM_DISCOVERY_DELAY_MS, TERM_DISCOVERY_POINTS } from '../constants';
 import { useNaiaHints } from './NaiaContext';
+import { safeGetItem } from '../utils/safeStorage';
 import { EASE_OUT_EXPO, EASE_IN_OUT, SPRING_SNAPPY } from '../utils/motion';
 
 
@@ -77,7 +78,7 @@ export const TERMS_DICTIONARY: Record<string, { title: string; definition: strin
     definition: 'Mémoire ultra-rapide qui stocke temporairement les données en cours de traitement. Une barrette défaillante provoque des plantages.'
   },
   'DEEE': {
-    title: 'Déchets Électriques et Électroniques',
+    title: "Déchets d'Équipements Électriques et Électroniques",
     definition: 'Filière de recyclage spécialisée qui dépollue les composants hors service (métaux lourds) et récupère l\'or, le cuivre ou les terres rares.'
   },
   'Eau virtuelle': {
@@ -114,7 +115,7 @@ export default function TechTerm({ term, children, className = '' }: TechTermPro
   const info = TERMS_DICTIONARY[term] || { title: term, definition: 'Terme technique lié à l\'IA ou à l\'écologie.' };
 
   useEffect(() => {
-    const saved = localStorage.getItem('hydrosave_progress');
+    const saved = safeGetItem('hydrosave_progress');
     if (saved) {
       try {
         const state = JSON.parse(saved);

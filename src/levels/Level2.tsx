@@ -123,7 +123,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
       <div className="space-y-4 text-slate-300">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Valve Manifold Controls */}
-          <div className="lg:col-span-7 relative p-5 sm:p-6 bg-slate-950/90 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between gap-5">
+          <div className="lg:col-span-7 relative p-3 sm:p-6 bg-slate-950/90 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between gap-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
               <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
                 Circuit de refroidissement
@@ -163,7 +163,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
               </div>
 
               {/* 5 Parallel Branches */}
-              <div className="grid grid-cols-5 gap-1.5 sm:gap-3 px-1 sm:px-2">
+              <div className="grid grid-cols-5 gap-1 sm:gap-3 px-0.5 sm:px-2">
                 {VALVES.map((valve) => {
                   const isActive = activeValves.includes(valve.id);
                   const isPressurized = measuredFlow !== null;
@@ -171,7 +171,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
                   const flowDuration = isPressurized ? baseDuration * 0.72 : baseDuration * 1.15;
 
                   return (
-                    <div key={valve.id} className="flex flex-col items-center">
+                    <div key={valve.id} className="flex flex-col items-center min-w-0">
                       {/* Top Junction Flange */}
                       <div className={`h-1.5 ${valve.flangeClass} bg-gradient-to-b from-slate-500 via-slate-600 to-slate-800 border border-slate-500/70 rounded-sm -mt-px z-10 shadow-sm`} />
 
@@ -199,7 +199,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
                         onClick={() => toggleValve(valve.id)}
                         aria-pressed={isActive}
                         aria-label={`Vanne ${valve.id}, débit ${valve.flow} litres par seconde. ${isActive ? 'Actuellement ouverte' : 'Actuellement fermée'}`}
-                        className={`relative w-14 h-14 sm:w-[82px] sm:h-[82px] rounded-full border-[3px] flex flex-col items-center justify-center transition-all duration-200 overflow-hidden group z-10 -my-1 ${
+                        className={`relative w-full max-w-[54px] sm:max-w-[82px] aspect-square rounded-full border-2 sm:border-[3px] flex flex-col items-center justify-center transition-all duration-200 overflow-hidden group z-10 -my-1 ${
                           isActive
                             ? 'bg-gradient-to-b from-cyan-950/95 to-slate-950 border-cyan-400 text-cyan-100 shadow-[inset_0_2px_6px_rgba(34,211,238,0.16),inset_0_-4px_8px_rgba(2,6,23,0.6),0_0_16px_rgba(34,211,238,0.14)] hover:border-cyan-300 hover:shadow-[inset_0_2px_6px_rgba(34,211,238,0.22),0_0_20px_rgba(34,211,238,0.3)]'
                             : 'bg-gradient-to-b from-slate-800/90 to-slate-950 border-slate-700 text-slate-500 shadow-[inset_0_2px_4px_rgba(255,255,255,0.05),inset_0_-4px_8px_rgba(2,6,23,0.6)] hover:border-slate-500 hover:shadow-[0_0_14px_rgba(148,163,184,0.18)]'
@@ -219,25 +219,25 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
                           transition={{ type: 'spring', stiffness: 260, damping: 22 }}
                           className="absolute inset-0 pointer-events-none"
                         >
-                          <span className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 sm:w-1.5 h-2.5 sm:h-3 rounded-r-full transition-colors duration-200 ${
+                          <span className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 sm:w-1.5 h-2 sm:h-3 rounded-r-full transition-colors duration-200 ${
                             isActive ? 'bg-cyan-400/80' : 'bg-red-500/85'
                           }`} />
-                          <span className={`absolute right-0 top-1/2 -translate-y-1/2 w-1 sm:w-1.5 h-2.5 sm:h-3 rounded-l-full transition-colors duration-200 ${
+                          <span className={`absolute right-0 top-1/2 -translate-y-1/2 w-1 sm:w-1.5 h-2 sm:h-3 rounded-l-full transition-colors duration-200 ${
                             isActive ? 'bg-cyan-400/80' : 'bg-red-500/85'
                           }`} />
                         </motion.div>
 
-                        <span className={`font-black font-mono tabular-nums text-[15px] sm:text-[22px] leading-none relative z-10 transition-colors duration-200 ${
+                        <span className={`font-black font-mono tabular-nums text-[13px] sm:text-[22px] leading-none relative z-10 transition-colors duration-200 ${
                           isActive ? 'text-cyan-100' : 'text-slate-400'
                         }`}>
                           {valve.flow}
                         </span>
-                        <span className={`text-[9px] sm:text-[10px] font-bold tracking-wider leading-none mt-0.5 relative z-10 ${
+                        <span className={`text-[8px] sm:text-[10px] font-bold tracking-wider leading-none mt-0.5 relative z-10 ${
                           isActive ? 'text-cyan-300/80' : 'text-slate-500'
                         }`}>
                           L/s
                         </span>
-                        <span className={`mt-1 px-1.5 py-[2px] rounded-full text-[8px] sm:text-[9px] font-black uppercase tracking-wider leading-none relative z-10 transition-colors duration-200 ${
+                        <span className={`mt-0.5 sm:mt-1 px-1 sm:px-1.5 py-[1.5px] sm:py-[2px] rounded-full text-[7px] sm:text-[9px] font-black uppercase tracking-wider leading-none relative z-10 transition-colors duration-200 ${
                           isActive
                             ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/35'
                             : 'bg-red-500/15 text-red-400 border border-red-500/35'

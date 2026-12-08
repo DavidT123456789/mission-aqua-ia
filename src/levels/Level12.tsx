@@ -62,37 +62,38 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
 
   const checkAnswer = () => {
     if (isOverWater) {
-      triggerError(`BUDGET EAU DÉPASSÉ (${totalWaterUsed} / ${WATER_BUDGET_MAX} U) : les réserves locales s'épuisent !`);
+      triggerError(`Budget eau dépassé (${totalWaterUsed} / ${WATER_BUDGET_MAX} U) : les réserves locales s'épuisent !`);
       return;
     }
 
     if (isOverPower) {
-      triggerError(`SURCHARGE ÉLECTRIQUE (${totalPowerMw} / ${POWER_BUDGET_MAX_MW} MW) : les usages gourmands en MW font disjoncter le réseau !`);
+      const formattedPower = totalPowerMw.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+      triggerError(`Surcharge électrique (${formattedPower} / ${POWER_BUDGET_MAX_MW} MW) : les usages gourmands en MW font disjoncter le réseau !`);
       return;
     }
 
     if (allocations.citizen < 10) {
-      triggerError("RUPTURE DE SERVICE PUBLIC : les écoles, mairies et plateformes citoyennes ont besoin d'au moins 10 U.");
+      triggerError("Rupture de service public : les écoles, mairies et plateformes citoyennes ont besoin d'au moins 10 U.");
       return;
     }
 
     if (allocations.citizen > 15) {
-      triggerError("SURCONSOMMATION NUMÉRIQUE : limitez les services citoyens & culture à 15 U max (pas de streaming 4K superflu).");
+      triggerError("Surconsommation numérique : limitez les services citoyens & culture à 15 U max (pas de streaming 4K superflu).");
       return;
     }
 
-    if (allocations.ads > 5) {
-      triggerError("GASPILLAGE PUBLICITAIRE : le ciblage publicitaire (2,5 MW/U) doit être bridé à 5 U maximum.");
+    if (allocations.ads > 0) {
+      triggerError("Gaspillage publicitaire : le ciblage publicitaire (2,5 MW/U) doit être coupé à 0 U.");
       return;
     }
 
     if (allocations.climate < 35 || allocations.water < 40) {
-      triggerError("SEUILS VITAUX NON ATTEINTS : garantissez au moins 35 U pour le Climat et 40 U pour les Réseaux d'eau.");
+      triggerError("Seuils vitaux non atteints : garantissez au moins 35 U pour le Climat et 40 U pour les Réseaux d'eau.");
       return;
     }
 
     if (allocations.climate + allocations.water < 85) {
-      triggerError("IMPACT PLANÉTAIRE INSUFFISANT : Climat + Réseaux d'eau doivent cumuler au moins 85 U pour stabiliser le territoire.");
+      triggerError("Impact planétaire insuffisant : Climat + Réseaux d'eau doivent cumuler au moins 85 U pour stabiliser le territoire.");
       return;
     }
 
@@ -130,7 +131,7 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
           label: 'HYDRA · RÉPARTITEUR',
           message: "Module AQUA-FARM intégré. Répartiteur maître ouvert pour l'arbitrage Eau / Énergie / Utilité.",
         }}
-        objective="Équilibrez le répartiteur maître en respectant les 4 seuils :"
+        objective="Équilibrez le répartiteur maître en respectant les 5 seuils :"
         objectiveChips={
           <>
             <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.09] text-[11px] text-slate-200 font-semibold font-mono tabular-nums">
@@ -144,6 +145,9 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
             </span>
             <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.09] text-[11px] text-slate-200 font-semibold font-mono tabular-nums">
               Climat + Réseaux ≥ 85 U
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.09] text-[11px] text-slate-200 font-semibold font-mono tabular-nums">
+              Pub 0 U
             </span>
           </>
         }
@@ -274,8 +278,8 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
               rangeHex: '#eab308',
               zoneClass: 'bg-yellow-500/55',
               zoneStart: 0,
-              zoneWidth: 5,
-              targetLabel: <>Max toléré : <strong className="text-slate-200">≤ 5 U</strong></>,
+              zoneWidth: 2,
+              targetLabel: <>Couper la pub : <strong className="text-slate-200">0 U</strong></>,
               powerLabel: <span className="font-mono text-amber-400">2,5 MW / U (énergivore)</span>,
             },
           ]).map((sector) => {
@@ -363,7 +367,7 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
           {isSuccess && (
             <LevelSuccessCard
               title="ÉQUILIBRE RESTAURÉ : RÉPARTITEUR VERROUILLÉ"
-              description={`Vous avez réussi un arbitrage réaliste (${totalWaterUsed} U d'eau, ${totalPowerMw} MW) : couper les calculs publicitaires énergivores permet de préserver les services citoyens essentiels tout en finançant massivement le climat et la gestion de l'eau ! Dernière étape : concevoir votre propre éco-innovation.`}
+              description={`Vous avez réussi un arbitrage réaliste (${totalWaterUsed} U d'eau, ${totalPowerMw.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MW) : couper les calculs publicitaires énergivores permet de préserver les services citoyens essentiels tout en finançant massivement le climat et la gestion de l'eau ! Dernière étape : concevoir votre propre éco-innovation.`}
               buttonLabel="ENTRER DANS L'INNOVATION LAB (NIVEAU FINAL)"
               onContinue={onComplete}
             />

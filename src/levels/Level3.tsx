@@ -482,7 +482,11 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
 
             <div className="rounded-xl border border-white/10 bg-slate-950/75 overflow-hidden divide-y divide-white/[0.06]">
               {/* Compact Column Header */}
-              <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-2 bg-slate-900/80 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+              <div className="flex sm:hidden items-center justify-between gap-2 px-3 py-2 bg-slate-900/80 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                <span>Capteur · Secteur</span>
+                <span>Pression · Débit 03h</span>
+              </div>
+              <div className="hidden sm:grid sm:grid-cols-[1fr_auto_auto] gap-3 px-3 py-2 bg-slate-900/80 text-[10px] font-mono uppercase tracking-wider text-slate-400">
                 <span>Capteur · Secteur</span>
                 <span className="w-16 text-right">Pression</span>
                 <span className="w-20 text-right">Débit 03h</span>
@@ -514,9 +518,9 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
                               : 'hover:bg-slate-900/70'
                     }`}
                   >
-                    <div className="grid grid-cols-[1fr_auto_auto] items-center gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                    <div className="flex flex-col gap-2 sm:grid sm:grid-cols-[1fr_auto_auto] sm:items-center sm:gap-3">
+                      <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                        <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 sm:mt-0 ${
                           isAnomaly && isActive
                             ? 'bg-amber-500 text-slate-900'
                             : isAnomaly && isSuccess
@@ -531,9 +535,9 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
                         }`}>
                           {sensor.id}
                         </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs sm:text-[13px] font-semibold text-white truncate">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs sm:text-[13px] font-semibold text-white leading-tight">
                               {sensor.location}
                             </span>
                             {isFailed && (
@@ -548,21 +552,21 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
                             )}
                             {isAnomaly && isSuccess && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
                           </div>
-                          <div className="text-[11px] text-slate-400 truncate">
+                          <div className="text-[11px] text-slate-400 whitespace-normal leading-snug mt-0.5">
                             {isScanned ? sensor.note : 'Cliquer pour lancer le scan'}
                           </div>
                         </div>
                       </div>
 
                       {!isScanned ? (
-                        <div className="col-span-2 flex justify-end">
+                        <div className="pl-8 sm:pl-0 sm:col-span-2 flex justify-start sm:justify-end">
                           <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase text-cyan-400/90 bg-cyan-950/40 border border-cyan-500/25 px-2 py-0.5 rounded-full">
                             <Radar className="w-3 h-3" /> Scanner
                           </span>
                         </div>
                       ) : (
-                        <>
-                          <span className={`w-16 text-right font-mono text-xs sm:text-[13px] font-bold tabular-nums ${
+                        <div className="pl-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 sm:contents">
+                          <span className={`sm:w-16 sm:text-right font-mono text-xs sm:text-[13px] font-bold tabular-nums whitespace-nowrap ${
                             isFailed
                               ? 'text-red-300'
                               : isAnomaly && isActive
@@ -573,18 +577,20 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
                                     ? 'text-white'
                                     : 'text-slate-200'
                           }`}>
+                            <span className="sm:hidden text-[10px] font-sans font-normal text-slate-400 mr-1">Pression :</span>
                             {sensor.pressure.toFixed(1).replace('.', ',')} bar
                           </span>
-                          <span className={`w-20 text-right font-mono text-xs sm:text-[13px] font-bold tabular-nums ${
+                          <span className={`sm:w-20 sm:text-right font-mono text-xs sm:text-[13px] font-bold tabular-nums whitespace-nowrap ${
                             isFailed
                               ? 'text-red-300/80'
                               : isAnomaly && isSuccess
                                 ? 'text-emerald-300'
                                 : 'text-cyan-300'
                           }`}>
+                            <span className="sm:hidden text-[10px] font-sans font-normal text-slate-400 mr-1">Débit 03h :</span>
                             {sensor.nightFlow} L/min
                           </span>
-                        </>
+                        </div>
                       )}
                     </div>
                   </button>

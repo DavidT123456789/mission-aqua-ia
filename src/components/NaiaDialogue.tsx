@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useId, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Lightbulb, Target, X, AudioLines, Square } from 'lucide-react';
+import { Lightbulb, Target, X, AudioLines, Square, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { soundManager } from '../utils/soundManager';
 import { naiaSpeech, pickNaiaVoice } from '../utils/naiaSpeech';
@@ -17,6 +17,21 @@ function extractNodeText(node: React.ReactNode): string {
   if (React.isValidElement<{ children?: React.ReactNode; term?: string }>(node)) {
     if (node.props?.children) return extractNodeText(node.props.children);
     if (typeof node.props?.term === 'string') return node.props.term;
+  }
+  return '';
+}
+
+function extractChipsText(node: React.ReactNode): string {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node).trim();
+  if (Array.isArray(node)) {
+    return node.map(extractChipsText).filter(Boolean).join(', ');
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    if (node.type === React.Fragment) {
+      return extractChipsText(node.props.children);
+    }
+    return extractNodeText(node).replace(/\s+/g, ' ').trim();
   }
   return '';
 }
@@ -239,11 +254,13 @@ export function NaiaAvatar({
   emotion = 'neutral',
   size = 'md',
   isSpeaking = false,
+  isMuted = false,
   onToggleSpeech,
 }: {
   emotion?: NaiaEmotion;
   size?: 'xs' | 'sm' | 'md';
   isSpeaking?: boolean;
+  isMuted?: boolean;
   onToggleSpeech?: (e: React.MouseEvent | React.KeyboardEvent) => void;
 }) {
   const gradId = useId();
@@ -349,7 +366,9 @@ export function NaiaAvatar({
       aria-pressed={onToggleSpeech ? isSpeaking : undefined}
       aria-label={
         onToggleSpeech
-          ? isSpeaking
+          ? isMuted
+            ? 'Son coupé : activez le son dans la barre du haut pour écouter NAÏA'
+            : isSpeaking
             ? 'NAÏA — Arrêter la lecture vocale'
             : 'NAÏA — Cliquer pour écouter le message'
           : `NAÏA — Votre alliée IA (${pal.statusLabel})`
@@ -592,8 +611,13 @@ export function NaiaAvatar({
                 </p>
 
                 {onToggleSpeech && (
-                  <div className="mt-2 pt-1.5 border-t border-white/[0.08] flex items-center gap-1.5 text-[11px] font-medium text-cyan-300">
-                    {isSpeaking ? (
+                  <div className={`mt-2 pt-1.5 border-t border-white/[0.08] flex items-center gap-1.5 text-[11px] font-medium ${isMuted ? 'text-slate-400' : 'text-cyan-300'}`}>
+                    {isMuted ? (
+                      <>
+                        <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>Son coupé : activez le son dans la barre du haut pour écouter NAÏA</span>
+                      </>
+                    ) : isSpeaking ? (
                       <>
                         <Square className="w-2.5 h-2.5 fill-current text-cyan-300 shrink-0" />
                         <span>Lecture en cours · Cliquez pour arrêter</span>
@@ -669,7 +693,16 @@ export default function NaiaDialogue({
   const prefersReducedMotion = useReducedMotion();
 
   const contentKey = useMemo(() => extractNodeText(message), [message]);
-  const objectiveText = useMemo(() => (objective ? extractNodeText(objective) : ''), [objective]);
+  const objectiveText = useMemo(() => {
+    const obj = objective ? extractNodeText(objective).replace(/\s+/g, ' ').trim() : '';
+    const chips = objectiveChips ? extractChipsText(objectiveChips) : '';
+    if (obj && chips) {
+      return /[:.!?]$/.test(obj) ? `${obj} ${chips}` : `${obj} · ${chips}`;
+    }
+    return obj || chips;
+  }, [objective, objectiveChips]);
+  const effectiveObjectiveText = objectiveText || hintCtx?.objectiveText || '';
+  const isAudioMuted = hintCtx?.isMuted ?? soundManager.isMuted;
   const reactionKey = useMemo(() => (reaction ? extractNodeText(reaction.message) : ''), [reaction]);
 
   const tabPillId = useId();
@@ -744,6 +777,11 @@ export default function NaiaDialogue({
     e.stopPropagation();
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
+    if (soundManager.isMuted || isAudioMuted) {
+      stopSpeech();
+      return;
+    }
+
     if (isSpeaking) {
       stopSpeech();
       return;
@@ -755,7 +793,10 @@ export default function NaiaDialogue({
     } else if (activeChannel === 'hint' && levelHint) {
       blocks = [`Indice : ${levelHint}`];
     } else {
-      blocks = [contentKey, objectiveText ? `Objectif : ${objectiveText}` : ''].filter(Boolean);
+      blocks = [
+        contentKey,
+        effectiveObjectiveText ? `Objectif : ${effectiveObjectiveText}` : '',
+      ].filter(Boolean);
     }
 
     if (!blocks.length) return;
@@ -930,6 +971,7 @@ export default function NaiaDialogue({
             emotion={effectiveEmotion}
             size="md"
             isSpeaking={isSpeaking}
+            isMuted={isAudioMuted}
             onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
           />
         </motion.div>
@@ -959,12 +1001,59 @@ export default function NaiaDialogue({
               activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''
             }`}
           >
-            {/* Speaker Identity + Unified Segmented Channel Control */}
+            {/* Speaker Identity + Audio Control + Unified Segmented Channel Control */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center font-mono">
+              <div className="flex items-center gap-2 font-mono">
                 <span className={`text-[10px] font-bold uppercase tracking-[0.16em] transition-colors duration-300 ${currentMood.tag}`}>
                   {speakerLabel}
                 </span>
+
+                {speechAvailable && (
+                  <button
+                    type="button"
+                    onClick={handleToggleSpeech}
+                    aria-pressed={isSpeaking}
+                    aria-disabled={isAudioMuted}
+                    aria-label={
+                      isAudioMuted
+                        ? 'Son coupé : activez le son dans la barre du haut pour écouter NAÏA'
+                        : isSpeaking
+                        ? 'Arrêter la lecture vocale de NAÏA'
+                        : 'Écouter le message de NAÏA'
+                    }
+                    title={
+                      isAudioMuted
+                        ? 'Son coupé : activez le son dans la barre du haut pour écouter NAÏA'
+                        : isSpeaking
+                        ? 'Arrêter la lecture vocale'
+                        : 'Écouter NAÏA'
+                    }
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-sans font-medium tracking-normal normal-case transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 ${
+                      isAudioMuted
+                        ? 'bg-white/[0.04] border-white/10 text-slate-400 cursor-not-allowed'
+                        : isSpeaking
+                        ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-100 cursor-pointer'
+                        : 'bg-slate-950/60 hover:bg-cyan-500/15 border-white/10 hover:border-cyan-400/40 text-cyan-300/90 hover:text-cyan-100 cursor-pointer'
+                    }`}
+                  >
+                    {isAudioMuted ? (
+                      <>
+                        <VolumeX className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>Muet</span>
+                      </>
+                    ) : isSpeaking ? (
+                      <>
+                        <Square className="w-2.5 h-2.5 fill-current shrink-0" aria-hidden="true" />
+                        <span>Stop</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>Écouter</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
 
               {(hasSegmentedControl || (activeChannel === 'reaction' && onDismissReaction)) && (

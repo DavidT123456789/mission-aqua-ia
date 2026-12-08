@@ -77,7 +77,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
-    return `${m}m ${s}s`;
+    return `${m} min ${s} s`;
   };
 
   const timeTaken = Math.max(0, Math.floor(elapsedSeconds));
@@ -244,7 +244,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
             border: withinTargetTime ? 'border-emerald-500/30' : 'border-amber-500/30',
           },
           { icon: Star, label: 'Score', value: score, sublabel: mistakeCount === 0 ? 'Sans erreur' : `${mistakeCount} erreur${mistakeCount > 1 ? 's' : ''}`, sublabelClass: 'text-yellow-300/75', color: 'text-yellow-400', bg: 'bg-yellow-950/40', border: 'border-yellow-500/30' },
-          { icon: Droplets, label: 'Eau préservée', value: `${waterSaved}%`, sublabel: evaluation?.waterSaved ? `${evaluation.waterSaved} L/an` : undefined, sublabelClass: 'text-cyan-300/75', color: 'text-cyan-400', bg: 'bg-cyan-950/40', border: 'border-cyan-500/30' },
+          { icon: Droplets, label: 'Eau préservée', value: `${waterSaved} %`, sublabel: evaluation?.waterSaved ? `${evaluation.waterSaved} L/an` : undefined, sublabelClass: 'text-cyan-300/75', color: 'text-cyan-400', bg: 'bg-cyan-950/40', border: 'border-cyan-500/30' },
           { icon: Award, label: 'Grade', value: grade.title, color: grade.color, bg: grade.bg, border: grade.border }
         ].map((stat, i) => (
           <motion.div
@@ -253,7 +253,15 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
             className={`${stat.bg} ${stat.border} border p-3 rounded-xl flex flex-col items-center justify-center`}
           >
             <stat.icon className={`w-4 h-4 sm:w-5 sm:h-5 ${stat.color} mb-1`} />
-            <div className={`text-sm sm:text-base font-mono font-bold ${stat.color} truncate max-w-full`}>{stat.value}</div>
+            <div
+              className={`font-mono font-bold ${stat.color} max-w-full ${
+                stat.label === 'Grade'
+                  ? 'whitespace-normal leading-tight text-xs sm:text-sm'
+                  : 'text-sm sm:text-base'
+              }`}
+            >
+              {stat.value}
+            </div>
             <div className="text-[10px] text-slate-400 uppercase font-bold tracking-widest mt-0.5">{stat.label}</div>
             {stat.sublabel && (
               <div className={`text-[10px] font-mono mt-0.5 ${stat.sublabelClass}`}>{stat.sublabel}</div>
@@ -369,7 +377,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
                     <FlaskConical className="w-3.5 h-3.5 text-yellow-400" /> Brevet Innovation Lab
                   </span>
                   <span className="text-xs font-mono font-black text-yellow-400 bg-yellow-500/10 border border-yellow-500/30 px-2.5 py-0.5 rounded-full">
-                    {evaluation.score}%
+                    {evaluation.score} %
                   </span>
                 </div>
 
@@ -578,7 +586,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
                   <div className="space-y-3">
                     <div className="bg-slate-900/80 p-5 rounded-2xl border border-cyan-500/30 shadow-[0_0_30px_rgba(34,211,238,0.05)]">
                       <h3 className="text-xl font-black text-white mb-2 uppercase tracking-tight line-clamp-2 break-words">{evaluation.title}</h3>
-                      <p className="text-slate-300 leading-snug mb-4 italic text-[13px] border-l-2 border-emerald-500/50 pl-3 py-1 line-clamp-5 break-words">"{evaluation.description}"</p>
+                      <p className="text-slate-300 leading-snug mb-4 italic text-[13px] border-l-2 border-emerald-500/50 pl-3 py-1 line-clamp-5 break-words">« {evaluation.description} »</p>
                       
                       <div className="flex gap-3 mb-3">
                          <div className="flex-1 bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center transition-all hover:border-emerald-500/50">
@@ -597,7 +605,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
                          </div>
                          <div className="flex-1 bg-slate-950/80 p-2.5 rounded-xl border border-yellow-500/20 flex justify-between items-center shadow-[inset_0_0_15px_rgba(234,179,8,0.1)]">
                             <span className="text-[10px] text-yellow-500 uppercase font-mono font-bold">Score Global</span>
-                            <span className="font-black text-yellow-400 text-lg">{evaluation.score}%</span>
+                            <span className="font-black text-yellow-400 text-lg">{evaluation.score} %</span>
                          </div>
                       </div>
                     </div>

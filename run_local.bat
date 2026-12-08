@@ -11,17 +11,19 @@ IF NOT EXIST "node_modules\" (
     call npm install
 )
 
-:: Verifier que le fichier .env.local existe avec la cle API
+:: Verifier si le fichier .env.local existe (optionnel : mode degrade/hors-ligne sinon)
 IF NOT EXIST ".env.local" (
     echo.
-    echo [ATTENTION] Le fichier .env.local n'existe pas !
-    echo Creez un fichier .env.local avec votre cle API Gemini :
+    echo [AVERTISSEMENT] Le fichier .env.local n'existe pas.
+    echo L'application va demarrer en mode degrade / hors-ligne :
+    echo  - Les niveaux 1 a 12 fonctionnent normalement.
+    echo  - Le niveau 13 utilisera le mode secours / schema sobre local sans IA.
+    echo  - Le mode enseignant necessite DEV_PASSWORD dans .env.local.
+    echo.
+    echo Pour activer l'evaluation IA Gemini, creez .env.local avec :
     echo    GEMINI_API_KEY=votre_cle_ici
+    echo    DEV_PASSWORD=votre_mot_de_passe_enseignant
     echo.
-    echo Vous pouvez obtenir une cle gratuite sur : https://aistudio.google.com/apikey
-    echo.
-    pause
-    exit /b 1
 )
 
 echo [Demarrage] Lancement du serveur de developpement...

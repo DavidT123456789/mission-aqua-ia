@@ -208,7 +208,7 @@ export default function Level6({ onComplete, onScoreUpdate, onMistake }: { onCom
                 </div>
                 <div className="text-[11px] text-slate-400 leading-snug">{arch.strength}</div>
                 <div className="mt-auto pt-1 text-[11px] font-bold text-amber-300 flex items-center gap-1">
-                  <Zap className="w-3 h-3" /> {arch.whPerReq} Wh / requête
+                  <Zap className="w-3 h-3" /> {arch.whPerReq.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} Wh / requête
                 </div>
               </div>
             );

@@ -329,6 +329,7 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake }: { onCo
         key={`slot-${id}`}
         type="button"
         disabled={isTesting || success}
+        aria-label={`Emplacement ${id} : ${isFilled && blank ? blank.val : 'vide'}`}
         draggable={Boolean(isFilled && !isTesting && !success)}
         onDragStart={(e) => handleBlankDragStart(e, id, blank?.val || '')}
         onDragEnd={handleDragEnd}
@@ -343,7 +344,7 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake }: { onCo
           if (dragOverBlank === id) setDragOverBlank(null);
         }}
         onDrop={(e) => handleDropOnBlank(e, id)}
-        className={`inline-flex items-center justify-center min-w-[80px] h-7 px-2 mx-1 rounded transition-all focus:outline-none ${
+        className={`inline-flex items-center justify-center min-w-[80px] h-7 px-2 mx-1 rounded transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950 ${
           isDragTarget
             ? 'bg-cyan-900/50 border-2 border-cyan-400 scale-105 z-10'
             : isTargeted
@@ -410,18 +411,22 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake }: { onCo
 
         {/* Collapsible Algorithm Guide (collapsed by default to keep editor + word bank above the fold) */}
         <div className="bg-slate-950/50 border border-cyan-500/20 rounded-xl overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setShowAlgoGuide((v) => !v)}
-            aria-expanded={showAlgoGuide}
-            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-900/50 transition-colors cursor-pointer"
-          >
-            <div className="text-cyan-400 font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2">
+          <div className="relative flex items-center justify-between gap-2 px-4 py-3 hover:bg-slate-900/50 transition-colors">
+            <button
+              type="button"
+              onClick={() => setShowAlgoGuide((v) => !v)}
+              aria-expanded={showAlgoGuide}
+              aria-label={showAlgoGuide ? "Masquer le fonctionnement de l'algorithme" : "Afficher le fonctionnement de l'algorithme"}
+              className="absolute inset-0 w-full h-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-inset rounded-xl"
+            />
+            <div className="text-cyan-400 font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2 relative z-10 pointer-events-none">
               <BrainCircuit className="w-4 h-4 text-cyan-400 shrink-0" />
-              <span>Fonctionnement de l'<TechTerm term="Algorithme">algorithme</TechTerm> (3 étapes)</span>
+              <span>
+                Fonctionnement de l'<TechTerm term="Algorithme" className="pointer-events-auto">algorithme</TechTerm> (3 étapes)
+              </span>
             </div>
-            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-250 ease-out ${showAlgoGuide ? 'rotate-180' : ''}`} />
-          </button>
+            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-250 ease-out relative z-10 pointer-events-none shrink-0 ${showAlgoGuide ? 'rotate-180' : ''}`} />
+          </div>
           <Collapsible isOpen={showAlgoGuide}>
             <ul className="px-4 pb-4 space-y-2 text-xs sm:text-sm border-t border-white/[0.06] pt-3">
               <li className="flex gap-2.5">
@@ -462,14 +467,14 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake }: { onCo
                       type="button"
                       animate={{ 
                         scale: w.used ? 0.9 : activeWord?.id === w.id ? 1.05 : 1, 
-                        opacity: w.used ? 0.35 : 1 
+                        opacity: w.used ? 0.55 : 1 
                       }}
                       transition={{ type: "spring", stiffness: 400, damping: 25 }}
                       onClick={() => handleWordClick(w)}
                       disabled={w.used || success || isTesting}
-                      className={`px-3.5 py-1.5 rounded-full font-mono text-xs sm:text-sm transition-all focus:outline-none ${
+                      className={`px-3.5 py-1.5 rounded-full font-mono text-xs sm:text-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950 ${
                         w.used 
-                          ? 'bg-slate-900 text-slate-700 border border-slate-800 cursor-not-allowed' 
+                          ? 'bg-slate-900 text-slate-400 border border-slate-800 cursor-not-allowed' 
                           : activeWord?.id === w.id
                           ? 'bg-emerald-900/50 text-emerald-400 border border-emerald-400 z-10'
                           : activeBlank

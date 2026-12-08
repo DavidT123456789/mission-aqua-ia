@@ -40,7 +40,7 @@ export default function ActionButton({
   return (
     <button
       type={type}
-      disabled={disabled}
+      disabled={disabled || isError}
       className={`inline-flex items-center justify-center gap-2 rounded-xl font-sans leading-tight transition-all duration-150 [&_svg]:shrink-0 ${sizeClasses} ${
         fullWidth ? 'w-full' : ''
       } ${stateClasses} ${className}`.trim()}

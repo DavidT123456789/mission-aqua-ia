@@ -118,7 +118,7 @@ export default function HUD({
       {level > 0 && level < 14 ? (
         <div
           className="absolute bottom-0 left-0 right-0 h-2.5 flex items-end px-0.5 gap-0.5 sm:gap-1 z-[60]"
-          aria-label={`Progression : niveau ${level} sur 13 (${completedCount} complétés)`}
+          aria-label={`Progression : niveau ${level} sur 13 (${completedCount} complété${completedCount > 1 ? 's' : ''})`}
         >
           {Array.from({ length: 13 }, (_, idx) => {
             const step = idx + 1;
@@ -219,11 +219,11 @@ export default function HUD({
       }`}>
         
         {/* Left: Branding, Level Context & Dev Badge */}
-        <div className="flex items-center gap-2 lg:gap-2.5 xl:justify-self-start">
+        <div className={`${isActiveMissionHud && !isDevMode ? 'hidden sm:flex' : 'flex'} items-center gap-2 lg:gap-2.5 xl:justify-self-start`}>
           {level > 0 && (
             <button
               type="button"
-              className="flex items-center gap-2 group/logo cursor-pointer relative bg-transparent border-0 p-0 rounded"
+              className={`${isActiveMissionHud ? 'hidden sm:flex' : 'flex'} items-center gap-2 group/logo cursor-pointer relative bg-transparent border-0 p-0 rounded`}
               onClick={onGoHome}
               aria-label="Retour à l'accueil"
             >
@@ -257,7 +257,7 @@ export default function HUD({
                     </span>
                   )}
                   <span className="font-semibold text-white">Niveau {level}/13 : {LEVEL_NAMES[level] || 'Laboratoire'}</span>
-                  <span className="text-[10px] text-slate-400">{completedCount}/13 complétés</span>
+                  <span className="text-[10px] text-slate-400">{completedCount}/13 complété{completedCount > 1 ? 's' : ''}</span>
                 </div>
                 <div className="absolute bottom-full left-4 border-4 border-transparent border-b-slate-700"></div>
                 <div className="absolute bottom-[calc(100%-1px)] left-4 border-4 border-transparent border-b-slate-900"></div>
@@ -287,10 +287,10 @@ export default function HUD({
         </div>
         {/* Center: Unified Diegetic Status Pill (matches Interlude HUD) */}
         {isActiveMissionHud && (
-          <div className="flex items-center gap-2 xl:justify-self-center">
-            <div className="flex items-center gap-2 sm:gap-2.5 h-8 px-3 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/10 shadow-lg">
+          <div className="flex items-center justify-center gap-1.5 sm:gap-2 mx-auto sm:mx-0 xl:justify-self-center">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 h-8 px-2 sm:px-3 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/10 shadow-lg">
               {/* Lives */}
-              <div className="flex items-center gap-1" aria-label={`${lives} vies restantes`}>
+              <div className="flex items-center gap-1" aria-label={`${lives} vie${lives > 1 ? 's' : ''} restante${lives > 1 ? 's' : ''}`}>
                 {[...Array(3)].map((_, i) => (
                   <div key={i} className="relative w-3.5 h-3.5 md:w-4 md:h-4 flex items-center justify-center">
                     <motion.div
@@ -485,9 +485,9 @@ export default function HUD({
               </div>
             </div>
 
-            {/* Mobile Level Pill (Always visible on mobile) */}
+            {/* Mobile Level Pill (shown from sm to md; on < sm it's inside the mobile menu to avoid overflow) */}
             <div
-              className="md:hidden flex items-center gap-1 bg-slate-950/65 px-2.5 h-8 rounded-full border border-white/10 text-[11px] font-mono font-semibold text-slate-200"
+              className="hidden sm:flex md:hidden items-center gap-1 bg-slate-950/65 px-2.5 h-8 rounded-full border border-white/10 text-[11px] font-mono font-semibold text-slate-200"
               aria-label={`Niveau ${level} sur 13`}
             >
               <span>{level}/13</span>
@@ -543,7 +543,7 @@ export default function HUD({
         )}
 
         {/* Right: Utility Actions */}
-        <div className="flex items-center gap-1.5 lg:gap-2 xl:justify-self-end">
+        <div className={`${isActiveMissionHud ? 'hidden md:flex' : 'flex'} items-center gap-1.5 lg:gap-2 xl:justify-self-end`}>
           {level > 0 && level < 14 && (
             <div className="hidden md:flex items-center gap-1.5 lg:gap-2">
               <div className="relative group">

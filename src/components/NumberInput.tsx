@@ -56,12 +56,12 @@ export default function NumberInput({ value, onChange, min = 0, max = 9999, step
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className="relative flex items-center bg-slate-900/80 border-2 border-emerald-500/30 rounded-2xl p-2 shadow-[0_0_20px_rgba(16,185,129,0.1)] group hover:border-emerald-500/50 transition-all">
+      <div className="relative flex items-center bg-slate-900/80 border-2 border-emerald-500/30 rounded-2xl p-2 shadow-[0_0_20px_rgba(16,185,129,0.1)] group hover:border-emerald-500/50 focus-within:ring-2 focus-within:ring-cyan-400 focus-within:border-cyan-400/70 transition-all">
         <button
           type="button"
           onClick={decrement}
           disabled={value <= min}
-          className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all enabled:hover:shadow-[0_0_12px_rgba(16,185,129,0.2)]"
+          className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all enabled:hover:shadow-[0_0_12px_rgba(16,185,129,0.2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           aria-label="Diminuer"
         >
           <Minus className="w-6 h-6" />
@@ -88,14 +88,14 @@ export default function NumberInput({ value, onChange, min = 0, max = 9999, step
             aria-label={unit ? `Valeur en ${unit}` : 'Valeur numérique'}
             className="w-24 bg-transparent text-center text-4xl font-bold text-emerald-100 placeholder:text-slate-600 tabular-nums focus:outline-none"
           />
-          {unit && <span className="text-xs text-emerald-500/60 font-bold tracking-widest">{unit}</span>}
+          {unit && <span className="text-xs text-emerald-400/90 font-bold tracking-widest">{unit}</span>}
         </div>
 
         <button
           type="button"
           onClick={increment}
           disabled={value >= max}
-          className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all enabled:hover:shadow-[0_0_12px_rgba(16,185,129,0.2)]"
+          className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all enabled:hover:shadow-[0_0_12px_rgba(16,185,129,0.2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           aria-label="Augmenter"
         >
           <Plus className="w-6 h-6" />

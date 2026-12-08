@@ -6,6 +6,7 @@ import HUD from './components/HUD';
 import TransitionScreen from './components/TransitionScreen';
 import { NaiaHintContext } from './components/NaiaContext';
 import { soundManager } from './utils/soundManager';
+import { safeGetItem, safeSetItem, safeRemoveItem } from './utils/safeStorage';
 import { EASE_OUT_EXPO, MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION } from './utils/motion';
 import {
   FACTS,
@@ -196,35 +197,34 @@ function buildSavedGameInfo(data: {
 function saveFinalImageSafely(imgUrl: string | null) {
   const currentGeneration = ++finalImageSaveGeneration;
   if (!imgUrl) {
-    localStorage.removeItem(FINAL_IMAGE_STORAGE_KEY);
+    safeRemoveItem(FINAL_IMAGE_STORAGE_KEY);
     return;
   }
-  try {
-    localStorage.setItem(FINAL_IMAGE_STORAGE_KEY, imgUrl);
-  } catch {
-    // Si l'image Base64 dépasse le quota localStorage, compresser en JPEG sur un canvas hors écran
-    if (!imgUrl.startsWith('data:image/')) return;
-    const img = new Image();
-    img.onload = () => {
-      if (currentGeneration !== finalImageSaveGeneration) return;
-      try {
-        const maxDim = 720;
-        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.8);
-        if (currentGeneration !== finalImageSaveGeneration) return;
-        localStorage.setItem(FINAL_IMAGE_STORAGE_KEY, compressed);
-      } catch {
-        // Ignore si le stockage reste saturé ; l'évaluation texte reste sauvegardée
-      }
-    };
-    img.src = imgUrl;
+  if (safeSetItem(FINAL_IMAGE_STORAGE_KEY, imgUrl)) {
+    return;
   }
+  // Si l'image Base64 dépasse le quota localStorage, compresser en JPEG sur un canvas hors écran
+  if (!imgUrl.startsWith('data:image/')) return;
+  const img = new Image();
+  img.onload = () => {
+    if (currentGeneration !== finalImageSaveGeneration) return;
+    try {
+      const maxDim = 720;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const compressed = canvas.toDataURL('image/jpeg', 0.8);
+      if (currentGeneration !== finalImageSaveGeneration) return;
+      safeSetItem(FINAL_IMAGE_STORAGE_KEY, compressed);
+    } catch {
+      // Ignore si le stockage reste saturé ; l'évaluation texte reste sauvegardée
+    }
+  };
+  img.src = imgUrl;
 }
 
 export default function App() {
@@ -249,7 +249,7 @@ export default function App() {
   const [discoveredTerms, setDiscoveredTerms] = useState<string[]>([]);
 
   // Persistence & Sound State
-  const [isMuted, setIsMuted] = useState(() => localStorage.getItem('hydrosave_muted') === 'true');
+  const [isMuted, setIsMuted] = useState(() => safeGetItem('hydrosave_muted') === 'true');
   const [isBriefingOpen, setIsBriefingOpen] = useState(false);
   const [hasSavedGame, setHasSavedGame] = useState(false);
   const [savedGameInfo, setSavedGameInfo] = useState<SavedGameInfo | null>(null);
@@ -273,8 +273,20 @@ export default function App() {
     return Math.min(100, Math.max(0, baseNetworkWater + labBonus + missionBonus));
   }, [baseNetworkWater, finalEvaluation, devWaterBonus, completedBonus.length]);
 
-  // Hint State (indices méthodologiques toujours gratuits et accessibles dans NAÏA)
+  // Hint & Active Objective State (indices méthodologiques toujours gratuits et accessibles dans NAÏA)
   const [showHint, setShowHint] = useState(false);
+  const [objectiveEntry, setObjectiveEntry] = useState<{ level: number; text: string }>({
+    level: 0,
+    text: '',
+  });
+  const setObjectiveText = useCallback(
+    (text: string) => {
+      setObjectiveEntry((prev) =>
+        prev.level === level && prev.text === text ? prev : { level, text }
+      );
+    },
+    [level]
+  );
 
   useEffect(() => {
     setShowHint(false);
@@ -296,6 +308,9 @@ export default function App() {
   const [lastLifeRestoreKind, setLastLifeRestoreKind] = useState<LifeRestoreKind>('none');
   const [levelBonusScore, setLevelBonusScore] = useState(0);
   const isTransitionPendingRef = useRef(false);
+  const lastMistakeAtRef = useRef(0);
+  const scoreRef = useRef(score);
+  const baseNetworkWaterRef = useRef(baseNetworkWater);
   const successFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const overtimeNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -325,7 +340,7 @@ export default function App() {
 
   useEffect(() => {
     soundManager.setMuted(isMuted);
-    localStorage.setItem('hydrosave_muted', isMuted.toString());
+    safeSetItem('hydrosave_muted', isMuted.toString());
     if (isMuted) {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -374,11 +389,11 @@ export default function App() {
 
   useEffect(() => {
     if (level === 0) {
-      document.title = "Dernière Source";
+      document.title = 'Mission Aqua IA';
     } else if (level === 14) {
-      document.title = "Dernière Source : Mission Réussie !";
+      document.title = 'Mission Aqua IA : Mission Réussie !';
     } else {
-      document.title = `Dernière Source · Niveau ${level}/13 : ${LEVEL_NAMES[level] || `Mission ${level}`}`;
+      document.title = `Mission Aqua IA · Niveau ${level}/13 : ${LEVEL_NAMES[level] || `Mission ${level}`}`;
     }
   }, [level]);
 
@@ -413,32 +428,38 @@ export default function App() {
 
   // Persistence Logic
   useEffect(() => {
-    const saved = localStorage.getItem('hydrosave_progress');
+    const saved = safeGetItem('hydrosave_progress');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
+        const parsedLevel =
+          typeof parsed?.pendingLevel === 'number' &&
+          parsed.pendingLevel > 0 &&
+          parsed.pendingLevel <= 14
+            ? parsed.pendingLevel
+            : parsed?.level;
         const parsedLives = typeof parsed?.lives === 'number' ? parsed.lives : 3;
         const parsedElapsedSeconds = resolveLegacyElapsedSeconds(parsed ?? {});
         const parsedSecondChanceUsed = Boolean(parsed?.secondChanceUsed);
         const parsedCheckpoint = parseActCheckpoint(parsed?.actCheckpoint);
         const isPermanentFail = parsedLives <= 0 && parsedSecondChanceUsed;
         const hasRecoverableActCheckpoint =
-          typeof parsed?.level === 'number' &&
-          parsed.level >= 4 &&
-          parsed.level < 14 &&
+          typeof parsedLevel === 'number' &&
+          parsedLevel >= 4 &&
+          parsedLevel < 14 &&
           isPermanentFail;
         const isValidInProgress =
-          typeof parsed?.level === 'number' &&
-          parsed.level > 0 &&
-          parsed.level < 14 &&
+          typeof parsedLevel === 'number' &&
+          parsedLevel > 0 &&
+          parsedLevel < 14 &&
           (!isPermanentFail || hasRecoverableActCheckpoint);
-        const isValidFinalDossier = parsed?.level === 14;
+        const isValidFinalDossier = parsedLevel === 14;
 
         if (isValidInProgress || isValidFinalDossier) {
           setHasSavedGame(true);
           setSavedGameInfo(
             buildSavedGameInfo({
-              level: parsed.level,
+              level: parsedLevel,
               score: parsed.score ?? 0,
               elapsedSeconds: parsedElapsedSeconds,
               lives: parsedLives,
@@ -448,16 +469,16 @@ export default function App() {
             })
           );
         } else {
-          localStorage.removeItem('hydrosave_progress');
-          localStorage.removeItem(FINAL_IMAGE_STORAGE_KEY);
+          safeRemoveItem('hydrosave_progress');
+          safeRemoveItem(FINAL_IMAGE_STORAGE_KEY);
         }
       } catch {
-        localStorage.removeItem('hydrosave_progress');
-        localStorage.removeItem(FINAL_IMAGE_STORAGE_KEY);
+        safeRemoveItem('hydrosave_progress');
+        safeRemoveItem(FINAL_IMAGE_STORAGE_KEY);
       }
     }
     
-    const savedLeaderboard = localStorage.getItem('hydrosave_leaderboard');
+    const savedLeaderboard = safeGetItem('hydrosave_leaderboard');
     if (savedLeaderboard) {
       try {
         const parsedBoard = JSON.parse(savedLeaderboard);
@@ -465,15 +486,16 @@ export default function App() {
           setLeaderboard(parsedBoard);
         }
       } catch {
-        localStorage.removeItem('hydrosave_leaderboard');
+        safeRemoveItem('hydrosave_leaderboard');
       }
     }
   }, []);
 
   const elapsedSecondsRef = useRef(elapsedSeconds);
+  const effectivePersistedLevel = pendingLevel ?? level;
 
   const progressSnapshotRef = useRef({
-    level,
+    level: effectivePersistedLevel,
     score,
     waterSaved,
     baseNetworkWater,
@@ -493,8 +515,10 @@ export default function App() {
 
   useEffect(() => {
     elapsedSecondsRef.current = elapsedSeconds;
+    scoreRef.current = score;
+    baseNetworkWaterRef.current = baseNetworkWater;
     progressSnapshotRef.current = {
-      level,
+      level: effectivePersistedLevel,
       score,
       waterSaved,
       baseNetworkWater,
@@ -512,7 +536,7 @@ export default function App() {
       leaderboardRecorded,
     };
   }, [
-    level,
+    effectivePersistedLevel,
     score,
     waterSaved,
     baseNetworkWater,
@@ -535,24 +559,20 @@ export default function App() {
     if (snap.level <= 0 || snap.level > 14) return false;
     const snapPermanentFail = snap.lives <= 0 && snap.secondChanceUsed;
     if (snap.level < 4 && snapPermanentFail) {
-      localStorage.removeItem('hydrosave_progress');
+      safeRemoveItem('hydrosave_progress');
       saveFinalImageSafely(null);
       return false;
     }
-    try {
-      localStorage.setItem('hydrosave_progress', JSON.stringify(snap));
-    } catch {
-      return false;
-    }
+    safeSetItem('hydrosave_progress', JSON.stringify(snap));
     return true;
   }, []);
 
   const isPermanentGameOver = lives <= 0 && secondChanceUsed;
 
   useEffect(() => {
-    if (level <= 0 || level > 14) return;
-    if (level < 4 && isPermanentGameOver) {
-      localStorage.removeItem('hydrosave_progress');
+    if (effectivePersistedLevel <= 0 || effectivePersistedLevel > 14) return;
+    if (effectivePersistedLevel < 4 && isPermanentGameOver) {
+      safeRemoveItem('hydrosave_progress');
       saveFinalImageSafely(null);
       setHasSavedGame(false);
       setSavedGameInfo(null);
@@ -562,7 +582,7 @@ export default function App() {
       setHasSavedGame(true);
       setSavedGameInfo(
         buildSavedGameInfo({
-          level,
+          level: effectivePersistedLevel,
           score,
           elapsedSeconds: elapsedSecondsRef.current,
           lives,
@@ -573,7 +593,7 @@ export default function App() {
       );
     }
   }, [
-    level,
+    effectivePersistedLevel,
     score,
     waterSaved,
     baseNetworkWater,
@@ -641,33 +661,45 @@ export default function App() {
             .slice(0, 5); // Limite au Top 5
       }
       
-      localStorage.setItem('hydrosave_leaderboard', JSON.stringify(updated));
+      safeSetItem('hydrosave_leaderboard', JSON.stringify(updated));
       return updated;
     });
   }, [level, nickname, score, leaderboardRecorded]);
 
   const clearSave = () => {
-    localStorage.removeItem('hydrosave_progress');
-    localStorage.removeItem('hydrosave_lab_draft');
+    safeRemoveItem('hydrosave_progress');
+    safeRemoveItem('hydrosave_lab_draft');
     saveFinalImageSafely(null);
     setHasSavedGame(false);
     setSavedGameInfo(null);
     setActCheckpoint(null);
+    setFinalEvaluation(null);
+    setFinalImageUrl(null);
+    setFinalLabWaterMl(null);
     setDiscoveredTerms([]);
     discoveredTermsRef.current = [];
     window.dispatchEvent(new CustomEvent('resetDiscoveredTerms'));
   };
 
   const loadGame = () => {
-    const saved = localStorage.getItem('hydrosave_progress');
+    const saved = safeGetItem('hydrosave_progress');
     if (!saved) return;
     try {
       const state = JSON.parse(saved);
-      if (typeof state?.level !== 'number' || state.level <= 0 || state.level > 14) {
+      const loadedLevel =
+        typeof state?.pendingLevel === 'number' &&
+        state.pendingLevel > 0 &&
+        state.pendingLevel <= 14
+          ? state.pendingLevel
+          : state?.level;
+      if (typeof loadedLevel !== 'number' || loadedLevel <= 0 || loadedLevel > 14) {
         clearSave();
         return;
       }
       isTransitionPendingRef.current = false;
+      lastMistakeAtRef.current = 0;
+      setIsTransitioning(false);
+      setPendingLevel(null);
       setMistakeCount(state.mistakeCount ?? 0);
       setLevelAttemptKey((k) => k + 1);
       setLastLifeRestoreKind('none');
@@ -681,22 +713,18 @@ export default function App() {
       setFinalEvaluation(state.finalEvaluation ?? null);
       setFinalLabWaterMl(typeof state.finalLabWaterMl === 'number' ? state.finalLabWaterMl : null);
       setCompletedBonus(Array.isArray(state.completedBonus) ? state.completedBonus : []);
-      const wasRecorded = Boolean(state.leaderboardRecorded || state.level === 14);
+      const wasRecorded = Boolean(state.leaderboardRecorded || loadedLevel === 14);
       leaderboardRecordedRef.current = wasRecorded;
       setLeaderboardRecorded(wasRecorded);
-      try {
-        setFinalImageUrl(localStorage.getItem(FINAL_IMAGE_STORAGE_KEY));
-      } catch {
-        setFinalImageUrl(null);
-      }
+      setFinalImageUrl(safeGetItem(FINAL_IMAGE_STORAGE_KEY));
       setIsPaused(false);
 
       const loadedLives = typeof state.lives === 'number' ? Math.max(0, Math.min(3, state.lives)) : 3;
       const loadedElapsedSeconds = resolveLegacyElapsedSeconds(state);
       const loadedSecondChanceUsed = Boolean(state.secondChanceUsed);
       const loadedCheckpoint = parseActCheckpoint(state.actCheckpoint);
-      const loadedPermanentFail = state.level < 14 && loadedLives <= 0 && loadedSecondChanceUsed;
-      const loadedAct = getActForLevel(state.level);
+      const loadedPermanentFail = loadedLevel < 14 && loadedLives <= 0 && loadedSecondChanceUsed;
+      const loadedAct = getActForLevel(loadedLevel);
       setShowOvertimeNotice(false);
 
       // Si la sauvegarde provient d'un Game Over en Acte II ou III, restaurer directement le point de contrôle d'acte
@@ -713,6 +741,8 @@ export default function App() {
               };
 
         const resumed = resolveActCheckpointResume(cp, loadedSecondChanceUsed);
+        scoreRef.current = resumed.score;
+        baseNetworkWaterRef.current = resumed.baseNetworkWater;
         setLevel(resumed.level);
         setScore(resumed.score);
         setBaseNetworkWater(resumed.baseNetworkWater);
@@ -723,18 +753,21 @@ export default function App() {
         setActCheckpoint(cp);
         setIsActive(true);
       } else {
-        setLevel(state.level);
-        setScore(state.score ?? 0);
-        setBaseNetworkWater(
+        const loadedScore = state.score ?? 0;
+        const loadedBaseWater =
           typeof state.baseNetworkWater === 'number'
             ? Math.min(86, state.baseNetworkWater)
-            : Math.min(86, state.waterSaved ?? 0)
-        );
+            : Math.min(86, state.waterSaved ?? 0);
+        scoreRef.current = loadedScore;
+        baseNetworkWaterRef.current = loadedBaseWater;
+        setLevel(loadedLevel);
+        setScore(loadedScore);
+        setBaseNetworkWater(loadedBaseWater);
         setSecondChanceUsed(loadedSecondChanceUsed);
         setActCheckpoint(loadedCheckpoint);
         setLives(loadedLives);
         setElapsedSeconds(loadedElapsedSeconds);
-        setIsActive(state.level < 14 && loadedLives > 0);
+        setIsActive(loadedLevel < 14 && loadedLives > 0);
       }
       soundManager.playStart();
     } catch {
@@ -770,7 +803,11 @@ export default function App() {
 
       // Figer les gains de points sur l'écran de fin (level 14) pour ne pas fausser le score/classement
       if (levelRef.current < 14) {
-        setScore(s => s + TERM_DISCOVERY_POINTS);
+        setScore((s) => {
+          const next = s + TERM_DISCOVERY_POINTS;
+          scoreRef.current = next;
+          return next;
+        });
         setLevelBonusScore(prev => prev + TERM_DISCOVERY_POINTS);
         window.dispatchEvent(new CustomEvent('glossaryPlusOne'));
       }
@@ -820,8 +857,8 @@ export default function App() {
   const isPauseOverlayVisible = isPaused && level > 0 && level < 13 && lives > 0 && !isTransitionPending;
 
   useEffect(() => {
-    localStorage.removeItem('hydrosave_devmode');
-    localStorage.removeItem('hydrosave_devanswers');
+    safeRemoveItem('hydrosave_devmode');
+    safeRemoveItem('hydrosave_devanswers');
   }, []);
 
   useEffect(() => {
@@ -877,16 +914,17 @@ export default function App() {
 
   const startGame = (name: string) => {
     isTransitionPendingRef.current = false;
+    lastMistakeAtRef.current = 0;
     setIsTransitioning(false);
     setPendingLevel(null);
     setIsPaused(false);
 
     // Vérifier si une partie précédente était sauvegardée avant de nettoyer le stockage
-    const hadSavedGame = Boolean(localStorage.getItem('hydrosave_progress'));
+    const hadSavedGame = Boolean(safeGetItem('hydrosave_progress'));
 
     // Effacer immédiatement toute ancienne sauvegarde pour éviter qu'un niveau ne lise un état obsolète
-    localStorage.removeItem('hydrosave_progress');
-    localStorage.removeItem('hydrosave_lab_draft');
+    safeRemoveItem('hydrosave_progress');
+    safeRemoveItem('hydrosave_lab_draft');
     saveFinalImageSafely(null);
     setHasSavedGame(false);
     setSavedGameInfo(null);
@@ -901,6 +939,8 @@ export default function App() {
       window.dispatchEvent(new CustomEvent('resetDiscoveredTerms'));
     }
 
+    scoreRef.current = initialScore;
+    baseNetworkWaterRef.current = 0;
     setNickname(name);
     setIsActive(true);
     setIsPaused(false);
@@ -928,6 +968,7 @@ export default function App() {
 
   const resumeFromLockout = useCallback(() => {
     if (level <= 0 || level >= 13 || secondChanceUsed) return;
+    lastMistakeAtRef.current = 0;
     setSecondChanceUsed(true);
     setLives(LOCKOUT_RESTORE_LIVES);
     setLevelAttemptKey((k) => k + 1);
@@ -959,6 +1000,9 @@ export default function App() {
 
     const resumed = resolveActCheckpointResume(effectiveActCheckpoint, secondChanceUsed);
     isTransitionPendingRef.current = false;
+    lastMistakeAtRef.current = 0;
+    scoreRef.current = resumed.score;
+    baseNetworkWaterRef.current = resumed.baseNetworkWater;
     setIsTransitioning(false);
     setPendingLevel(null);
     setLevel(resumed.level);
@@ -984,11 +1028,23 @@ export default function App() {
     setIsPaused(false);
 
     const next = level + 1;
+    const latestScore = scoreRef.current;
+    const latestBaseWater = baseNetworkWaterRef.current;
+    const latestElapsed = elapsedSecondsRef.current;
+
     if (next === 14) {
       soundManager.playVictory();
       triggerCelebration(140);
       isTransitionPendingRef.current = false;
       setLastLifeRestoreKind('none');
+      progressSnapshotRef.current = {
+        ...progressSnapshotRef.current,
+        level: next,
+        score: latestScore,
+        baseNetworkWater: latestBaseWater,
+        elapsedSeconds: latestElapsed,
+      };
+      persistProgress();
       setLevel(next);
       return;
     }
@@ -1000,8 +1056,58 @@ export default function App() {
       setLives(nextLives);
     }
 
+    // Calcul et enregistrement immédiat du checkpoint d'acte dès l'entrée en transition
+    let nextActCheckpoint = actCheckpoint;
+    const enteredAct = getActForLevel(next);
+    if (enteredAct && isActCheckpointEntry(next)) {
+      nextActCheckpoint = {
+        actId: enteredAct.id,
+        level: next,
+        score: latestScore,
+        baseNetworkWater: latestBaseWater,
+        elapsedSeconds: latestElapsed,
+      };
+      setActCheckpoint(nextActCheckpoint);
+    }
+
+    // Persistance immédiate avec level: next afin qu'un F5 pendant TransitionScreen reprenne proprement
+    const labBonus = finalEvaluation
+      ? Math.round((finalEvaluation.score / 100) * 12)
+      : devWaterBonus
+      ? 12
+      : 0;
+    const nextWaterSaved =
+      latestBaseWater <= 0
+        ? 0
+        : Math.min(100, Math.max(0, latestBaseWater + labBonus + completedBonus.length));
+
+    progressSnapshotRef.current = {
+      ...progressSnapshotRef.current,
+      level: next,
+      score: latestScore,
+      waterSaved: nextWaterSaved,
+      baseNetworkWater: latestBaseWater,
+      lives: nextLives,
+      actCheckpoint: nextActCheckpoint,
+      elapsedSeconds: latestElapsed,
+    };
+    if (persistProgress()) {
+      setHasSavedGame(true);
+      setSavedGameInfo(
+        buildSavedGameInfo({
+          level: next,
+          score: latestScore,
+          elapsedSeconds: latestElapsed,
+          lives: nextLives,
+          secondChanceUsed,
+          nickname,
+          actCheckpoint: nextActCheckpoint,
+        })
+      );
+    }
+
     setPendingLevel(next);
-    setLastElapsedSnapshot(elapsedSeconds);
+    setLastElapsedSnapshot(latestElapsed);
     setIsTransitioning(true);
   };
 
@@ -1013,13 +1119,17 @@ export default function App() {
     if (pendingLevel !== null) {
       const enteredAct = getActForLevel(pendingLevel);
       if (enteredAct && isActCheckpointEntry(pendingLevel)) {
-        setActCheckpoint({
-          actId: enteredAct.id,
-          level: pendingLevel,
-          score,
-          baseNetworkWater,
-          elapsedSeconds: elapsedSecondsRef.current,
-        });
+        setActCheckpoint((prev) =>
+          prev && prev.actId === enteredAct.id && prev.level === pendingLevel
+            ? prev
+            : {
+                actId: enteredAct.id,
+                level: pendingLevel,
+                score: scoreRef.current,
+                baseNetworkWater: baseNetworkWaterRef.current,
+                elapsedSeconds: elapsedSecondsRef.current,
+              }
+        );
       }
       setLevel(pendingLevel);
       setPendingLevel(null);
@@ -1027,10 +1137,14 @@ export default function App() {
   };
 
   const handleScoreUpdate = (points: number, water: number, celebrate = true) => {
-    setScore((s) => Math.max(0, s + points));
+    const nextScore = Math.max(0, scoreRef.current + points);
+    scoreRef.current = nextScore;
+    setScore(nextScore);
     if (water > 0) {
       const targetWater = NETWORK_WATER_BY_LEVEL[level] ?? Math.min(86, Math.round((water / 94) * 86));
-      setBaseNetworkWater((prev) => Math.max(prev, targetWater));
+      const nextBaseWater = Math.max(baseNetworkWaterRef.current, targetWater);
+      baseNetworkWaterRef.current = nextBaseWater;
+      setBaseNetworkWater(nextBaseWater);
     }
     setLastPointsGained(points + levelBonusScore);
     if (celebrate && (points > 0 || water > 0)) {
@@ -1039,6 +1153,10 @@ export default function App() {
   };
 
   const handleMistake = () => {
+    const now = Date.now();
+    if (now - lastMistakeAtRef.current < 600) return;
+    lastMistakeAtRef.current = now;
+
     if (lives <= 1) {
       soundManager.playGameOver();
     } else {
@@ -1047,7 +1165,11 @@ export default function App() {
     setIsShaking(true);
     setTimeout(() => setIsShaking(false), 500); // Shake for 500ms
     setMistakeCount((c) => c + 1);
-    setScore((s) => Math.max(0, s - MISTAKE_SCORE_PENALTY));
+    setScore((s) => {
+      const next = Math.max(0, s - MISTAKE_SCORE_PENALTY);
+      scoreRef.current = next;
+      return next;
+    });
     setLives((l) => {
       const newLives = Math.max(0, l - 1);
       if (newLives === 0) {
@@ -1178,17 +1300,30 @@ export default function App() {
 
   const buyHeart = useCallback(() => {
     if (level > 0 && level < 13 && score >= HEART_COST_POINTS && lives > 0 && lives < 3) {
-      setScore(s => s - HEART_COST_POINTS);
+      setScore((s) => {
+        const next = s - HEART_COST_POINTS;
+        scoreRef.current = next;
+        return next;
+      });
       setLives(l => Math.min(3, l + 1));
       soundManager.playHeartRestore();
     }
   }, [level, score, lives]);
 
-  const naiaHintContextValue = useMemo(() => ({
-    level,
-    isHintOpen: showHint,
-    setIsHintOpen: setShowHint,
-  }), [level, showHint]);
+  const activeObjectiveText =
+    !isTransitioning && objectiveEntry.level === level ? objectiveEntry.text : '';
+
+  const naiaHintContextValue = useMemo(
+    () => ({
+      level,
+      isHintOpen: showHint,
+      setIsHintOpen: setShowHint,
+      objectiveText: activeObjectiveText,
+      setObjectiveText,
+      isMuted,
+    }),
+    [level, showHint, activeObjectiveText, setObjectiveText, isMuted]
+  );
 
   const formatMissionClock = (elapsed: number) => {
     const remaining = MISSION_DURATION_SECONDS - Math.max(0, Math.floor(elapsed));
@@ -1722,6 +1857,9 @@ export default function App() {
               onComplete={nextLevel} 
               onScoreUpdate={handleScoreUpdate} 
               nickname={nickname}
+              initialEvaluation={finalEvaluation}
+              initialImageUrl={finalImageUrl}
+              initialLabWaterMl={finalLabWaterMl}
               onFinalize={(evalData, imgUrl, labWaterMl) => {
                 setFinalEvaluation(evalData);
                 setFinalImageUrl(imgUrl);

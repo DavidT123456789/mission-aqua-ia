@@ -1,7 +1,7 @@
 export const DEV_ANSWERS: Record<number, string> = {
   1: "12 (mL)",
   2: "65 + 45 + 25 = 135 (ou 45 + 75 + 15)",
-  3: "Segment C",
+  3: "Capteur C (Zone Industrielle)",
   4: "Luleå + Free Cooling",
   5: "Départ 00:00 ou 01:00",
   6: "1:Règles, 2:Spécialisé, 3:LLM, 4:Règles",

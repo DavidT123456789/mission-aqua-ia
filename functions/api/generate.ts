@@ -1,5 +1,12 @@
 import { GoogleGenAI } from "@google/genai";
+import { readBoundedJsonObject } from "../../shared/apiHelpers";
 import { FALLBACK_PROTOTYPE_DATA_URI } from "../../shared/fallbackPrototype";
+import { GEMINI_TIMEOUT_MS } from "../../shared/evaluateIdea";
+
+const JSON_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+};
 
 export async function onRequestPost({
   request,
@@ -9,35 +16,52 @@ export async function onRequestPost({
   env: Record<string, string | undefined>;
 }) {
   const fallbackImageUrl = FALLBACK_PROTOTYPE_DATA_URI;
+
+  const parsedBody = await readBoundedJsonObject(request);
+  if (parsedBody.ok === false) {
+    return new Response(JSON.stringify({ error: parsedBody.error }), {
+      status: parsedBody.status,
+      headers: JSON_HEADERS,
+    });
+  }
+
+  const rawTitle = parsedBody.data.title;
+  const rawDescription = parsedBody.data.description;
+
+  if (typeof rawTitle !== "string" || typeof rawDescription !== "string") {
+    return new Response(JSON.stringify({ error: "Titre ou description manquant." }), {
+      status: 400,
+      headers: JSON_HEADERS,
+    });
+  }
+
+  const title = Array.from(rawTitle.trim()).slice(0, 120).join("");
+  const description = Array.from(rawDescription.trim()).slice(0, 600).join("");
+  if (!title || !description) {
+    return new Response(JSON.stringify({ error: "Titre ou description manquant." }), {
+      status: 400,
+      headers: JSON_HEADERS,
+    });
+  }
+
+  const apiKey = env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return new Response(
+      JSON.stringify({ imageUrl: fallbackImageUrl, isFallback: true }),
+      { headers: JSON_HEADERS }
+    );
+  }
+
   try {
-    const body = (await request.json()) as { title?: unknown; description?: unknown };
-    const rawTitle = body?.title;
-    const rawDescription = body?.description;
-
-    if (typeof rawTitle !== "string" || typeof rawDescription !== "string") {
-      return new Response(JSON.stringify({ error: "Missing title or description" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    const title = rawTitle.trim().slice(0, 120);
-    const description = rawDescription.trim().slice(0, 600);
-    if (!title || !description) {
-      return new Response(JSON.stringify({ error: "Missing title or description" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    const apiKey = env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return new Response(JSON.stringify({ imageUrl: fallbackImageUrl }), {
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        timeout: GEMINI_TIMEOUT_MS,
+        retryOptions: {
+          attempts: 1,
+        },
+      },
+    });
     const imageModel = await ai.models.generateContent({
       model: "gemini-2.5-flash-image",
       contents: {
@@ -46,6 +70,9 @@ export async function onRequestPost({
             text: `A futuristic, high-tech, eco-friendly invention called "${title}". Description: ${description}. Style: 3D render, clean, bright, emerald and cyan colors, professional product design, white background, high quality. No text in the image.`,
           },
         ],
+      },
+      config: {
+        abortSignal: request.signal,
       },
     });
 
@@ -59,13 +86,21 @@ export async function onRequestPost({
       }
     }
 
-    return new Response(JSON.stringify({ imageUrl: imageUrl || fallbackImageUrl }), {
-      headers: { "Content-Type": "application/json" },
-    });
+    if (imageUrl) {
+      return new Response(JSON.stringify({ imageUrl, isFallback: false }), {
+        headers: JSON_HEADERS,
+      });
+    }
+
+    return new Response(
+      JSON.stringify({ imageUrl: fallbackImageUrl, isFallback: true }),
+      { headers: JSON_HEADERS }
+    );
   } catch (error) {
     console.error("Image generation failed, using fallback image:", error);
-    return new Response(JSON.stringify({ imageUrl: fallbackImageUrl }), {
-      headers: { "Content-Type": "application/json" },
-    });
+    return new Response(
+      JSON.stringify({ imageUrl: fallbackImageUrl, isFallback: true }),
+      { headers: JSON_HEADERS }
+    );
   }
 }

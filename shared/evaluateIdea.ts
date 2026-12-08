@@ -2,6 +2,31 @@ import { GoogleGenAI, Type, type Schema } from "@google/genai";
 
 export const MIN_IDEA_LENGTH = 20;
 export const MAX_IDEA_LENGTH = 1500;
+export const GEMINI_TIMEOUT_MS = 12_000;
+
+export class ContentBlockedError extends Error {
+  readonly code = "CONTENT_BLOCKED" as const;
+  readonly reason?: string;
+
+  constructor(reason?: string) {
+    super("Contenu bloqué par le filtre de sécurité.");
+    this.name = "ContentBlockedError";
+    this.reason = reason;
+  }
+}
+
+const BLOCKED_FINISH_REASONS = new Set([
+  "SAFETY",
+  "PROHIBITED_CONTENT",
+  "BLOCKLIST",
+  "RECITATION",
+  "SPII",
+  "IMAGE_SAFETY",
+  "IMAGE_PROHIBITED_CONTENT",
+]);
+
+const INVISIBLE_CHARS_RE =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
 
 export interface SanitizedEvaluation {
   title: string;
@@ -101,11 +126,24 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
   return Math.min(max, Math.max(min, Math.round(num)));
 }
 
+function truncateCodePoints(value: string, maxCodePoints: number, withEllipsis: boolean): string {
+  const chars = Array.from(value);
+  if (chars.length <= maxCodePoints) return value;
+  if (withEllipsis) {
+    return `${chars.slice(0, Math.max(0, maxCodePoints - 1)).join("")}…`;
+  }
+  return chars.slice(0, maxCodePoints).join("");
+}
+
 function sanitizeText(value: unknown, maxLen: number, fallback: string): string {
   if (typeof value !== "string") return fallback;
-  const cleaned = value.trim();
+  const cleaned = value.replace(INVISIBLE_CHARS_RE, "").trim();
   if (!cleaned) return fallback;
-  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1)}…` : cleaned;
+  return truncateCodePoints(cleaned, maxLen, true);
+}
+
+export function sanitizeIdeaDelimiter(idea: string): string {
+  return idea.replace(/<\/?\s*idee_eleve\b[^>]*>/gi, "");
 }
 
 function formatWaterSaved(value: unknown): string {
@@ -122,49 +160,48 @@ export function validateIdeaInput(rawIdea: unknown): { ok: true; idea: string } 
   if (typeof rawIdea !== "string") {
     return { ok: false, error: "Format d'idée invalide." };
   }
-  const trimmed = rawIdea.trim();
-  if (trimmed.length < MIN_IDEA_LENGTH) {
+  const cleaned = rawIdea.replace(INVISIBLE_CHARS_RE, "").trim();
+  const effectiveLength = Array.from(cleaned.replace(/\s+/g, " ")).length;
+  if (effectiveLength < MIN_IDEA_LENGTH) {
     return { ok: false, error: `L'idée doit contenir au moins ${MIN_IDEA_LENGTH} caractères.` };
   }
-  if (trimmed.length > MAX_IDEA_LENGTH) {
+  if (Array.from(cleaned).length > MAX_IDEA_LENGTH) {
     return { ok: false, error: `L'idée ne doit pas dépasser ${MAX_IDEA_LENGTH} caractères.` };
   }
-  return { ok: true, idea: trimmed };
+  return { ok: true, idea: cleaned };
 }
 
-export async function evaluateStudentIdea(apiKey: string, idea: string): Promise<SanitizedEvaluation> {
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-  // Neutraliser toute tentative de fermeture prématurée de la balise délimiteur
-  const safeIdea = idea.replace(/<\/?idee_eleve>/gi, "");
+export function assertEvaluationResponseNotBlocked(response: {
+  promptFeedback?: { blockReason?: string | null } | null;
+  candidates?: Array<{ finishReason?: string | null }> | null;
+}): void {
+  const blockReason = response.promptFeedback?.blockReason;
+  if (blockReason && blockReason !== "BLOCKED_REASON_UNSPECIFIED") {
+    throw new ContentBlockedError(blockReason);
+  }
+  const finishReason = response.candidates?.[0]?.finishReason;
+  if (finishReason && BLOCKED_FINISH_REASONS.has(finishReason)) {
+    throw new ContentBlockedError(finishReason);
+  }
+}
 
-  const modelResponse = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: `Évalue uniquement la proposition d'innovation contenue entre les balises ci-dessous, selon les critères système :\n\n<idee_eleve>\n${safeIdea}\n</idee_eleve>`,
-    config: {
-      systemInstruction: SYSTEM_INSTRUCTION,
-      responseMimeType: "application/json",
-      responseSchema: EVALUATION_RESPONSE_SCHEMA,
-      temperature: 0.4,
-    },
-  });
-
-  const rawText = modelResponse.text;
-  if (!rawText) {
-    throw new Error("Réponse vide du modèle d'évaluation.");
+export function parseEvaluationPayload(rawText: string, safeIdea: string): SanitizedEvaluation {
+  let parsedRaw: unknown;
+  try {
+    parsedRaw = JSON.parse(rawText);
+  } catch {
+    throw new Error("Réponse JSON invalide du modèle d'évaluation.");
   }
 
-  const parsed = JSON.parse(rawText) as Record<string, unknown>;
+  if (!parsedRaw || typeof parsedRaw !== "object" || Array.isArray(parsedRaw)) {
+    throw new Error("Format de réponse inattendu du modèle d'évaluation.");
+  }
+
+  const parsed = parsedRaw as Record<string, unknown>;
 
   return {
     title: sanitizeText(parsed.title, 120, "Projet Symbiose"),
-    description: sanitizeText(parsed.description, 600, safeIdea.slice(0, 300)),
+    description: sanitizeText(parsed.description, 600, truncateCodePoints(safeIdea, 300, false)),
     impact: String(clampInt(parsed.impact, 0, 10, 5)),
     feasibility: String(clampInt(parsed.feasibility, 0, 10, 5)),
     precision: String(clampInt(parsed.precision, 0, 10, 5)),
@@ -177,4 +214,114 @@ export async function evaluateStudentIdea(apiKey: string, idea: string): Promise
       "Continuez à préciser les capteurs utilisés et l'estimation concrète d'eau économisée."
     ),
   };
+}
+
+export interface EvaluateErrorClassification {
+  status: 422 | 429 | 500 | 503;
+  code: "CONTENT_BLOCKED" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "INTERNAL_ERROR";
+  error: string;
+}
+
+export function classifyEvaluateError(error: unknown): EvaluateErrorClassification {
+  if (error instanceof ContentBlockedError) {
+    return {
+      status: 422,
+      code: "CONTENT_BLOCKED",
+      error:
+        "Votre proposition n'a pas pu être analysée par le filtre de sécurité. Reformulez votre idée autour de l'économie d'eau.",
+    };
+  }
+
+  const rawStatus =
+    typeof (error as { status?: unknown })?.status === "number"
+      ? (error as { status: number }).status
+      : typeof (error as { statusCode?: unknown })?.statusCode === "number"
+      ? (error as { statusCode: number }).statusCode
+      : undefined;
+
+  if (rawStatus === 429) {
+    return {
+      status: 429,
+      code: "RATE_LIMITED",
+      error: "Le service d'évaluation IA est temporairement saturé. Réessayez dans quelques secondes.",
+    };
+  }
+
+  if (rawStatus === 408 || rawStatus === 502 || rawStatus === 503 || rawStatus === 504) {
+    return {
+      status: 503,
+      code: "SERVICE_UNAVAILABLE",
+      error: "Le service d'évaluation IA est temporairement indisponible. Réessayez ou utilisez le mode secours.",
+    };
+  }
+
+  if (rawStatus === 401 || rawStatus === 403) {
+    return {
+      status: 503,
+      code: "SERVICE_UNAVAILABLE",
+      error: "Le service d'évaluation IA n'est pas disponible actuellement. Utilisez le mode secours.",
+    };
+  }
+
+  if (error instanceof Error) {
+    if (
+      error.name === "AbortError" ||
+      error.name === "TimeoutError" ||
+      /timeout|timed out|aborted|fetch failed|econnrefused|enotfound|network/i.test(error.message)
+    ) {
+      return {
+        status: 503,
+        code: "SERVICE_UNAVAILABLE",
+        error: "Le délai de réponse de l'IA a été dépassé. Réessayez ou utilisez le mode secours.",
+      };
+    }
+  }
+
+  return {
+    status: 500,
+    code: "INTERNAL_ERROR",
+    error: "Une erreur interne est survenue lors de l'analyse.",
+  };
+}
+
+export async function evaluateStudentIdea(
+  apiKey: string,
+  idea: string,
+  abortSignal?: AbortSignal
+): Promise<SanitizedEvaluation> {
+  const ai = new GoogleGenAI({
+    apiKey: apiKey.trim(),
+    httpOptions: {
+      timeout: GEMINI_TIMEOUT_MS,
+      retryOptions: {
+        attempts: 1,
+      },
+    },
+  });
+  // Neutraliser toute tentative de fermeture prématurée de la balise délimiteur
+  const safeIdea = sanitizeIdeaDelimiter(idea);
+
+  const modelResponse = await ai.models.generateContent({
+    model: "gemini-2.5-flash",
+    contents: `Évalue uniquement la proposition d'innovation contenue entre les balises ci-dessous, selon les critères système :\n\n<idee_eleve>\n${safeIdea}\n</idee_eleve>`,
+    config: {
+      systemInstruction: SYSTEM_INSTRUCTION,
+      responseMimeType: "application/json",
+      responseSchema: EVALUATION_RESPONSE_SCHEMA,
+      temperature: 0.4,
+      ...(abortSignal ? { abortSignal } : {}),
+    },
+  });
+
+  assertEvaluationResponseNotBlocked(modelResponse);
+
+  const rawText = modelResponse.text;
+  if (!rawText) {
+    if (modelResponse.promptFeedback?.blockReason) {
+      throw new ContentBlockedError(modelResponse.promptFeedback.blockReason);
+    }
+    throw new Error("Réponse vide du modèle d'évaluation.");
+  }
+
+  return parseEvaluationPayload(rawText, safeIdea);
 }

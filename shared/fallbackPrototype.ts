@@ -25,7 +25,7 @@ const FALLBACK_PROTOTYPE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox=
   <path d="M 300 205 C 300 205 348 260 348 296 C 348 324 326 346 300 346 C 274 346 252 324 252 296 C 252 260 300 205 300 205 Z" fill="url(#drop)" fill-opacity="0.9"/>
   <path d="M 281 260 C 272 275 268 289 270 301" fill="none" stroke="#ecfeff" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round"/>
   <rect x="150" y="470" width="300" height="38" rx="19" fill="#020617" fill-opacity="0.86" stroke="#10b981" stroke-opacity="0.5"/>
-  <text x="300" y="494" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="14" font-weight="bold" letter-spacing="1.5">BREVET DERNIÈRE SOURCE</text>
+  <text x="300" y="494" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="14" font-weight="bold" letter-spacing="1.5">BREVET MISSION AQUA IA</text>
 </svg>`;
 
 export const FALLBACK_PROTOTYPE_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(FALLBACK_PROTOTYPE_SVG)}`;
@@ -40,8 +40,44 @@ export interface SoberBlueprintOptions {
   isSoberChoice?: boolean;
 }
 
+function stripLoneSurrogates(value: string): string {
+  let out = '';
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      if (i + 1 < value.length) {
+        const next = value.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          out += value[i] + value[i + 1];
+          i++;
+          continue;
+        }
+      }
+      continue;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      continue;
+    }
+    out += value[i];
+  }
+  return out;
+}
+
+function sanitizeXmlText(value: string): string {
+  return stripLoneSurrogates(value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFE\uFFFF]/g, '');
+}
+
+function truncateCodePoints(value: string, maxCodePoints: number, ellipsis = ''): string {
+  const clean = sanitizeXmlText(value);
+  const chars = Array.from(clean);
+  if (chars.length <= maxCodePoints) return clean;
+  const ellipsisLen = Array.from(ellipsis).length;
+  const limit = Math.max(0, maxCodePoints - ellipsisLen);
+  return `${chars.slice(0, limit).join('')}${ellipsis}`;
+}
+
 function escapeXml(value: string): string {
-  return value
+  return sanitizeXmlText(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -50,23 +86,26 @@ function escapeXml(value: string): string {
 }
 
 function normalizeForMatch(value: string): string {
-  return value
+  return sanitizeXmlText(value)
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 }
 
 function wrapText(text: string, maxCharsPerLine: number, maxLines: number): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return ['BREVET DERNIÈRE SOURCE'];
+  const cleaned = sanitizeXmlText(text).trim();
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return ['BREVET MISSION AQUA IA'];
   const lines: string[] = [];
   let current = '';
   let truncated = false;
 
+  const cpLen = (s: string) => Array.from(s).length;
+
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
     const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length <= maxCharsPerLine) {
+    if (cpLen(candidate) <= maxCharsPerLine) {
       current = candidate;
     } else if (current) {
       if (lines.length === maxLines - 1) {
@@ -74,13 +113,13 @@ function wrapText(text: string, maxCharsPerLine: number, maxLines: number): stri
         break;
       }
       lines.push(current);
-      current = word.length > maxCharsPerLine ? `${word.slice(0, maxCharsPerLine - 1)}…` : word;
-      if (word.length > maxCharsPerLine && lines.length === maxLines - 1 && i < words.length - 1) {
+      current = cpLen(word) > maxCharsPerLine ? truncateCodePoints(word, maxCharsPerLine, '…') : word;
+      if (cpLen(word) > maxCharsPerLine && lines.length === maxLines - 1 && i < words.length - 1) {
         truncated = true;
         break;
       }
     } else {
-      current = `${word.slice(0, maxCharsPerLine - 1)}…`;
+      current = truncateCodePoints(word, maxCharsPerLine, '…');
       if (lines.length === maxLines - 1) {
         if (i < words.length - 1) truncated = true;
         break;
@@ -97,7 +136,8 @@ function wrapText(text: string, maxCharsPerLine: number, maxLines: number): stri
     const lastIdx = lines.length - 1;
     const last = lines[lastIdx];
     if (!last.endsWith('…')) {
-      lines[lastIdx] = last.length >= maxCharsPerLine ? `${last.slice(0, maxCharsPerLine - 1)}…` : `${last}…`;
+      lines[lastIdx] =
+        cpLen(last) >= maxCharsPerLine ? truncateCodePoints(last, maxCharsPerLine, '…') : `${last}…`;
     }
   }
   return lines;
@@ -113,12 +153,12 @@ interface BlueprintModule {
 
 const BLUEPRINT_MODULES: BlueprintModule[] = [
   { code: 'M-01', label: 'CAPTEURS IoT', sub: 'Mesure en continu', accent: '#22d3ee', pattern: /capteur|iot|sonde|humidit|pression|debit|mesur|detect/ },
-  { code: 'M-02', label: 'CIRCUIT FERME', sub: 'Recyclage & filtration', accent: '#34d399', pattern: /ferm|recycl|reutilis|filtr|epur|recuper|pluie|grise|boucle/ },
-  { code: 'M-03', label: 'THERMIQUE', sub: 'Chaleur valorisee', accent: '#fb923c', pattern: /chaleur|thermiq|chauff|serre|refroid|evapor|radiateur|echangeur/ },
+  { code: 'M-02', label: 'CIRCUIT FERMÉ', sub: 'Recyclage & filtration', accent: '#34d399', pattern: /ferm|recycl|reutilis|filtr|epur|recuper|pluie|grise|boucle/ },
+  { code: 'M-03', label: 'THERMIQUE', sub: 'Chaleur valorisée', accent: '#fb923c', pattern: /chaleur|thermiq|chauff|serre|refroid|evapor|radiateur|echangeur/ },
   { code: 'M-04', label: 'IA SOBRE', sub: 'Pilotage basse conso', accent: '#a78bfa', pattern: /\bia\b|algo|modele|predict|analyse|alerte|optimis|intellig|logiciel/ },
-  { code: 'M-05', label: 'IRRIGATION', sub: 'Arrosage de precision', accent: '#4ade80', pattern: /agri|irrig|arros|plante|culture|champ|sol|jardin|potager/ },
-  { code: 'M-06', label: 'ENERGIE VERTE', sub: 'Alimentation sobre', accent: '#facc15', pattern: /solaire|eolien|hydro|renouvel|energie|electri|batterie|panneau/ },
-  { code: 'M-07', label: 'RESEAU & VANNES', sub: 'Regulation anti-fuites', accent: '#38bdf8', pattern: /vanne|fuite|canalisation|tuyau|reseau|pompe|compteur|ville|quartier/ },
+  { code: 'M-05', label: 'IRRIGATION', sub: 'Arrosage de précision', accent: '#4ade80', pattern: /agri|irrig|arros|plante|culture|champ|sol|jardin|potager/ },
+  { code: 'M-06', label: 'ÉNERGIE VERTE', sub: 'Alimentation sobre', accent: '#facc15', pattern: /solaire|eolien|hydro|renouvel|energie|electri|batterie|panneau/ },
+  { code: 'M-07', label: 'RÉSEAU & VANNES', sub: 'Régulation anti-fuites', accent: '#38bdf8', pattern: /vanne|fuite|canalisation|tuyau|reseau|pompe|compteur|ville|quartier/ },
 ];
 
 const DEFAULT_MODULES: BlueprintModule[] = [
@@ -140,12 +180,12 @@ export function buildSoberBlueprintDataUri(options: SoberBlueprintOptions): stri
   }
   const modules = selectedModules.slice(0, 4);
 
-  const titleLines = wrapText(options.title || 'Brevet Dernière Source', 28, 2);
-  const patentLabel = escapeXml(options.patentNumber || 'FR-SOBRE');
-  const inventorLabel = escapeXml((options.inventor || 'Agent').slice(0, 22));
-  const waterSavedLabel = escapeXml((options.waterSaved || '—').slice(0, 18));
-  const scoreLabel = `${Math.max(0, Math.min(100, Math.round(options.score || 0)))}%`;
-  const badgeLabel = options.isSoberChoice ? 'BLUEPRINT SOBRE · 0 mL IA' : 'SCHEMA TECHNIQUE LOCAL';
+  const titleLines = wrapText(sanitizeXmlText(options.title || '').trim() || 'Brevet Mission Aqua IA', 28, 2);
+  const patentLabel = escapeXml(truncateCodePoints(options.patentNumber || 'FR-SOBRE', 24));
+  const inventorLabel = escapeXml(truncateCodePoints(options.inventor || 'Agent', 22));
+  const waterSavedLabel = escapeXml(truncateCodePoints(options.waterSaved || '—', 18));
+  const scoreLabel = `${Math.max(0, Math.min(100, Math.round(options.score || 0)))} %`;
+  const badgeLabel = options.isSoberChoice ? 'SCHÉMA SOBRE · 0 mL IA' : 'SCHÉMA TECHNIQUE LOCAL';
 
   const nodePositions = [
     { x: 42, y: 158, cx: 196, cy: 194, tx: 248, ty: 274 },
@@ -231,13 +271,13 @@ export function buildSoberBlueprintDataUri(options: SoberBlueprintOptions): stri
   <line x1="226" y1="478" x2="226" y2="542" stroke="#1e293b" stroke-width="1"/>
   <line x1="398" y1="478" x2="398" y2="542" stroke="#1e293b" stroke-width="1"/>
 
-  <text x="50" y="492" fill="#64748b" font-family="monospace" font-size="9" font-weight="bold">ECONOMIE PROJETEE</text>
+  <text x="50" y="492" fill="#64748b" font-family="monospace" font-size="9" font-weight="bold">ÉCONOMIE PROJETÉE</text>
   <text x="50" y="516" fill="#34d399" font-family="monospace" font-size="16" font-weight="bold">${waterSavedLabel}</text>
   <text x="50" y="534" fill="#94a3b8" font-family="monospace" font-size="10">litres / an</text>
 
   <text x="244" y="492" fill="#64748b" font-family="monospace" font-size="9" font-weight="bold">CONCEPTEUR</text>
   <text x="244" y="516" fill="#e2e8f0" font-family="sans-serif" font-size="13" font-weight="bold">${inventorLabel}</text>
-  <text x="244" y="534" fill="#22d3ee" font-family="monospace" font-size="10">ARCHITECTURE VERIFIEE</text>
+  <text x="244" y="534" fill="#22d3ee" font-family="monospace" font-size="10">ARCHITECTURE VÉRIFIÉE</text>
 
   <text x="416" y="492" fill="#64748b" font-family="monospace" font-size="9" font-weight="bold">SCORE LABO</text>
   <text x="416" y="522" fill="#facc15" font-family="monospace" font-size="24" font-weight="bold">${scoreLabel}</text>

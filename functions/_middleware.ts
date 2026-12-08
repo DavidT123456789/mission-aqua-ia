@@ -1,0 +1,89 @@
+import { MAX_API_BODY_BYTES } from "../shared/apiHelpers";
+
+const KNOWN_API_PATHS = new Set(["/api/dev-auth", "/api/evaluate", "/api/generate"]);
+
+const BASE_SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+};
+
+const API_SECURITY_HEADERS: Record<string, string> = {
+  ...BASE_SECURITY_HEADERS,
+  "X-Frame-Options": "DENY",
+  "Cache-Control": "no-store",
+};
+
+function apiJsonResponse(body: Record<string, unknown>, status: number, extraHeaders?: Record<string, string>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...API_SECURITY_HEADERS,
+      ...extraHeaders,
+    },
+  });
+}
+
+function withSecurityHeaders(response: Response, isApi: boolean): Response {
+  const headers = new Headers(response.headers);
+  const securityHeaders = isApi ? API_SECURITY_HEADERS : BASE_SECURITY_HEADERS;
+  for (const [key, value] of Object.entries(securityHeaders)) {
+    headers.set(key, value);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+export async function onRequest(context: {
+  request: Request;
+  next: () => Promise<Response>;
+}): Promise<Response> {
+  const { request, next } = context;
+  const url = new URL(request.url);
+  const isApi = url.pathname.startsWith("/api/");
+
+  if (!isApi) {
+    const response = await next();
+    return withSecurityHeaders(response, false);
+  }
+
+  if (request.method !== "POST") {
+    return apiJsonResponse({ error: "Méthode non autorisée." }, 405, { Allow: "POST" });
+  }
+
+  const origin = request.headers.get("origin");
+  if (origin !== null) {
+    let isSameOrigin = false;
+    try {
+      isSameOrigin = origin === url.origin && new URL(origin).origin === url.origin;
+    } catch {
+      isSameOrigin = false;
+    }
+    if (!isSameOrigin) {
+      return apiJsonResponse({ error: "Origine non autorisée." }, 403);
+    }
+  }
+
+  const contentType = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
+    return apiJsonResponse({ error: "Content-Type application/json requis." }, 415);
+  }
+
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_API_BODY_BYTES) {
+      return apiJsonResponse({ error: "Requête trop volumineuse (max 64 Ko)." }, 413);
+    }
+  }
+
+  if (!KNOWN_API_PATHS.has(url.pathname)) {
+    return apiJsonResponse({ error: "Route API introuvable." }, 404);
+  }
+
+  const response = await next();
+  return withSecurityHeaders(response, true);
+}

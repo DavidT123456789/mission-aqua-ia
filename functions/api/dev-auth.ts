@@ -1,13 +1,16 @@
+import {
+  readBoundedJsonObject,
+  sleep,
+  timingSafeStringEqual,
+} from "../../shared/apiHelpers";
 import { DEV_ANSWERS } from "../../shared/devAnswers";
 
-function timingSafeStringEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
+const FAILURE_DELAY_MS = 300;
+
+const JSON_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store",
+};
 
 export async function onRequestPost({
   request,
@@ -16,25 +19,35 @@ export async function onRequestPost({
   request: Request;
   env: Record<string, string | undefined>;
 }) {
-  try {
-    const expectedPassword = env.DEV_PASSWORD?.trim() || "dev123";
-    const body = (await request.json()) as { password?: unknown };
-    const { password } = body || {};
+  const expectedPassword = env.DEV_PASSWORD?.trim();
+  if (!expectedPassword) {
+    return new Response(
+      JSON.stringify({ error: "Mode enseignant non configuré sur le serveur." }),
+      { status: 503, headers: JSON_HEADERS }
+    );
+  }
 
-    if (typeof password !== "string" || !timingSafeStringEqual(password, expectedPassword)) {
-      return new Response(JSON.stringify({ error: "Mot de passe incorrect." }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    return new Response(JSON.stringify({ answers: DEV_ANSWERS }), {
-      headers: { "Content-Type": "application/json" },
-    });
-  } catch {
-    return new Response(JSON.stringify({ error: "Requête invalide." }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
+  const parsedBody = await readBoundedJsonObject(request);
+  if (parsedBody.ok === false) {
+    return new Response(JSON.stringify({ error: parsedBody.error }), {
+      status: parsedBody.status,
+      headers: JSON_HEADERS,
     });
   }
+
+  const { password } = parsedBody.data;
+  const isValid =
+    typeof password === "string" && (await timingSafeStringEqual(password, expectedPassword));
+
+  if (!isValid) {
+    await sleep(FAILURE_DELAY_MS);
+    return new Response(JSON.stringify({ error: "Mot de passe incorrect." }), {
+      status: 401,
+      headers: JSON_HEADERS,
+    });
+  }
+
+  return new Response(JSON.stringify({ answers: DEV_ANSWERS }), {
+    headers: JSON_HEADERS,
+  });
 }

@@ -9,8 +9,9 @@ import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import Collapsible from '../components/Collapsible';
 import { soundManager } from '../utils/soundManager';
+import { safeGetItem, safeRemoveItem, safeSetItem } from '../utils/safeStorage';
 import { LAB_REOPEN_PENALTY_POINTS, type Evaluation } from '../constants';
-import { buildSoberBlueprintDataUri } from '../../shared/fallbackPrototype';
+import { buildSoberBlueprintDataUri, FALLBACK_PROTOTYPE_DATA_URI } from '../../shared/fallbackPrototype';
 import { EASE_OUT_EXPO, STEP_PANEL_MOTION, TAB_PANEL_MOTION } from '../utils/motion';
 
 const LAB_DRAFT_STORAGE_KEY = 'hydrosave_lab_draft';
@@ -84,51 +85,108 @@ const PROMPT_CALIBRATION_STEPS: { title: string; prompt: string; options: Prompt
   }
 ];
 
-export default function Level13({ onComplete, onScoreUpdate, nickname, onFinalize, isDevMode }: { 
-  onComplete: () => void; 
-  onScoreUpdate: (points: number, water: number) => void; 
-  nickname: string; 
-  onFinalize?: (evaluation: Evaluation | null, imageUrl: string | null, labWaterMl?: number | null) => void; 
+const buildSafeBlueprintUri = (
+  evalData: Evaluation,
+  patent: string,
+  inventor: string,
+  isSoberChoice: boolean
+): string => {
+  try {
+    return buildSoberBlueprintDataUri({
+      title: evalData.title,
+      description: evalData.description,
+      waterSaved: evalData.waterSaved,
+      score: evalData.score,
+      patentNumber: patent,
+      inventor: inventor || 'Agent Anonyme',
+      isSoberChoice,
+    });
+  } catch (err) {
+    console.warn('Échec génération schéma SVG local, repli sur le prototype par défaut :', err);
+    return FALLBACK_PROTOTYPE_DATA_URI;
+  }
+};
+
+export default function Level13({
+  onComplete,
+  onScoreUpdate,
+  nickname,
+  onFinalize,
+  isDevMode,
+  initialEvaluation = null,
+  initialImageUrl = null,
+  initialLabWaterMl = null,
+}: {
+  onComplete: () => void;
+  onScoreUpdate: (points: number, water: number) => void;
+  nickname: string;
+  onFinalize?: (evaluation: Evaluation | null, imageUrl: string | null, labWaterMl?: number | null) => void;
   isDevMode?: boolean;
-  key?: string 
+  initialEvaluation?: Evaluation | null;
+  initialImageUrl?: string | null;
+  initialLabWaterMl?: number | null;
+  key?: string;
 }) {
+  const hasRestoredEval = Boolean(initialEvaluation);
+  const restoredPatent = hasRestoredEval ? 'FR-VALIDÉ' : null;
+  const restoredUsedSober = Boolean(
+    hasRestoredEval &&
+      (initialImageUrl?.startsWith('data:image/svg+xml') ||
+        (!initialImageUrl && initialEvaluation && initialEvaluation.score >= 50))
+  );
+  const restoredImageCount =
+    hasRestoredEval && !restoredUsedSober && initialEvaluation && initialEvaluation.score >= 50 && initialImageUrl
+      ? 1
+      : 0;
+  const restoredDraftCount = hasRestoredEval
+    ? typeof initialLabWaterMl === 'number' && initialLabWaterMl > 0
+      ? Math.max(1, Math.round((initialLabWaterMl - restoredImageCount * IMAGE_WATER_ML) / DRAFT_WATER_ML))
+      : 1
+    : 0;
+
   const [idea, setIdea] = useState(() => {
-    try {
-      return localStorage.getItem(LAB_DRAFT_STORAGE_KEY) || '';
-    } catch {
-      return '';
-    }
+    return safeGetItem(LAB_DRAFT_STORAGE_KEY) || initialEvaluation?.description || '';
   });
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [status, setStatus] = useState<'calibration' | 'input' | 'draft' | 'final'>('calibration');
+  const [evalError, setEvalError] = useState<string | null>(null);
+  const [status, setStatus] = useState<'calibration' | 'input' | 'draft' | 'final'>(
+    hasRestoredEval ? 'final' : 'calibration'
+  );
   const [calibStep, setCalibStep] = useState(0);
   const [selectedCalibOpt, setSelectedCalibOpt] = useState<string | null>(null);
   const [revealedCalibOpts, setRevealedCalibOpts] = useState<string[]>([]);
   const [calibValidated, setCalibValidated] = useState(false);
-  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
-  const [patentNumber, setPatentNumber] = useState<string | null>(null);
-  const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(initialEvaluation);
+  const [patentNumber, setPatentNumber] = useState<string | null>(restoredPatent);
+  const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(() => {
+    if (!initialEvaluation) return null;
+    if (initialImageUrl) return initialImageUrl;
+    if (initialEvaluation.score >= 50) {
+      return buildSafeBlueprintUri(initialEvaluation, 'FR-VALIDÉ', nickname || 'Agent Anonyme', true);
+    }
+    return null;
+  });
   const [loadingStep, setLoadingStep] = useState('');
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
-  const [awardedLabPoints, setAwardedLabPoints] = useState(0);
-  const [labDraftCount, setLabDraftCount] = useState(0);
-  const [labImageCount, setLabImageCount] = useState(0);
-  const [visualMode, setVisualMode] = useState<'ai_3d' | 'sober_svg'>('ai_3d');
-  const [usedSoberVisual, setUsedSoberVisual] = useState(false);
+  const [awardedLabPoints, setAwardedLabPoints] = useState(
+    initialEvaluation ? initialEvaluation.score * 5 : 0
+  );
+  const [labDraftCount, setLabDraftCount] = useState(restoredDraftCount);
+  const [labImageCount, setLabImageCount] = useState(restoredImageCount);
+  const [visualMode, setVisualMode] = useState<'ai_3d' | 'sober_svg' | null>(null);
+  const [usedSoberVisual, setUsedSoberVisual] = useState(restoredUsedSober);
+  const [usedFallbackVisual, setUsedFallbackVisual] = useState(false);
+  const isFinalizingRef = useRef(hasRestoredEval);
   const evalRequestIdRef = useRef(0);
   const evalAbortRef = useRef<AbortController | null>(null);
   const genRequestIdRef = useRef(0);
   const genAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    try {
-      if (idea) {
-        localStorage.setItem(LAB_DRAFT_STORAGE_KEY, idea);
-      } else {
-        localStorage.removeItem(LAB_DRAFT_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage quota / privacy mode errors
+    if (idea) {
+      safeSetItem(LAB_DRAFT_STORAGE_KEY, idea);
+    } else {
+      safeRemoveItem(LAB_DRAFT_STORAGE_KEY);
     }
   }, [idea]);
 
@@ -154,6 +212,7 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
   const formatWaterMl = (ml: number) => `${ml.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} mL`;
 
   const handleDevAutoFill = () => {
+    setEvalError(null);
     setIdea("Un système de refroidissement utilisant des capteurs d'humidité et des circuits fermés d'eau recyclée avec récupération de chaleur fatale pour chauffer les serres agricoles de la ville.");
   };
 
@@ -163,7 +222,9 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
     if (trimmedIdea.length < MIN_IDEA_LENGTH || trimmedIdea.length > MAX_IDEA_LENGTH) return;
 
     soundManager.playClick();
-    setLabDraftCount((c) => c + 1);
+    setEvalError(null);
+    setVisualMode(null);
+    setUsedFallbackVisual(false);
     setIsAnalyzing(true);
     setLoadingStep('Analyse préliminaire de votre concept');
     setGeneratedImageUrl(null);
@@ -184,6 +245,19 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
 
       if (reqId !== evalRequestIdRef.current) return;
 
+      if (resp.status === 400 || resp.status === 422) {
+        const errData = await resp.json().catch(() => ({}));
+        if (reqId !== evalRequestIdRef.current) return;
+        const fallbackMsg =
+          resp.status === 422
+            ? "Votre proposition a été bloquée par le filtre de sécurité. Reformulez votre idée autour d'une éco-innovation respectueuse pour économiser l'eau."
+            : "Votre proposition n'est pas valide (20 à 1 500 caractères requis). Corrigez votre texte puis relancez l'analyse.";
+        soundManager.playError();
+        setEvalError(typeof errData?.error === 'string' && errData.error.trim() ? errData.error : fallbackMsg);
+        setStatus('input');
+        return;
+      }
+
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
         throw new Error(errData.error || "Erreur de connexion avec l'IA");
@@ -191,20 +265,22 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
 
       const data = await resp.json() as Evaluation;
       if (reqId !== evalRequestIdRef.current) return;
+      setLabDraftCount((c) => c + 1);
       setEvaluation(data);
       setStatus('draft');
     } catch (err) {
       if (reqId !== evalRequestIdRef.current) return;
       console.error("Evaluation error:", err);
-      // Fallback de secours en cas de dépassement de quota (429), timeout ou erreur réseau
+      // Fallback de secours en cas de dépassement de quota (429), timeout, erreur réseau ou 5xx
       // Permet à l'élève de finir la mission même si l'API est temporairement bloquée.
+      setLabDraftCount((c) => c + 1);
       setEvaluation({
         title: "Concept Expérimental (Mode Secours)",
         description: trimmedIdea,
-        impact: "7",
-        feasibility: "7",
-        precision: "6",
-        originality: "6",
+        impact: "5",
+        feasibility: "5",
+        precision: "5",
+        originality: "5",
         score: 50,
         waterSaved: "25 000",
         feedback: "Système de secours activé suite à une surcharge temporaire du réseau HYDRA. Votre concept reste techniquement viable et permet exceptionnellement de débloquer le prototype."
@@ -219,50 +295,43 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
   };
 
   const finalizeProject = async () => {
-    if (!evaluation || status !== 'draft') return;
+    if (!evaluation || status !== 'draft' || isFinalizingRef.current) return;
+    if (evaluation.score >= 50 && visualMode === null) return;
+
+    isFinalizingRef.current = true;
+
+    const generatedPatent = `FR-${Math.floor(100000 + Math.random() * 900000)}`;
+    const isSoberChoice = evaluation.score >= 50 && visualMode === 'sober_svg';
+    const willAttemptAiImage = evaluation.score >= 50 && visualMode === 'ai_3d';
+    const baseWaterMl = Math.round((labDraftCount * DRAFT_WATER_ML + labImageCount * IMAGE_WATER_ML) * 10) / 10;
+    const personalizedBlueprintUri = buildSafeBlueprintUri(
+      evaluation,
+      generatedPatent,
+      nickname || 'Agent Anonyme',
+      isSoberChoice
+    );
+    const earnedPoints = evaluation.score * 5;
 
     soundManager.playSuccess();
-    const generatedPatent = `FR-${Math.floor(100000 + Math.random() * 900000)}`;
     setPatentNumber(generatedPatent);
-
-    const earnedPoints = evaluation.score * 5;
     setAwardedLabPoints(earnedPoints);
-    onScoreUpdate(earnedPoints, 86);
-
-    const willGenerateAiImage = evaluation.score >= 50 && visualMode === 'ai_3d';
-    const nextImageCount = willGenerateAiImage ? labImageCount + 1 : labImageCount;
-    const finalWaterMl = Math.round((labDraftCount * DRAFT_WATER_ML + nextImageCount * IMAGE_WATER_ML) * 10) / 10;
-
-    if (willGenerateAiImage) {
-      setLabImageCount(nextImageCount);
-    }
-    const isSoberChoice = evaluation.score >= 50 && visualMode === 'sober_svg';
     setUsedSoberVisual(isSoberChoice);
-
-    const personalizedBlueprintUri = buildSoberBlueprintDataUri({
-      title: evaluation.title,
-      description: evaluation.description,
-      waterSaved: evaluation.waterSaved,
-      score: evaluation.score,
-      patentNumber: generatedPatent,
-      inventor: nickname || 'Agent Anonyme',
-      isSoberChoice,
-    });
+    setUsedFallbackVisual(false);
+    onScoreUpdate(earnedPoints, 86);
 
     if (isSoberChoice) {
       setGeneratedImageUrl(personalizedBlueprintUri);
       setIsGeneratingImage(false);
-      if (onFinalize) onFinalize(evaluation, personalizedBlueprintUri, finalWaterMl);
+      onFinalize?.(evaluation, personalizedBlueprintUri, baseWaterMl);
       setStatus('final');
       return;
     }
 
-    // Transmettre immédiatement l'évaluation au parent pour éviter qu'un clic rapide sur "TERMINER LA MISSION" ne perde le brevet
-    if (onFinalize) onFinalize(evaluation, null, finalWaterMl);
-
+    // Transmettre immédiatement l'évaluation au parent (sans ajouter +12 mL avant la réponse de /api/generate)
+    onFinalize?.(evaluation, null, baseWaterMl);
     setStatus('final');
 
-    if (evaluation.score >= 50) {
+    if (willAttemptAiImage) {
       const reqId = ++genRequestIdRef.current;
       genAbortRef.current?.abort();
       const controller = new AbortController();
@@ -284,21 +353,36 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
         if (reqId !== genRequestIdRef.current) return;
 
         if (resp.ok) {
-          const data = await resp.json();
+          const data = await resp.json().catch(() => ({}));
           if (reqId !== genRequestIdRef.current) return;
-          const resolvedUrl = data.imageUrl || personalizedBlueprintUri;
-          setGeneratedImageUrl(resolvedUrl);
-          if (onFinalize) onFinalize(evaluation, resolvedUrl, finalWaterMl);
+          if (data?.imageUrl && !data.isFallback) {
+            const nextImageCount = labImageCount + 1;
+            const updatedWaterMl = Math.round((labDraftCount * DRAFT_WATER_ML + nextImageCount * IMAGE_WATER_ML) * 10) / 10;
+            setLabImageCount(nextImageCount);
+            setUsedSoberVisual(false);
+            setUsedFallbackVisual(false);
+            setGeneratedImageUrl(data.imageUrl);
+            onFinalize?.(evaluation, data.imageUrl, updatedWaterMl);
+          } else {
+            setUsedSoberVisual(true);
+            setUsedFallbackVisual(true);
+            setGeneratedImageUrl(personalizedBlueprintUri);
+            onFinalize?.(evaluation, personalizedBlueprintUri, baseWaterMl);
+          }
         } else {
           console.warn("Image generation failed (non-ok response), using personalized local blueprint.");
+          setUsedSoberVisual(true);
+          setUsedFallbackVisual(true);
           setGeneratedImageUrl(personalizedBlueprintUri);
-          if (onFinalize) onFinalize(evaluation, personalizedBlueprintUri, finalWaterMl);
+          onFinalize?.(evaluation, personalizedBlueprintUri, baseWaterMl);
         }
       } catch (genErr) {
         if (reqId !== genRequestIdRef.current) return;
         console.error("Fetch error during image generation, using personalized local blueprint:", genErr);
+        setUsedSoberVisual(true);
+        setUsedFallbackVisual(true);
         setGeneratedImageUrl(personalizedBlueprintUri);
-        if (onFinalize) onFinalize(evaluation, personalizedBlueprintUri, finalWaterMl);
+        onFinalize?.(evaluation, personalizedBlueprintUri, baseWaterMl);
       } finally {
         clearTimeout(timeoutId);
         if (reqId === genRequestIdRef.current) {
@@ -504,6 +588,8 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
                 Vous avez repris le contrôle d'HYDRA. Utilisez maintenant l'IA générative de façon ciblée et sobre (~2–3 mL par analyse texte, ~12 mL par prototype 3D) pour déposer votre brevet.
               </>
             }
+            reaction={evalError ? { message: evalError, emotion: 'alert' } : null}
+            onDismissReaction={() => setEvalError(null)}
             emotion="happy"
           />
 
@@ -556,7 +642,10 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
             <textarea
               id="innovation-idea"
               value={idea}
-              onChange={(e) => setIdea(e.target.value)}
+              onChange={(e) => {
+                setIdea(e.target.value);
+                if (evalError) setEvalError(null);
+              }}
               maxLength={MAX_IDEA_LENGTH}
               placeholder="Décrivez votre invention : problème d'eau ciblé, capteurs/IA sobre utilisés, mécanisme concret et économie attendue (20 à 1 500 caractères)…"
               className="block w-full h-44 bg-slate-950/85 border border-white/15 rounded-xl p-4 text-sm sm:text-base text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/15 transition-all resize-y font-sans leading-relaxed"
@@ -631,14 +720,16 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
           <MissionWorkspace bodyClassName="space-y-4">
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className={`bg-slate-950 border-2 ${scoreStyle.border} rounded-2xl p-5 transition-all duration-500 relative`}>
-              <div className={`absolute -top-0.5 -right-0.5 px-3 py-1 ${scoreStyle.bg} ${scoreStyle.text} text-[10px] font-mono font-black tracking-widest rounded-bl-lg rounded-tr-xl border-b border-l ${scoreStyle.border}`}>
-                RANG : {scoreStyle.label}
+            <div className={`bg-slate-950 border-2 ${scoreStyle.border} rounded-2xl p-5 transition-all duration-500`}>
+              <div className="flex flex-wrap justify-between items-start gap-2 mb-3">
+                <h3 className={`${scoreStyle.text} font-bold text-sm flex items-center gap-2`}>
+                  <Gauge className="w-4 h-4 shrink-0" />
+                  <span>POTENTIEL D'INNOVATION</span>
+                </h3>
+                <span className={`px-2.5 py-0.5 ${scoreStyle.bg} ${scoreStyle.text} text-[10px] font-mono font-black tracking-widest rounded-lg border ${scoreStyle.border} shrink-0`}>
+                  RANG : {scoreStyle.label}
+                </span>
               </div>
-
-              <h3 className={`${scoreStyle.text} font-bold text-sm mb-3 flex items-center gap-2`}>
-                <Gauge className="w-4 h-4" /> POTENTIEL D'INNOVATION
-              </h3>
               <div className="flex items-center justify-center py-4">
                 <div className="relative w-36 h-36 flex items-center justify-center">
                   <svg className="w-full h-full transform -rotate-90" viewBox="0 0 160 160">
@@ -653,7 +744,7 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
                     />
                   </svg>
                   <div className="absolute flex flex-col items-center">
-                    <span className={`text-3xl font-black font-mono ${scoreStyle.text}`}>{evaluation.score}%</span>
+                    <span className={`text-3xl font-black font-mono ${scoreStyle.text}`}>{evaluation.score} %</span>
                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Score global</span>
                   </div>
                 </div>
@@ -711,12 +802,13 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
                   Choix de matérialisation (Sobriété du Labo)
                 </span>
                 <span className="text-[11px] font-mono text-slate-400">
-                  Déjà consommé : <strong className={labDraftCount >= 3 ? 'text-amber-300' : 'text-cyan-300'}>{formatWaterMl(labWaterMl)}</strong> ({labDraftCount} analyse{labDraftCount > 1 ? 's' : ''})
+                  Déjà consommé : <strong className={labDraftCount >= 3 ? 'text-amber-300' : 'text-cyan-300'}>{formatWaterMl(labWaterMl)}</strong> ({labDraftCount} analyse{labDraftCount > 1 ? 's' : ''}{labImageCount > 0 ? ` + ${labImageCount} image${labImageCount > 1 ? 's' : ''} IA` : ''})
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  aria-pressed={visualMode === 'ai_3d'}
                   onClick={() => { soundManager.playClick(); setVisualMode('ai_3d'); }}
                   className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
                     visualMode === 'ai_3d'
@@ -734,6 +826,7 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
                 </button>
                 <button
                   type="button"
+                  aria-pressed={visualMode === 'sober_svg'}
                   onClick={() => { soundManager.playClick(); setVisualMode('sober_svg'); }}
                   className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
                     visualMode === 'sober_svg'
@@ -742,7 +835,7 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
                   }`}
                 >
                   <div>
-                    <div className="text-xs font-bold">Blueprint vectoriel (Ultra-sobre)</div>
+                    <div className="text-xs font-bold">Schéma vectoriel (Ultra-sobre)</div>
                     <div className="text-[11px] text-slate-400">Schéma technique généré localement, sans IA image</div>
                   </div>
                   <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 shrink-0">
@@ -772,14 +865,21 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
                 variant="primary"
                 size="md"
                 onClick={finalizeProject}
+                disabled={evaluation.score >= 50 && visualMode === null}
               >
                 <CheckCircle2 className="w-5 h-5" />
                 <span>VALIDATION FINALE</span>
               </ActionButton>
-              <p className="text-[11px] text-center text-slate-400 font-mono flex items-center justify-center gap-1">
-                <AlertTriangle className="w-3 h-3 shrink-0 text-amber-400" />
-                Réouverture facturée -{LAB_REOPEN_PENALTY_POINTS} pts après validation
-              </p>
+              {evaluation.score >= 50 && visualMode === null ? (
+                <p className="text-[11px] text-center text-cyan-300 font-mono">
+                  Choisissez un mode de matérialisation ci-dessus (0 mL ou +{IMAGE_WATER_ML} mL)
+                </p>
+              ) : (
+                <p className="text-[11px] text-center text-slate-400 font-mono flex items-center justify-center gap-1">
+                  <AlertTriangle className="w-3 h-3 shrink-0 text-amber-400" />
+                  Réouverture facturée -{LAB_REOPEN_PENALTY_POINTS} pts après validation
+                </p>
+              )}
             </div>
           </div>
           </MissionWorkspace>
@@ -799,17 +899,21 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
             hideHintButton
             emotion={labDraftCount >= 3 ? 'neutral' : 'happy'}
             message={
-              usedSoberVisual ? (
+              usedFallbackVisual ? (
                 <>
-                  <strong>Bilan hydrique du Labo : {formatWaterMl(labWaterMl)}</strong> ({labDraftCount} analyse{labDraftCount > 1 ? 's' : ''} texte, 0 image IA). Exemplaire : vous avez validé votre brevet avec un schéma local sobre, sans générer d'image inutile, pour une économie projetée de <strong className="text-emerald-300">{evaluation.waterSaved} L/an</strong> !
+                  <strong>Bilan hydrique du Labo : {formatWaterMl(labWaterMl)}</strong> ({labDraftCount} analyse{labDraftCount > 1 ? 's' : ''} texte, {labImageCount} image{labImageCount > 1 ? 's' : ''} IA). Le générateur d'images étant indisponible, votre brevet utilise un schéma technique local ({labImageCount > 0 ? "0 mL d'IA image supplémentaire" : "0 mL d'IA image"}) pour une économie projetée de <strong className="text-emerald-300">{evaluation.waterSaved} L/an</strong>.
+                </>
+              ) : usedSoberVisual ? (
+                <>
+                  <strong>Bilan hydrique du Labo : {formatWaterMl(labWaterMl)}</strong> ({labDraftCount} analyse{labDraftCount > 1 ? 's' : ''} texte, {labImageCount} image{labImageCount > 1 ? 's' : ''} IA). {labImageCount > 0 ? "Bon réflexe de sobriété : vous avez validé cette révision avec un schéma local sobre, sans générer de nouvelle image IA," : "Exemplaire : vous avez validé votre brevet avec un schéma local sobre, sans générer d'image inutile,"} pour une économie projetée de <strong className="text-emerald-300">{evaluation.waterSaved} L/an</strong> !
                 </>
               ) : labDraftCount >= 3 ? (
                 <>
-                  <strong>Bilan hydrique du Labo : {formatWaterMl(labWaterMl)}</strong> ({labDraftCount} analyses brouillon + {labImageCount} prototype 3D). Vous constatez en direct l'effet des relances successives sur la consommation d'eau : un prompt bien préparé dès le premier essai divise nettement l'empreinte.
+                  <strong>Bilan hydrique du Labo : {formatWaterMl(labWaterMl)}</strong> ({labDraftCount} analyses brouillon{labImageCount > 0 ? ` + ${labImageCount} prototype${labImageCount > 1 ? 's' : ''} 3D` : ''}). Vous constatez en direct l'effet des relances successives sur la consommation d'eau : un prompt bien préparé dès le premier essai divise nettement l'empreinte.
                 </>
               ) : (
                 <>
-                  <strong>Bilan hydrique du Labo : {formatWaterMl(labWaterMl)}</strong> ({labDraftCount} analyse{labDraftCount > 1 ? 's' : ''} texte{labImageCount > 0 ? ` + ${labImageCount} image 3D à 12 mL` : ''}). Utiliser l'IA générative a un coût réel en eau, mais un usage <strong>ciblé et sobre</strong> prend sens lorsqu'il sert une innovation capable d'économiser <strong className="text-emerald-300">{evaluation.waterSaved} L/an</strong>.
+                  <strong>Bilan hydrique du Labo : {formatWaterMl(labWaterMl)}</strong> ({labDraftCount} analyse{labDraftCount > 1 ? 's' : ''} texte{labImageCount > 0 ? ` + ${labImageCount} image${labImageCount > 1 ? 's' : ''} 3D à 12 mL` : ''}). Utiliser l'IA générative a un coût réel en eau, mais un usage <strong>ciblé et sobre</strong> prend sens lorsqu'il sert une innovation capable d'économiser <strong className="text-emerald-300">{evaluation.waterSaved} L/an</strong>.
                 </>
               )
             }
@@ -818,15 +922,16 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
           <MissionWorkspace bodyClassName="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Patent Card */}
-            <div className="bg-slate-950 border-2 border-emerald-500/30 rounded-2xl p-5 relative">
-              <div className="absolute top-0 right-0 bg-emerald-500 text-slate-950 px-3.5 py-1 font-mono font-bold text-[11px] rounded-bl-lg rounded-tr-xl tracking-tight">
-                BREVET N°{patentNumber}
-              </div>
-
-              <div className="mb-3">
-                <div className="text-[10px] text-emerald-500/75 uppercase tracking-widest font-mono">Inventeur</div>
-                <div className="text-white font-bold tracking-tight">
-                  {!nickname || nickname.trim().toLowerCase() === 'agent anonyme' ? 'Agent' : nickname}
+            <div className="bg-slate-950 border-2 border-emerald-500/30 rounded-2xl p-5">
+              <div className="flex flex-wrap justify-between items-start gap-2 mb-3">
+                <div className="min-w-0">
+                  <div className="text-[10px] text-emerald-500/75 uppercase tracking-widest font-mono">Inventeur</div>
+                  <div className="text-white font-bold tracking-tight break-words">
+                    {!nickname || nickname.trim().toLowerCase() === 'agent anonyme' ? 'Agent' : nickname}
+                  </div>
+                </div>
+                <div className="bg-emerald-500 text-slate-950 px-3 py-1 font-mono font-bold text-[11px] rounded-lg tracking-tight shrink-0">
+                  BREVET Nᵒ {patentNumber}
                 </div>
               </div>
 
@@ -873,8 +978,8 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
                   <Sparkles className="w-4 h-4 text-yellow-400/80" />
                   Score Innovation
                 </div>
-                <div className="flex items-baseline gap-0.5 font-mono">
-                  <span className="text-3xl font-black text-yellow-400">{evaluation.score}</span>
+                <div className="flex items-baseline gap-1 font-mono">
+                  <span className="text-3xl font-black text-yellow-400">{evaluation.score}</span>{' '}
                   <span className="text-yellow-400/60 text-sm">%</span>
                 </div>
               </div>
@@ -910,7 +1015,13 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
                     )}
                   </div>
                   <div className="mt-2 w-full bg-slate-900/85 p-2 rounded-lg border border-cyan-500/30 text-[11px] font-mono text-cyan-400 text-center uppercase tracking-tight relative z-10">
-                    {usedSoberVisual ? "Blueprint local sobre (0 mL d'IA image)" : 'Prototype 3D généré par IA (+12 mL)'}
+                    {isGeneratingImage
+                      ? 'Génération du prototype 3D en cours…'
+                      : usedFallbackVisual
+                      ? "Schéma technique local (0 mL d'IA image — repli hors-ligne)"
+                      : usedSoberVisual
+                      ? "Schéma vectoriel local sobre (0 mL d'IA image)"
+                      : 'Prototype 3D généré par IA (+12 mL)'}
                   </div>
                 </>
               ) : (
@@ -935,11 +1046,16 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
                 soundManager.playClick();
                 genRequestIdRef.current += 1;
                 genAbortRef.current?.abort();
+                isFinalizingRef.current = false;
                 setIsGeneratingImage(false);
                 // Retire le gain du brevet précédent + pénalité modérée (empêche le farm infini sans sanctionner excessivement une correction)
                 onScoreUpdate(-(awardedLabPoints + LAB_REOPEN_PENALTY_POINTS), 0);
                 onFinalize?.(null, null, null);
                 setAwardedLabPoints(0);
+                setVisualMode(null);
+                setUsedSoberVisual(false);
+                setUsedFallbackVisual(false);
+                setEvalError(null);
                 setStatus('input');
                 setEvaluation(null);
                 setGeneratedImageUrl(null);
@@ -952,11 +1068,7 @@ export default function Level13({ onComplete, onScoreUpdate, nickname, onFinaliz
               variant="primary"
               size="md"
               onClick={() => {
-                try {
-                  localStorage.removeItem(LAB_DRAFT_STORAGE_KEY);
-                } catch {
-                  // Ignore storage errors
-                }
+                safeRemoveItem(LAB_DRAFT_STORAGE_KEY);
                 onComplete();
               }}
               disabled={evaluation.score >= 50 && isGeneratingImage}

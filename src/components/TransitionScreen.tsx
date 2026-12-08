@@ -119,7 +119,7 @@ export default function TransitionScreen({
   onToggleMute,
   skipReadDelay = false,
 }: TransitionScreenProps) {
-  const [displayScore, setDisplayScore] = useState(score - pointsGained);
+  const [displayScore, setDisplayScore] = useState(Math.max(0, score - pointsGained));
   const [videoFailed, setVideoFailed] = useState(false);
   const prefersReducedMotion = useReducedMotion();
 
@@ -141,22 +141,43 @@ export default function TransitionScreen({
     !isActInterlude && factSchedule.items.length > 0 && !prefersReducedMotion && !skipReadDelay
   );
   const [isContinueReady, setIsContinueReady] = useState(() => !shouldRevealFact);
+  const [canSkipReveal, setCanSkipReveal] = useState(() => !shouldRevealFact);
+  const [revealSkipped, setRevealSkipped] = useState(false);
 
   useEffect(() => {
     if (!shouldRevealFact) {
       setIsContinueReady(true);
+      setCanSkipReveal(true);
+      setRevealSkipped(false);
       return;
     }
 
     setIsContinueReady(false);
+    setCanSkipReveal(false);
+    setRevealSkipped(false);
+
+    const skipTimer = setTimeout(() => {
+      setCanSkipReveal(true);
+    }, 1500);
+
     const doneTimer = setTimeout(() => {
       setIsContinueReady(true);
+      setCanSkipReveal(true);
     }, factSchedule.totalMs);
 
-    return () => clearTimeout(doneTimer);
+    return () => {
+      clearTimeout(skipTimer);
+      clearTimeout(doneTimer);
+    };
   }, [shouldRevealFact, factSchedule.totalMs, level]);
 
-  const isRevealingFact = shouldRevealFact && !isContinueReady;
+  const isRevealingFact = shouldRevealFact && !isContinueReady && !revealSkipped;
+
+  const handleRevealAll = () => {
+    if (!isRevealingFact || !canSkipReveal) return;
+    setRevealSkipped(true);
+    setIsContinueReady(true);
+  };
 
   useEffect(() => {
     const originalStyle = window.getComputedStyle(document.body).overflow;
@@ -181,7 +202,7 @@ export default function TransitionScreen({
     }
 
     const duration = 900;
-    const start = score - pointsGained;
+    const start = Math.max(0, score - pointsGained);
     const end = score;
     const startTime = performance.now();
     let rafId = 0;
@@ -502,22 +523,28 @@ export default function TransitionScreen({
             initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.34, delay: 0.14, ease: EASE_OUT_EXPO }}
+            onClick={isRevealingFact && canSkipReveal ? handleRevealAll : undefined}
             className={`w-full p-4 bg-slate-950/60 border rounded-2xl text-left transition-all duration-500 ${
               isRevealingFact
                 ? 'border-emerald-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_0_24px_rgba(16,185,129,0.12)]'
                 : 'border-emerald-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
-            }`}
+            } ${isRevealingFact && canSkipReveal ? 'cursor-pointer hover:border-emerald-300/60' : ''}`}
           >
             <div className="flex items-start gap-3">
               <NaiaAvatar emotion="happy" size="sm" />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 mb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <span className="inline-flex items-center px-2 py-0.5 bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-[10px] font-mono font-bold rounded uppercase tracking-wider">
                     Le saviez-vous ?
                   </span>
+                  {isRevealingFact && canSkipReveal && (
+                    <span className="text-[10px] font-mono text-emerald-300/80">
+                      Cliquer pour tout afficher
+                    </span>
+                  )}
                 </div>
                 <p className="text-slate-100 text-xs sm:text-sm leading-relaxed" aria-label={fact}>
-                  {shouldRevealFact
+                  {shouldRevealFact && !revealSkipped
                     ? factSchedule.items.map((item, idx) => (
                         <span key={`${level}-${idx}`}>
                           <motion.span
@@ -543,7 +570,7 @@ export default function TransitionScreen({
           </motion.div>
         )}
 
-        {/* Continue CTA — stays discreet while the memo reveals, unlocks once all text is displayed */}
+        {/* Continue CTA — shows clear memo-reveal status, allows early reveal after 1500 ms */}
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -551,15 +578,29 @@ export default function TransitionScreen({
           className="w-full"
         >
           <ActionButton
-            variant="primary"
+            variant={isContinueReady ? 'primary' : 'secondary'}
             size="md"
             fullWidth
-            disabled={!isContinueReady}
-            onClick={onTransitionComplete}
+            disabled={!isContinueReady && !canSkipReveal}
+            onClick={isContinueReady ? onTransitionComplete : handleRevealAll}
             className="transition-all duration-300"
           >
-            <span>CONTINUER · NIVEAU {level}</span>
-            <ChevronRight className="w-4 h-4" />
+            {isContinueReady ? (
+              <>
+                <span>CONTINUER · NIVEAU {level}</span>
+                <ChevronRight className="w-4 h-4" />
+              </>
+            ) : canSkipReveal ? (
+              <>
+                <FastForward className="w-4 h-4 text-emerald-300" />
+                <span>AFFICHER LE MÉMO EN ENTIER</span>
+              </>
+            ) : (
+              <>
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                <span>LECTURE DU MÉMO EN COURS…</span>
+              </>
+            )}
           </ActionButton>
         </motion.div>
       </motion.div>

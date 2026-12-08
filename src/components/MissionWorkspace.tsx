@@ -1,6 +1,32 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Target } from 'lucide-react';
 import HydraLog, { type HydraLogData } from './HydraLog';
+import { useNaiaHints } from './NaiaContext';
+
+function extractNodeText(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(extractNodeText).join('');
+  if (React.isValidElement<{ children?: React.ReactNode; term?: string }>(node)) {
+    if (node.props?.children) return extractNodeText(node.props.children);
+    if (typeof node.props?.term === 'string') return node.props.term;
+  }
+  return '';
+}
+
+function extractChipsText(node: React.ReactNode): string {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node).trim();
+  if (Array.isArray(node)) {
+    return node.map(extractChipsText).filter(Boolean).join(', ');
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    if (node.type === React.Fragment) {
+      return extractChipsText(node.props.children);
+    }
+    return extractNodeText(node).replace(/\s+/g, ' ').trim();
+  }
+  return '';
+}
 
 interface MissionWorkspaceProps {
   children: React.ReactNode;
@@ -26,6 +52,26 @@ export default function MissionWorkspace({
   className = '',
   bodyClassName = '',
 }: MissionWorkspaceProps) {
+  const naiaHints = useNaiaHints();
+  const setObjectiveText = naiaHints?.setObjectiveText;
+
+  const fullObjectiveText = useMemo(() => {
+    const obj = objective ? extractNodeText(objective).replace(/\s+/g, ' ').trim() : '';
+    const chips = objectiveChips ? extractChipsText(objectiveChips) : '';
+    if (obj && chips) {
+      return /[:.!?]$/.test(obj) ? `${obj} ${chips}` : `${obj} · ${chips}`;
+    }
+    return obj || chips;
+  }, [objective, objectiveChips]);
+
+  useEffect(() => {
+    if (!setObjectiveText) return;
+    setObjectiveText(fullObjectiveText);
+    return () => {
+      setObjectiveText('');
+    };
+  }, [fullObjectiveText, setObjectiveText]);
+
   const hasMissionHeader = Boolean(hydra || objective);
 
   return (
