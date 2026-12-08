@@ -274,7 +274,7 @@ export default function App() {
     return Math.min(100, Math.max(0, baseNetworkWater + labBonus + missionBonus));
   }, [baseNetworkWater, finalEvaluation, devWaterBonus, completedBonus.length]);
 
-  // Hint & Active Objective State (indices méthodologiques toujours gratuits et accessibles dans NAÏA)
+  // Hint & Active Objective State (indices méthodologiques gratuits débloqués dans NAÏA après une erreur)
   const [showHint, setShowHint] = useState(false);
   const [objectiveEntry, setObjectiveEntry] = useState<{ level: number; text: string }>({
     level: 0,

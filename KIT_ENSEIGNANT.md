@@ -22,7 +22,7 @@ Fiche synthétique **sans corrigés** pour préparer, animer et débriefer **Mis
 ### Repères pratiques en classe
 - **Binômes conseillés** (2 élèves par poste) pour stimuler l'argumentation et la lecture active.
 - **Chrono de mission indicatif (N1 à N12)** : mesure le temps actif sans limite bloquante ni Game Over de temps ; il se met automatiquement en pause hors onglet, pendant les écrans de transition et tout le Niveau 13.
-- **Vies & filet anti-blocage** : 3 vies au départ, indices méthodologiques gratuits dans NAÏA, achat d'un cœur possible (150 pts), 1 **Seconde chance** par partie (reprise au même niveau avec 2/3 vies) et **points de contrôle d'acte** à l'entrée de l'Acte II (N4) et de l'Acte III (N11) avec restauration 3/3 vies (+1 vie au N8).
+- **Vies & filet anti-blocage** : 3 vies au départ, indices méthodologiques gratuits débloqués dans NAÏA en cas d'erreur, achat d'un cœur possible (150 pts), 1 **Seconde chance** par partie (reprise au même niveau avec 2/3 vies) et **points de contrôle d'acte** à l'entrée de l'Acte II (N4) et de l'Acte III (N11) avec restauration 3/3 vies (+1 vie au N8).
 - **Son facultatif** : casques ou mode muet, tout ce que dit **NAÏA** reste lisible à l'écran.
 - **Sauvegarde locale & export A4** : reprise exacte sur le même poste entre deux séances ; l'attestation / dossier A4 final propose un export PNG en mode clair **« éco-encre »** pour l'impression.
 

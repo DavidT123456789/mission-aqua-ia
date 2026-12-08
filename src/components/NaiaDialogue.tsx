@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useId, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Lightbulb, Target, X, AudioLines, Square, VolumeX } from 'lucide-react';
+import { Lightbulb, Target, AudioLines, Square, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { soundManager } from '../utils/soundManager';
 import { naiaSpeech, pickNaiaVoice } from '../utils/naiaSpeech';
@@ -708,6 +708,7 @@ interface NaiaDialogueProps {
   objectiveChips?: React.ReactNode;
   hydra?: HydraLogData | null;
   reaction?: { message: React.ReactNode; emotion?: NaiaEmotion } | null;
+  /** @deprecated Conservé pour compatibilité ; la correction reste consultable sans bouton de fermeture destructif. */
   onDismissReaction?: () => void;
   hideHintButton?: boolean;
   hintStep?: number;
@@ -724,7 +725,6 @@ export default function NaiaDialogue({
   objectiveChips,
   hydra,
   reaction,
-  onDismissReaction,
   hideHintButton = false,
   hintStep,
   typingDelayMs = 0,
@@ -747,7 +747,12 @@ export default function NaiaDialogue({
   }, [objective, objectiveChips]);
   const effectiveObjectiveText = objectiveText || hintCtx?.objectiveText || '';
   const isAudioMuted = hintCtx?.isMuted ?? soundManager.isMuted;
-  const reactionKey = useMemo(() => (reaction ? extractNodeText(reaction.message) : ''), [reaction]);
+  const incomingReactionKey = useMemo(
+    () => (reaction ? extractNodeText(reaction.message) : ''),
+    [reaction]
+  );
+  const reactionRef = useRef(reaction);
+  reactionRef.current = reaction;
 
   const tabPillId = useId();
   const [speechAvailable, setSpeechAvailable] = useState(
@@ -755,38 +760,54 @@ export default function NaiaDialogue({
   );
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [preferBriefing, setPreferBriefing] = useState(false);
-  const [hasSeenReaction, setHasSeenReaction] = useState(false);
+  const [rememberedReaction, setRememberedReaction] = useState<{
+    message: React.ReactNode;
+    emotion?: NaiaEmotion;
+  } | null>(null);
+  const [hasReadHint, setHasReadHint] = useState(false);
 
   const [skipRequested, setSkipRequested] = useState(() => Boolean(prefersReducedMotion));
   const [isTyping, setIsTyping] = useState(() => !prefersReducedMotion);
 
   const setIsHintOpen = hintCtx?.setIsHintOpen;
 
+  // Mémorise la dernière correction de l'étape en cours pour éviter que la barre d'onglets
+  // ne disparaisse pendant que l'élève ajuste ses commandes, jusqu'au succès ou changement d'étape.
+  const effectiveReaction = reaction ?? (emotion === 'happy' ? null : rememberedReaction);
+  const reactionKey = useMemo(
+    () => (effectiveReaction ? extractNodeText(effectiveReaction.message) : ''),
+    [effectiveReaction]
+  );
+
   const levelHint = hintCtx ? getLevelHint(hintCtx.level, hintStep) : null;
-  const canShowHintControl = Boolean(hintCtx && levelHint && !hideHintButton && emotion !== 'happy');
+  // L'indice de NAÏA ne se débloque qu'après une réponse erronée sur l'étape en cours.
+  const canShowHintControl = Boolean(
+    hintCtx && levelHint && !hideHintButton && emotion !== 'happy' && effectiveReaction
+  );
   const isHintOpen = Boolean(hintCtx?.isHintOpen && canShowHintControl);
-  // Progressive help cue: stay calm before the 1st mistake on the current step,
-  // then highlight the Indice tab after a mistake to invite consultation.
-  const showHintAvailableCue = hasSeenReaction;
+  const showUnreadHintCue = canShowHintControl && !hasReadHint && !isHintOpen;
 
   const activeChannel: 'hint' | 'reaction' | 'briefing' = isHintOpen
     ? 'hint'
-    : reaction && !preferBriefing
+    : effectiveReaction && !preferBriefing
     ? 'reaction'
     : 'briefing';
 
   const effectiveEmotion: NaiaEmotion =
-    emotion === 'happy'
+    activeChannel === 'reaction'
+      ? effectiveReaction?.emotion ?? 'alert'
+      : emotion === 'happy'
       ? 'happy'
       : activeChannel === 'hint'
       ? 'thinking'
-      : activeChannel === 'reaction'
-      ? reaction?.emotion ?? 'alert'
       : emotion;
 
   useEffect(() => {
-    setHasSeenReaction(false);
-  }, [hintCtx?.level, hintStep]);
+    setRememberedReaction(null);
+    setHasReadHint(false);
+    setPreferBriefing(false);
+    setIsHintOpen?.(false);
+  }, [hintCtx?.level, hintStep, setIsHintOpen]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -858,13 +879,12 @@ export default function NaiaDialogue({
     });
   };
 
-  // When a new reaction arrives, NAÏA immediately interrupts in her dialogue bubble and scrolls into view if needed
+  // When a new reaction arrives, NAÏA immediately switches to Correction and scrolls into view if needed
   useEffect(() => {
-    if (!reactionKey) {
-      setPreferBriefing(false);
-      return;
+    if (!incomingReactionKey) return;
+    if (reactionRef.current) {
+      setRememberedReaction(reactionRef.current);
     }
-    setHasSeenReaction(true);
     setPreferBriefing(false);
     setIsHintOpen?.(false);
     setSkipRequested(true);
@@ -881,11 +901,12 @@ export default function NaiaDialogue({
       }
     });
     return () => cancelAnimationFrame(rafId);
-  }, [reactionKey, setIsHintOpen]);
+  }, [incomingReactionKey, setIsHintOpen]);
 
   // Stop typewriter when switching to Hint channel
   useEffect(() => {
     if (isHintOpen) {
+      setHasReadHint(true);
       setSkipRequested(true);
       setIsTyping(false);
     }
@@ -900,16 +921,12 @@ export default function NaiaDialogue({
 
   useEffect(() => {
     if (emotion === 'happy') {
+      setRememberedReaction(null);
+      setHasReadHint(false);
       setIsHintOpen?.(false);
       setPreferBriefing(false);
     }
   }, [emotion, setIsHintOpen]);
-
-  useEffect(() => {
-    if (hintStep !== undefined) {
-      setIsHintOpen?.(false);
-    }
-  }, [hintStep, setIsHintOpen]);
 
   const handleTypingStateChange = useCallback((typing: boolean) => {
     setIsTyping(typing);
@@ -933,21 +950,10 @@ export default function NaiaDialogue({
   const handleSelectHint = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!hintCtx) return;
+    setHasReadHint(true);
     setSkipRequested(true);
     setIsTyping(false);
     hintCtx.setIsHintOpen(true);
-  };
-
-  const handleToggleHint = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!hintCtx) return;
-    if (isHintOpen) {
-      hintCtx.setIsHintOpen(false);
-    } else {
-      setSkipRequested(true);
-      setIsTyping(false);
-      hintCtx.setIsHintOpen(true);
-    }
   };
 
   const moodStyles: Record<
@@ -986,13 +992,10 @@ export default function NaiaDialogue({
 
   const currentMood = moodStyles[effectiveEmotion];
   const currentPal = AVATAR_PALETTE[effectiveEmotion];
-  const hasSegmentedControl = Boolean(reaction);
-  const hasStandaloneHintToggle = Boolean(!reaction && canShowHintControl && hintCtx);
+  const hasSegmentedControl = Boolean(effectiveReaction);
 
   const speakerLabel = hasSegmentedControl
     ? 'NAÏA'
-    : activeChannel === 'hint'
-    ? 'NAÏA · Indice'
     : emotion === 'happy'
     ? objective
       ? 'NAÏA · Validé'
@@ -1042,154 +1045,103 @@ export default function NaiaDialogue({
         )}
       </div>
 
-      {(hasSegmentedControl || hasStandaloneHintToggle || (activeChannel === 'reaction' && onDismissReaction)) && (
-        <div className="flex items-center gap-1.5">
-          {hasStandaloneHintToggle && (
+      {hasSegmentedControl && (
+        <motion.div
+          role="tablist"
+          aria-label="Canaux de dialogue de NAÏA"
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center p-0.5 rounded-full bg-slate-950/75 border border-white/[0.09] gap-0.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeChannel === 'briefing'}
+            onClick={handleSelectBriefing}
+            className={`relative px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeChannel === 'briefing'
+                ? emotion === 'alert'
+                  ? 'text-amber-100'
+                  : 'text-cyan-100'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {activeChannel === 'briefing' && (
+              <motion.span
+                layoutId={tabPillId}
+                transition={pillSpring}
+                className={`absolute inset-0 rounded-full border ${
+                  emotion === 'alert'
+                    ? 'bg-amber-400/15 border-amber-400/35'
+                    : 'bg-cyan-400/15 border-cyan-400/35'
+                }`}
+              />
+            )}
+            <span className="relative z-10">Briefing</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeChannel === 'reaction'}
+            onClick={handleSelectReaction}
+            className={`relative inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeChannel === 'reaction'
+                ? 'text-amber-100'
+                : 'text-slate-400 hover:text-amber-200'
+            }`}
+          >
+            {activeChannel === 'reaction' && (
+              <motion.span
+                layoutId={tabPillId}
+                transition={pillSpring}
+                className="absolute inset-0 rounded-full bg-amber-400/20 border border-amber-400/45"
+              />
+            )}
+            <span className="relative z-10">Correction</span>
+          </button>
+
+          {canShowHintControl && hintCtx && (
             <button
               type="button"
-              aria-pressed={isHintOpen}
+              role="tab"
+              aria-selected={activeChannel === 'hint'}
               title={
-                isHintOpen
-                  ? 'Revenir au briefing de NAÏA'
-                  : showHintAvailableCue
-                  ? 'Indice disponible pour cette étape'
+                showUnreadHintCue
+                  ? 'Nouvel indice débloqué pour cette étape'
                   : "Afficher l'indice de NAÏA"
               }
-              onClick={handleToggleHint}
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                isHintOpen
-                  ? 'bg-indigo-400/20 border-indigo-400/45 text-indigo-100 hover:bg-indigo-400/25'
-                  : showHintAvailableCue
-                  ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 hover:text-emerald-100'
-                  : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-cyan-200 hover:bg-white/[0.07] hover:border-white/15'
+              onClick={handleSelectHint}
+              className={`relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                activeChannel === 'hint'
+                  ? 'text-indigo-100'
+                  : showUnreadHintCue
+                  ? 'text-slate-200 hover:text-indigo-200'
+                  : 'text-slate-400 hover:text-slate-200'
               }`}
             >
+              {activeChannel === 'hint' && (
+                <motion.span
+                  layoutId={tabPillId}
+                  transition={pillSpring}
+                  className="absolute inset-0 rounded-full bg-indigo-400/20 border border-indigo-400/45"
+                />
+              )}
               <Lightbulb
-                className={`w-3 h-3 shrink-0 ${
-                  isHintOpen
-                    ? 'text-indigo-300'
-                    : showHintAvailableCue
-                    ? 'text-emerald-300 fill-emerald-400/25'
+                className={`relative z-10 w-3 h-3 shrink-0 transition-colors ${
+                  activeChannel === 'hint'
+                    ? 'text-indigo-300 fill-indigo-400/20'
+                    : showUnreadHintCue
+                    ? 'text-indigo-300 fill-indigo-400/25 drop-shadow-[0_0_3px_rgba(129,140,248,0.45)]'
                     : 'text-slate-400'
                 }`}
               />
-              <span>Indice</span>
-              {isHintOpen && <X className="w-3 h-3 text-indigo-200/80 ml-0.5 shrink-0" />}
+              <span className="relative z-10">Indice</span>
             </button>
           )}
-
-          {hasSegmentedControl && (
-            <div
-              role="tablist"
-              aria-label="Canaux de dialogue de NAÏA"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center p-0.5 rounded-full bg-slate-950/75 border border-white/[0.09] gap-0.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeChannel === 'briefing'}
-                onClick={handleSelectBriefing}
-                className={`relative px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeChannel === 'briefing'
-                    ? emotion === 'alert'
-                      ? 'text-amber-100'
-                      : 'text-cyan-100'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {activeChannel === 'briefing' && (
-                  <motion.span
-                    layoutId={tabPillId}
-                    transition={pillSpring}
-                    className={`absolute inset-0 rounded-full border ${
-                      emotion === 'alert'
-                        ? 'bg-amber-400/15 border-amber-400/35'
-                        : 'bg-cyan-400/15 border-cyan-400/35'
-                    }`}
-                  />
-                )}
-                <span className="relative z-10">Briefing</span>
-              </button>
-
-              {reaction && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeChannel === 'reaction'}
-                  onClick={handleSelectReaction}
-                  className={`relative inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    activeChannel === 'reaction'
-                      ? 'text-amber-100'
-                      : 'text-amber-300/80 hover:text-amber-200'
-                  }`}
-                >
-                  {activeChannel === 'reaction' && (
-                    <motion.span
-                      layoutId={tabPillId}
-                      transition={pillSpring}
-                      className="absolute inset-0 rounded-full bg-amber-400/20 border border-amber-400/45"
-                    />
-                  )}
-                  <span className="relative z-10">Correction</span>
-                </button>
-              )}
-
-              {canShowHintControl && hintCtx && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeChannel === 'hint'}
-                  title={
-                    showHintAvailableCue
-                      ? 'Indice disponible pour cette étape'
-                      : "Afficher l'indice de NAÏA"
-                  }
-                  onClick={handleSelectHint}
-                  className={`relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    activeChannel === 'hint'
-                      ? 'text-indigo-100'
-                      : showHintAvailableCue
-                      ? 'bg-emerald-500/15 ring-1 ring-inset ring-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 hover:text-emerald-100'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {activeChannel === 'hint' && (
-                    <motion.span
-                      layoutId={tabPillId}
-                      transition={pillSpring}
-                      className="absolute inset-0 rounded-full bg-indigo-400/20 border border-indigo-400/45"
-                    />
-                  )}
-                  <Lightbulb
-                    className={`relative z-10 w-3 h-3 shrink-0 ${
-                      activeChannel === 'hint'
-                        ? 'text-indigo-300'
-                        : showHintAvailableCue
-                        ? 'text-emerald-300 fill-emerald-400/25'
-                        : 'text-slate-400'
-                    }`}
-                  />
-                  <span className="relative z-10">Indice</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {activeChannel === 'reaction' && onDismissReaction && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDismissReaction();
-              }}
-              aria-label="Fermer la correction"
-              className="p-0.5 rounded-full text-amber-300/75 hover:text-amber-100 hover:bg-amber-500/20 transition-colors cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        </motion.div>
       )}
     </div>
   );
@@ -1197,7 +1149,7 @@ export default function NaiaDialogue({
   const speechBody = (
     <div
       className={`text-[13px] sm:text-sm leading-relaxed font-normal min-w-0 ${
-        hasSegmentedControl || hasStandaloneHintToggle ? 'sm:min-h-[2.2rem]' : ''
+        hasSegmentedControl ? 'sm:min-h-[2.2rem]' : ''
       } ${currentMood.text}`}
       role={activeChannel === 'reaction' ? 'status' : undefined}
       aria-live={activeChannel === 'reaction' ? 'polite' : undefined}
@@ -1209,8 +1161,8 @@ export default function NaiaDialogue({
           animate={{ opacity: 1, y: 0, transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, y: -3, transition: { duration: 0.1 } }}
         >
-          {activeChannel === 'reaction' && reaction ? (
-            <span>{reaction.message}</span>
+          {activeChannel === 'reaction' && effectiveReaction ? (
+            <span>{effectiveReaction.message}</span>
           ) : activeChannel === 'hint' && levelHint && hintCtx ? (
             <span>{levelHint}</span>
           ) : (

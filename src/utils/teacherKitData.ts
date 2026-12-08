@@ -221,7 +221,7 @@ export const CLASSROOM_GUIDES: ClassroomGuide[] = [
     title: 'Vies, indices gratuits & filet anti-blocage',
     summary: 'Aucun élève ne repart au Niveau 1 en milieu de séance.',
     bullets: [
-      `${MAX_LIVES} vies au départ, avec indices méthodologiques gratuits dans NAÏA à chaque niveau et achat d’une vie possible (${HEART_COST_POINTS} pts).`,
+      `${MAX_LIVES} vies au départ, avec indices méthodologiques gratuits débloqués dans NAÏA en cas d’erreur et achat d’une vie possible (${HEART_COST_POINTS} pts).`,
       `1 Seconde chance par partie : reprise immédiate sur le niveau en cours avec ${LOCKOUT_RESTORE_LIVES}/${MAX_LIVES} vies.`,
       `Points de contrôle automatiques à l’entrée de l’Acte II (N4) et de l’Acte III (N11) avec restauration ${MAX_LIVES}/${MAX_LIVES} vies, plus +1 vie au Niveau ${MID_ACT_TWO_HEAL_LEVEL}.`,
       'Chrono de mission indicatif (N1 à N12) : mesure le temps actif sans compte à rebours stressant ; pause automatique hors onglet, pendant les bilans d’étape et tout le Niveau 13.',
