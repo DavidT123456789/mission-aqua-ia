@@ -3,8 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Clock, Pause, Play, Plus, Star, Heart, FastForward, Rewind, Menu, X, Volume2, VolumeX, BookOpen, Layers, ChevronDown, ChevronUp, Eye, EyeOff, FileText, Home } from 'lucide-react';
 import {
   LEVEL_NAMES,
-  MISSION_DURATION_MINUTES,
-  MISSION_DURATION_SECONDS,
+  formatMissionClock,
   HEART_COST_POINTS,
   MISTAKE_SCORE_PENALTY,
   TERM_DISCOVERY_POINTS,
@@ -91,16 +90,7 @@ export default function HUD({
     return () => window.removeEventListener('glossaryPlusOne', handleGlossaryPlusOne);
   }, []);
 
-  const remainingSeconds = MISSION_DURATION_SECONDS - Math.max(0, Math.floor(elapsedSeconds));
-  const isOvertime = remainingSeconds < 0;
-  const formatClock = (seconds: number) => {
-    const abs = Math.abs(seconds);
-    const m = Math.floor(abs / 60);
-    const s = abs % 60;
-    const base = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-    return seconds < 0 ? `+${base}` : base;
-  };
-  const formattedClock = formatClock(remainingSeconds);
+  const formattedClock = formatMissionClock(elapsedSeconds);
 
   const completedCount = Math.max(0, Math.min(13, level - 1));
   const isInnovationLab = level === 13;
@@ -353,33 +343,23 @@ export default function HUD({
                     className={`flex items-center gap-1.5 transition-colors duration-300 cursor-help ${
                       isInnovationLab || isPaused
                         ? 'text-cyan-300'
-                        : isOvertime
-                        ? 'text-amber-300'
-                        : remainingSeconds < 300
-                        ? 'text-rose-400'
                         : 'text-slate-100'
                     }`}
                     aria-label={
                       isInnovationLab || isPaused
                         ? `Chrono en pause : ${formattedClock}`
-                        : isOvertime
-                        ? `Prolongation : ${formattedClock}`
-                        : `Temps restant sur l'objectif ${MISSION_DURATION_MINUTES} min : ${formattedClock}`
+                        : `Chrono de mission : ${formattedClock}`
                     }
                   >
                     {isInnovationLab || isPaused ? (
                       <Pause className="w-3.5 h-3.5 text-cyan-300" />
                     ) : (
-                      <Clock className={`w-3.5 h-3.5 ${isOvertime ? 'text-amber-300' : remainingSeconds < 300 ? 'text-rose-400' : 'text-cyan-300/85'}`} />
+                      <Clock className="w-3.5 h-3.5 text-cyan-300/85" />
                     )}
                     <span className="font-semibold font-mono text-xs md:text-[13px] tabular-nums">{formattedClock}</span>
                     {(isInnovationLab || isPaused) ? (
                       <span className="hidden sm:inline text-[10px] font-mono font-semibold uppercase tracking-wider text-cyan-300/85">
                         Pause
-                      </span>
-                    ) : isOvertime ? (
-                      <span className="hidden sm:inline text-[10px] font-mono font-semibold uppercase tracking-wider text-amber-300/85">
-                        Prol.
                       </span>
                     ) : null}
                   </div>
@@ -393,13 +373,9 @@ export default function HUD({
                       <>
                         Chrono en pause :<br />Cliquez sur Reprendre pour continuer la mission
                       </>
-                    ) : isOvertime ? (
-                      <>
-                        Prolongation ({formattedClock}) :<br />La mission continue librement sans blocage
-                      </>
                     ) : (
                       <>
-                        Objectif {MISSION_DURATION_MINUTES} min :<br />Passage en prolongation libre après 00:00
+                        Chrono de mission (N1 à N12) :<br />Pause auto aux bilans et au Niveau 13
                       </>
                     )}
                     <div className="hidden md:block absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-700"></div>

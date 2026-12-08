@@ -1,7 +1,6 @@
 import {
   LEVEL_NAMES,
   MISSION_ACTS,
-  MISSION_DURATION_MINUTES,
   MAX_LIVES,
   HEART_COST_POINTS,
   LOCKOUT_RESTORE_LIVES,
@@ -188,8 +187,8 @@ export const QUICK_ESSENTIALS: QuickEssential[] = [
   },
   {
     id: 'timer',
-    title: `Chrono ${MISSION_DURATION_MINUTES} min non bloquant`,
-    summary: 'Prolongation libre après 00:00 ; pause auto pendant les transitions et le N13.',
+    title: 'Chrono indicatif libre',
+    summary: 'Compte le temps actif (N1–N12) sans limite bloquante ; pause auto aux bilans et au N13.',
   },
   {
     id: 'audio',
@@ -212,7 +211,7 @@ export const CLASSROOM_GUIDES: ClassroomGuide[] = [
       `${MAX_LIVES} vies au départ, avec indices méthodologiques gratuits dans NAÏA à chaque niveau et achat d’une vie possible (${HEART_COST_POINTS} pts).`,
       `1 Seconde chance par partie : reprise immédiate sur le niveau en cours avec ${LOCKOUT_RESTORE_LIVES}/${MAX_LIVES} vies.`,
       `Points de contrôle automatiques à l’entrée de l’Acte II (N4) et de l’Acte III (N11) avec restauration ${MAX_LIVES}/${MAX_LIVES} vies, plus +1 vie au Niveau ${MID_ACT_TWO_HEAL_LEVEL}.`,
-      `Chrono objectif ${MISSION_DURATION_MINUTES} min non bloquant (N1 à N12) : au-delà de 00:00, la partie bascule en prolongation libre sans Game Over.`,
+      'Chrono de mission indicatif (N1 à N12) : mesure le temps actif sans compte à rebours stressant ; pause automatique pendant les bilans d’étape et tout le Niveau 13.',
     ],
   },
   {

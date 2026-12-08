@@ -4,7 +4,7 @@ import { Trophy, Droplets, RotateCcw, Star, Award, Clock, Download, ShieldCheck,
 import TechTerm from '../components/TechTerm';
 import NaiaDialogue from '../components/NaiaDialogue';
 import BonusMissions, { BonusMissionId } from '../components/BonusMissions';
-import { MISSION_DURATION_MINUTES, MISSION_DURATION_SECONDS, type Evaluation } from '../constants';
+import { type Evaluation } from '../constants';
 import { FALLBACK_PROTOTYPE_DATA_URI } from '../../shared/fallbackPrototype';
 import { EASE_OUT_EXPO, SPRING_SNAPPY, TAB_PANEL_MOTION } from '../utils/motion';
 
@@ -81,8 +81,6 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
   };
 
   const timeTaken = Math.max(0, Math.floor(elapsedSeconds));
-  const withinTargetTime = timeTaken <= MISSION_DURATION_SECONDS;
-  const overtimeSeconds = Math.max(0, timeTaken - MISSION_DURATION_SECONDS);
 
   const authToken = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -196,14 +194,8 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
           OPÉRATION « AQUA IA » · {greetingAgent.toUpperCase()}
         </p>
 
-        {(withinTargetTime || completedBonus.length > 0) && (
+        {completedBonus.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2 mt-2.5">
-            {withinTargetTime && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-teal-950/60 border border-teal-400/40 text-teal-200">
-                <Clock className="w-3 h-3 shrink-0" />
-                Objectif {MISSION_DURATION_MINUTES} min tenu
-              </span>
-            )}
             {completedBonus.includes('gpu_cost') && (
               <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-300">
                 <Star className="w-3 h-3 fill-current shrink-0" />
@@ -235,13 +227,11 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
             icon: Clock,
             label: 'Temps',
             value: formatTime(timeTaken),
-            sublabel: withinTargetTime
-              ? `Sous les ${MISSION_DURATION_MINUTES} min`
-              : `Prol. +${formatTime(overtimeSeconds)}`,
-            sublabelClass: withinTargetTime ? 'text-emerald-300/80' : 'text-amber-300/80',
-            color: withinTargetTime ? 'text-emerald-400' : 'text-amber-300',
-            bg: withinTargetTime ? 'bg-emerald-950/40' : 'bg-amber-950/30',
-            border: withinTargetTime ? 'border-emerald-500/30' : 'border-amber-500/30',
+            sublabel: 'Enquête N1 à N12',
+            sublabelClass: 'text-emerald-300/80',
+            color: 'text-emerald-400',
+            bg: 'bg-emerald-950/40',
+            border: 'border-emerald-500/30',
           },
           { icon: Star, label: 'Score', value: score, sublabel: mistakeCount === 0 ? 'Sans erreur' : `${mistakeCount} erreur${mistakeCount > 1 ? 's' : ''}`, sublabelClass: 'text-yellow-300/75', color: 'text-yellow-400', bg: 'bg-yellow-950/40', border: 'border-yellow-500/30' },
           { icon: Droplets, label: 'Eau préservée', value: `${waterSaved} %`, sublabel: evaluation?.waterSaved ? `${evaluation.waterSaved} L/an` : undefined, sublabelClass: 'text-cyan-300/75', color: 'text-cyan-400', bg: 'bg-cyan-950/40', border: 'border-cyan-500/30' },
@@ -529,14 +519,8 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
                 </h2>
                 <div className="text-3xl font-black mb-1 uppercase tracking-tight relative z-10 text-white drop-shadow-md">{certificateAgentName}</div>
                 <div className={`text-lg font-bold font-mono tracking-widest relative z-10 ${grade.color}`}>{grade.title}</div>
-                {(withinTargetTime || completedBonus.length > 0) && (
+                {completedBonus.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2 relative z-10">
-                    {withinTargetTime && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-teal-950/70 border border-teal-400/40 text-teal-200">
-                        <Clock className="w-2.5 h-2.5 shrink-0" />
-                        OBJECTIF {MISSION_DURATION_MINUTES} MIN
-                      </span>
-                    )}
                     {completedBonus.includes('gpu_cost') && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/40 text-emerald-300">
                         <Star className="w-2.5 h-2.5 fill-current shrink-0" />

@@ -298,7 +298,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
       <motion.div
         {...MODAL_PANEL_MOTION}
         onClick={(e) => e.stopPropagation()}
-        className="bg-slate-900/95 backdrop-blur-xl border border-indigo-500/25 rounded-2xl max-w-3xl w-full max-h-[86vh] flex flex-col overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)]"
+        className="bg-slate-900/95 backdrop-blur-xl border border-indigo-500/25 rounded-2xl max-w-3xl w-full h-[min(46rem,88vh)] flex flex-col overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)]"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-white/10 bg-slate-900/95 shrink-0">
@@ -388,7 +388,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
         </div>
 
         {/* Body */}
-        <div ref={bodyRef} className="px-4 sm:px-6 py-4 overflow-y-auto flex-1">
+        <div ref={bodyRef} className="px-4 sm:px-6 py-3.5 overflow-y-auto overscroll-contain flex-1">
             {/* TAB 1: DÉROULÉ */}
             {activeTab === 'deroule' && (
               <motion.div
@@ -398,7 +398,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 aria-labelledby="kit-tab-deroule"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: EASE_OUT_EXPO } }}
-                className="space-y-3.5"
+                className="space-y-3"
               >
                 {/* Format switcher + Selected timeline */}
                 <section className="space-y-2">
@@ -417,19 +417,35 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                             type="button"
                             aria-pressed={isSelected}
                             onClick={() => setSessionFormat(formatId)}
-                            className={`px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+                            className={`relative px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
                               isSelected
-                                ? 'bg-slate-800 text-white shadow-sm'
+                                ? 'text-white'
                                 : 'text-slate-400 hover:text-slate-200'
                             }`}
                           >
-                            {plan.tabLabel}
+                            {isSelected && (
+                              <motion.span
+                                layoutId="teacherKitSessionFormat"
+                                transition={SPRING_SNAPPY}
+                                className="absolute inset-0 rounded-md bg-slate-800 shadow-sm"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="relative z-10">{plan.tabLabel}</span>
                           </button>
                         );
                       })}
                     </div>
                     <span className="text-xs text-slate-400">
-                      {currentPlan.subtitle}
+                      {currentPlan.recommended && currentPlan.subtitle.startsWith('Recommandé · ') ? (
+                        <>
+                          <span className="text-emerald-300/90 font-medium">Recommandé</span>
+                          {' · '}
+                          {currentPlan.subtitle.slice('Recommandé · '.length)}
+                        </>
+                      ) : (
+                        currentPlan.subtitle
+                      )}
                     </span>
                   </div>
 
@@ -797,7 +813,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+            className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-white/10 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
           >
             Fermer
           </button>

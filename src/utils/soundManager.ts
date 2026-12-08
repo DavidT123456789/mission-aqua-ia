@@ -535,32 +535,6 @@ class SoundManager {
   }
 
   /**
-   * Single subtle double-ping sonar alert when crossing the 5-minute critical timer threshold.
-   */
-  playTimeWarning() {
-    if (!this.ensureReady(true)) return;
-
-    this.scheduleVoice({
-      freq: 880,
-      type: 'sine',
-      delay: 0,
-      attack: 0.008,
-      duration: 0.18,
-      vol: 0.11,
-      filterFreq: 1800,
-    });
-    this.scheduleVoice({
-      freq: 880,
-      type: 'sine',
-      delay: 0.2,
-      attack: 0.008,
-      duration: 0.24,
-      vol: 0.12,
-      filterFreq: 1800,
-    });
-  }
-
-  /**
    * Ultra-delicate typewriter micro-blip for NAÏA's speech bubble.
    */
   playTyping() {

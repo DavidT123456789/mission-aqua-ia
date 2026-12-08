@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useId, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Lightbulb, Target, X, AudioLines, Square, Volume2, VolumeX } from 'lucide-react';
+import { Lightbulb, Target, X, AudioLines, Square, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { soundManager } from '../utils/soundManager';
 import { naiaSpeech, pickNaiaVoice } from '../utils/naiaSpeech';
@@ -1001,59 +1001,12 @@ export default function NaiaDialogue({
               activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''
             }`}
           >
-            {/* Speaker Identity + Audio Control + Unified Segmented Channel Control */}
+            {/* Speaker Identity + Unified Segmented Channel Control */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-mono">
+              <div className="flex items-center font-mono">
                 <span className={`text-[10px] font-bold uppercase tracking-[0.16em] transition-colors duration-300 ${currentMood.tag}`}>
                   {speakerLabel}
                 </span>
-
-                {speechAvailable && (
-                  <button
-                    type="button"
-                    onClick={handleToggleSpeech}
-                    aria-pressed={isSpeaking}
-                    aria-disabled={isAudioMuted}
-                    aria-label={
-                      isAudioMuted
-                        ? 'Son coupé : activez le son dans la barre du haut pour écouter NAÏA'
-                        : isSpeaking
-                        ? 'Arrêter la lecture vocale de NAÏA'
-                        : 'Écouter le message de NAÏA'
-                    }
-                    title={
-                      isAudioMuted
-                        ? 'Son coupé : activez le son dans la barre du haut pour écouter NAÏA'
-                        : isSpeaking
-                        ? 'Arrêter la lecture vocale'
-                        : 'Écouter NAÏA'
-                    }
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-sans font-medium tracking-normal normal-case transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 ${
-                      isAudioMuted
-                        ? 'bg-white/[0.04] border-white/10 text-slate-400 cursor-not-allowed'
-                        : isSpeaking
-                        ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-100 cursor-pointer'
-                        : 'bg-slate-950/60 hover:bg-cyan-500/15 border-white/10 hover:border-cyan-400/40 text-cyan-300/90 hover:text-cyan-100 cursor-pointer'
-                    }`}
-                  >
-                    {isAudioMuted ? (
-                      <>
-                        <VolumeX className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>Muet</span>
-                      </>
-                    ) : isSpeaking ? (
-                      <>
-                        <Square className="w-2.5 h-2.5 fill-current shrink-0" aria-hidden="true" />
-                        <span>Stop</span>
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>Écouter</span>
-                      </>
-                    )}
-                  </button>
-                )}
               </div>
 
               {(hasSegmentedControl || (activeChannel === 'reaction' && onDismissReaction)) && (

@@ -16,7 +16,7 @@ import {
 import NaiaDialogue, { NaiaAvatar } from './NaiaDialogue';
 import ActionButton from './ActionButton';
 import { getLevelIcon } from './levelIcons';
-import { LEVEL_NAMES, MAX_LIVES, MISSION_DURATION_MINUTES, MISSION_DURATION_SECONDS, getActForLevel } from '../constants';
+import { LEVEL_NAMES, MAX_LIVES, formatMissionClock, getActForLevel } from '../constants';
 import type { LifeRestoreKind } from '../utils/checkpointRules';
 import { soundManager } from '../utils/soundManager';
 import { EASE_OUT_EXPO, EASE_IN_OUT, SPRING_SNAPPY } from '../utils/motion';
@@ -141,43 +141,23 @@ export default function TransitionScreen({
     !isActInterlude && factSchedule.items.length > 0 && !prefersReducedMotion && !skipReadDelay
   );
   const [isContinueReady, setIsContinueReady] = useState(() => !shouldRevealFact);
-  const [canSkipReveal, setCanSkipReveal] = useState(() => !shouldRevealFact);
-  const [revealSkipped, setRevealSkipped] = useState(false);
 
   useEffect(() => {
     if (!shouldRevealFact) {
       setIsContinueReady(true);
-      setCanSkipReveal(true);
-      setRevealSkipped(false);
       return;
     }
 
     setIsContinueReady(false);
-    setCanSkipReveal(false);
-    setRevealSkipped(false);
-
-    const skipTimer = setTimeout(() => {
-      setCanSkipReveal(true);
-    }, 1500);
 
     const doneTimer = setTimeout(() => {
       setIsContinueReady(true);
-      setCanSkipReveal(true);
     }, factSchedule.totalMs);
 
-    return () => {
-      clearTimeout(skipTimer);
-      clearTimeout(doneTimer);
-    };
+    return () => clearTimeout(doneTimer);
   }, [shouldRevealFact, factSchedule.totalMs, level]);
 
-  const isRevealingFact = shouldRevealFact && !isContinueReady && !revealSkipped;
-
-  const handleRevealAll = () => {
-    if (!isRevealingFact || !canSkipReveal) return;
-    setRevealSkipped(true);
-    setIsContinueReady(true);
-  };
+  const isRevealingFact = shouldRevealFact && !isContinueReady;
 
   useEffect(() => {
     const originalStyle = window.getComputedStyle(document.body).overflow;
@@ -221,10 +201,7 @@ export default function TransitionScreen({
     return () => cancelAnimationFrame(rafId);
   }, [score, pointsGained]);
 
-  const remainingSeconds = MISSION_DURATION_SECONDS - Math.max(0, Math.floor(elapsedSeconds));
-  const isOvertime = remainingSeconds < 0;
-  const absClockSeconds = Math.abs(remainingSeconds);
-  const formattedTime = `${isOvertime ? '+' : ''}${Math.floor(absClockSeconds / 60).toString().padStart(2, '0')}:${(absClockSeconds % 60).toString().padStart(2, '0')}`;
+  const formattedTime = formatMissionClock(elapsedSeconds);
 
   // Full-Bleed 2-Stage Cinematic Chapter Interlude (Acte II before N4, Acte III before N11)
   if (isActInterlude && currentAct && actConfig && actMedia) {
@@ -314,7 +291,7 @@ export default function TransitionScreen({
                   {pointsGained > 0 && <span className="text-emerald-400 ml-0.5">(+{pointsGained})</span>}
                 </span>
                 <span className="w-px h-3.5 bg-white/15" aria-hidden="true" />
-                <span className={`inline-flex items-center gap-1 font-bold tabular-nums ${isOvertime ? 'text-amber-300' : remainingSeconds < 300 ? 'text-rose-400' : 'text-cyan-300'}`}>
+                <span className="inline-flex items-center gap-1 font-bold tabular-nums text-cyan-300">
                   <Clock className="w-3.5 h-3.5" />
                   {formattedTime}
                 </span>
@@ -506,9 +483,9 @@ export default function TransitionScreen({
 
           <div className="bg-slate-950/65 border border-white/10 p-3.5 rounded-2xl flex flex-col items-center justify-center">
             <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest font-bold mb-1">
-              {isOvertime ? 'Prolongation' : `Objectif ${MISSION_DURATION_MINUTES} min`}
+              Chrono mission
             </span>
-            <span className={`text-2xl font-mono font-black tabular-nums ${isOvertime ? 'text-amber-300' : remainingSeconds < 300 ? 'text-rose-400' : 'text-cyan-400'}`}>
+            <span className="text-2xl font-mono font-black tabular-nums text-cyan-400">
               {formattedTime}
             </span>
             <span className="mt-1 text-[10px] font-mono text-slate-500 uppercase tracking-wider">
@@ -523,28 +500,22 @@ export default function TransitionScreen({
             initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.34, delay: 0.14, ease: EASE_OUT_EXPO }}
-            onClick={isRevealingFact && canSkipReveal ? handleRevealAll : undefined}
             className={`w-full p-4 bg-slate-950/60 border rounded-2xl text-left transition-all duration-500 ${
               isRevealingFact
                 ? 'border-emerald-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_0_24px_rgba(16,185,129,0.12)]'
                 : 'border-emerald-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
-            } ${isRevealingFact && canSkipReveal ? 'cursor-pointer hover:border-emerald-300/60' : ''}`}
+            }`}
           >
             <div className="flex items-start gap-3">
               <NaiaAvatar emotion="happy" size="sm" />
               <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-2 mb-1.5">
                   <span className="inline-flex items-center px-2 py-0.5 bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-[10px] font-mono font-bold rounded uppercase tracking-wider">
                     Le saviez-vous ?
                   </span>
-                  {isRevealingFact && canSkipReveal && (
-                    <span className="text-[10px] font-mono text-emerald-300/80">
-                      Cliquer pour tout afficher
-                    </span>
-                  )}
                 </div>
                 <p className="text-slate-100 text-xs sm:text-sm leading-relaxed" aria-label={fact}>
-                  {shouldRevealFact && !revealSkipped
+                  {shouldRevealFact
                     ? factSchedule.items.map((item, idx) => (
                         <span key={`${level}-${idx}`}>
                           <motion.span
@@ -570,7 +541,7 @@ export default function TransitionScreen({
           </motion.div>
         )}
 
-        {/* Continue CTA — shows clear memo-reveal status, allows early reveal after 1500 ms */}
+        {/* Continue CTA — stays discreet while the memo reveals, unlocks once all text is displayed */}
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -578,29 +549,15 @@ export default function TransitionScreen({
           className="w-full"
         >
           <ActionButton
-            variant={isContinueReady ? 'primary' : 'secondary'}
+            variant="primary"
             size="md"
             fullWidth
-            disabled={!isContinueReady && !canSkipReveal}
-            onClick={isContinueReady ? onTransitionComplete : handleRevealAll}
+            disabled={!isContinueReady}
+            onClick={onTransitionComplete}
             className="transition-all duration-300"
           >
-            {isContinueReady ? (
-              <>
-                <span>CONTINUER · NIVEAU {level}</span>
-                <ChevronRight className="w-4 h-4" />
-              </>
-            ) : canSkipReveal ? (
-              <>
-                <FastForward className="w-4 h-4 text-emerald-300" />
-                <span>AFFICHER LE MÉMO EN ENTIER</span>
-              </>
-            ) : (
-              <>
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                <span>LECTURE DU MÉMO EN COURS…</span>
-              </>
-            )}
+            <span>CONTINUER · NIVEAU {level}</span>
+            <ChevronRight className="w-4 h-4" />
           </ActionButton>
         </motion.div>
       </motion.div>

@@ -277,11 +277,11 @@ export default function Level13({
       setEvaluation({
         title: "Concept Expérimental (Mode Secours)",
         description: trimmedIdea,
-        impact: "5",
-        feasibility: "5",
-        precision: "5",
-        originality: "5",
-        score: 50,
+        impact: "6",
+        feasibility: "6",
+        precision: "6",
+        originality: "6",
+        score: 60,
         waterSaved: "25 000",
         feedback: "Système de secours activé suite à une surcharge temporaire du réseau HYDRA. Votre concept reste techniquement viable et permet exceptionnellement de débloquer le prototype."
       });

@@ -4,7 +4,7 @@ import { Play, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import Collapsible from '../components/Collapsible';
 import Briefing from './Briefing';
-import { LEVEL_NAMES, MISSION_DURATION_MINUTES } from '../constants';
+import { LEVEL_NAMES } from '../constants';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
 
 let hasPlayedAppIntro = false;
@@ -184,13 +184,8 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                 }}
                 className="text-xs sm:text-sm text-slate-400"
               >
-                Escape game · <span className="font-mono text-slate-300">13 niveaux</span> ·{' '}
-                <span
-                  className="font-mono text-slate-300"
-                  title="Objectif indicatif de 40 min (prolongation libre sans blocage), puis Innovation Lab en temps libre"
-                >
-                  Objectif {MISSION_DURATION_MINUTES} min
-                </span>
+                Escape game · <span className="font-mono text-slate-300">3 actes</span> ·{' '}
+                <span className="font-mono text-slate-300">13 niveaux</span>
               </motion.p>
             </div>
 

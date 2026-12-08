@@ -13,7 +13,7 @@ import {
   Save,
 } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
-import { MISSION_ACTS, MISSION_DURATION_MINUTES } from '../constants';
+import { MISSION_ACTS } from '../constants';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
 
 /**
@@ -212,7 +212,7 @@ export default function Briefing({
               <>
                 Merci d'être là, <strong className="text-cyan-300">{displayAgent}</strong>. La surchauffe d'
                 <strong className="text-rose-300 font-mono">HYDRA</strong> s'aggrave : des fuites sur le réseau et des calculs superflus vident déjà les réserves potables. Vous avez{' '}
-                <strong className="text-white">{MISSION_DURATION_MINUTES} minutes</strong> et 3 actes pour couper l'hémorragie et rendre son IA sobre. Notez vos réponses dans votre cahier : chaque erreur coûte une vie !
+                <strong className="text-white">3 actes</strong> pour couper l'hémorragie et rendre son IA sobre. Notez vos réponses dans votre cahier : chaque erreur coûte une vie !
               </>
             }
           />
@@ -222,7 +222,7 @@ export default function Briefing({
             <div className="inline-flex flex-wrap items-center justify-center md:justify-start gap-x-3 gap-y-1 px-3.5 py-2 rounded-xl bg-slate-950/60 backdrop-blur-md border border-white/10 text-xs font-mono text-slate-200/90 shadow-lg">
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span>Objectif {MISSION_DURATION_MINUTES} min</span>
+                <span>Chrono libre</span>
               </span>
               <span className="w-px h-3 bg-white/15" aria-hidden="true" />
               <span className="inline-flex items-center gap-1.5">

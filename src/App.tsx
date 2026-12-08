@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'motion/react';
-import { GraduationCap, BookOpen, X, Lock, Pause, Play, Home, FileText, Clock } from 'lucide-react';
+import { GraduationCap, BookOpen, X, Lock, Pause, Play, Home, FileText } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import HUD from './components/HUD';
 import TransitionScreen from './components/TransitionScreen';
@@ -11,8 +11,7 @@ import { EASE_OUT_EXPO, MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION } from './util
 import {
   FACTS,
   LEVEL_NAMES,
-  MISSION_DURATION_MINUTES,
-  MISSION_DURATION_SECONDS,
+  formatMissionClock,
   HEART_COST_POINTS,
   MISTAKE_SCORE_PENALTY,
   TERM_DISCOVERY_POINTS,
@@ -130,6 +129,8 @@ interface SavedGameInfo {
   actCheckpointScore?: number;
 }
 
+const LEGACY_MISSION_DURATION_SECONDS = 40 * 60;
+
 function resolveLegacyElapsedSeconds(raw: {
   elapsedSeconds?: unknown;
   timeLeft?: unknown;
@@ -142,7 +143,7 @@ function resolveLegacyElapsedSeconds(raw: {
     const extra = typeof raw.extraTimeBought === 'number' && Number.isFinite(raw.extraTimeBought)
       ? Math.max(0, raw.extraTimeBought)
       : 0;
-    return Math.max(0, Math.floor(MISSION_DURATION_SECONDS + extra - raw.timeLeft));
+    return Math.max(0, Math.floor(LEGACY_MISSION_DURATION_SECONDS + extra - raw.timeLeft));
   }
   return 0;
 }
@@ -231,7 +232,6 @@ export default function App() {
   const prefersReducedMotion = useReducedMotion();
   const [level, setLevel] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [showOvertimeNotice, setShowOvertimeNotice] = useState(false);
   const [isActive, setIsActive] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [score, setScore] = useState(0);
@@ -312,12 +312,10 @@ export default function App() {
   const scoreRef = useRef(score);
   const baseNetworkWaterRef = useRef(baseNetworkWater);
   const successFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const overtimeNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (successFlashTimerRef.current) clearTimeout(successFlashTimerRef.current);
-      if (overtimeNoticeTimerRef.current) clearTimeout(overtimeNoticeTimerRef.current);
     };
   }, []);
 
@@ -725,7 +723,6 @@ export default function App() {
       const loadedCheckpoint = parseActCheckpoint(state.actCheckpoint);
       const loadedPermanentFail = loadedLevel < 14 && loadedLives <= 0 && loadedSecondChanceUsed;
       const loadedAct = getActForLevel(loadedLevel);
-      setShowOvertimeNotice(false);
 
       // Si la sauvegarde provient d'un Game Over en Acte II ou III, restaurer directement le point de contrôle d'acte
       if (loadedPermanentFail && loadedAct && loadedAct.id > 1) {
@@ -861,14 +858,17 @@ export default function App() {
     safeRemoveItem('hydrosave_devanswers');
   }, []);
 
+  const isBlockingOverlayOpen =
+    isPauseOverlayVisible || showTeacherKit || showGlossary || showDevModal || showHomeConfirm;
+
   useEffect(() => {
-    if (!isPauseOverlayVisible) return;
+    if (!isBlockingOverlayOpen) return;
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = originalOverflow;
     };
-  }, [isPauseOverlayVisible]);
+  }, [isBlockingOverlayOpen]);
 
   const hasLives = lives > 0;
 
@@ -877,19 +877,7 @@ export default function App() {
       return;
     }
     const interval = setInterval(() => {
-      const nextElapsed = elapsedSecondsRef.current + 1;
-      if (nextElapsed === MISSION_DURATION_SECONDS - 300) {
-        soundManager.playTimeWarning();
-      } else if (nextElapsed === MISSION_DURATION_SECONDS) {
-        soundManager.playTimeWarning();
-        setShowOvertimeNotice(true);
-        if (overtimeNoticeTimerRef.current) clearTimeout(overtimeNoticeTimerRef.current);
-        overtimeNoticeTimerRef.current = setTimeout(() => {
-          setShowOvertimeNotice(false);
-          overtimeNoticeTimerRef.current = null;
-        }, 9000);
-      }
-      setElapsedSeconds(nextElapsed);
+      setElapsedSeconds(elapsedSecondsRef.current + 1);
     }, 1000);
     return () => clearInterval(interval);
   }, [isActive, isPaused, showHomeConfirm, showTeacherKit, isTransitioning, pendingLevel, hasLives, level]);
@@ -955,7 +943,6 @@ export default function App() {
     setDevWaterBonus(false);
     setLives(3);
     setElapsedSeconds(0);
-    setShowOvertimeNotice(false);
     leaderboardRecordedRef.current = false;
     setLeaderboardRecorded(false);
     setLevelBonusScore(0);
@@ -1009,7 +996,6 @@ export default function App() {
     setScore(resumed.score);
     setBaseNetworkWater(resumed.baseNetworkWater);
     setElapsedSeconds(resumed.elapsedSeconds);
-    setShowOvertimeNotice(false);
     setLives(resumed.lives);
     setSecondChanceUsed(resumed.secondChanceUsed);
     setLevelBonusScore(0);
@@ -1325,15 +1311,6 @@ export default function App() {
     [level, showHint, activeObjectiveText, setObjectiveText, isMuted]
   );
 
-  const formatMissionClock = (elapsed: number) => {
-    const remaining = MISSION_DURATION_SECONDS - Math.max(0, Math.floor(elapsed));
-    const abs = Math.abs(remaining);
-    const m = Math.floor(abs / 60);
-    const s = abs % 60;
-    const base = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-    return remaining < 0 ? `+${base}` : base;
-  };
-
   return (
     <MotionConfig reducedMotion="user">
     <NaiaHintContext.Provider value={naiaHintContextValue}>
@@ -1413,7 +1390,6 @@ export default function App() {
             setPendingLevel(null);
             setIsActive(false);
             setIsPaused(false);
-            setShowOvertimeNotice(false);
             if (lives <= 0) {
               setLives(3);
             }
@@ -1423,38 +1399,6 @@ export default function App() {
           hideHeader={level === 0 && isBriefingOpen}
         />
       </div>
-
-      {/* Non-blocking Overtime Banner when crossing the 40-minute target */}
-      <AnimatePresence>
-        {showOvertimeNotice && level > 0 && level < 13 && lives > 0 && !isTransitionPending && (
-          <motion.div
-            initial={{ opacity: 0, y: -14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            role="status"
-            aria-live="polite"
-            className="fixed top-16 left-1/2 -translate-x-1/2 z-[65] w-[calc(100%-2rem)] max-w-xl"
-          >
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-900/95 border border-amber-400/40 backdrop-blur-xl shadow-[0_12px_32px_rgba(0,0,0,0.55)] text-xs sm:text-sm text-slate-200">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Clock className="w-4 h-4 text-amber-300 shrink-0" />
-                <p className="leading-snug">
-                  <strong className="text-amber-300 font-semibold">Objectif {MISSION_DURATION_MINUTES} min dépassé :</strong>{' '}
-                  protocole de secours activé, vous pouvez terminer la mission librement en prolongation.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowOvertimeNotice(false)}
-                aria-label="Fermer la notification"
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Glossary Modal */}
       <AnimatePresence>
@@ -1467,9 +1411,9 @@ export default function App() {
             <motion.div 
               {...MODAL_PANEL_MOTION}
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl max-w-3xl w-full max-h-[82vh] overflow-y-auto shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)]"
+              className="bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl max-w-3xl w-full max-h-[84vh] flex flex-col overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)]"
             >
-              <div className="flex justify-between items-center sticky top-0 bg-slate-900/95 backdrop-blur px-5 py-4 z-20 border-b border-white/10">
+              <div className="flex justify-between items-center bg-slate-900/95 px-5 py-4 border-b border-white/10 shrink-0">
                 <div className="flex items-center gap-3">
                   <h2 className="text-lg sm:text-xl font-bold text-emerald-400 flex items-center gap-2">
                     <BookOpen className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -1484,34 +1428,36 @@ export default function App() {
                 </button>
               </div>
               
-              <div className="grid sm:grid-cols-2 gap-3 p-5">
-                {Object.entries(TERMS_DICTIONARY).map(([term, item]) => {
-                  const isDiscovered = discoveredTerms.includes(term) || isDevMode;
-                  return (
-                    <div key={term} className={`border p-3.5 rounded-xl transition-all ${
-                      isDiscovered 
-                        ? 'bg-slate-950/50 border-emerald-500/30' 
-                        : 'bg-slate-900/20 border-slate-800 opacity-50 grayscale'
-                    }`}>
-                      <div className="flex justify-between items-start mb-1">
-                        <h3 className={`text-sm font-bold ${isDiscovered ? 'text-emerald-400' : 'text-slate-600'}`}>
-                          {isDiscovered ? item.title : '???'} ({term})
-                        </h3>
-                        {!isDiscovered && <Lock className="w-3 h-3 text-slate-700 shrink-0 mt-1" />}
+              <div className="overflow-y-auto overscroll-contain flex-1 p-5">
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {Object.entries(TERMS_DICTIONARY).map(([term, item]) => {
+                    const isDiscovered = discoveredTerms.includes(term) || isDevMode;
+                    return (
+                      <div key={term} className={`border p-3.5 rounded-xl transition-all ${
+                        isDiscovered 
+                          ? 'bg-slate-950/50 border-emerald-500/30' 
+                          : 'bg-slate-900/20 border-slate-800 opacity-50 grayscale'
+                      }`}>
+                        <div className="flex justify-between items-start mb-1">
+                          <h3 className={`text-sm font-bold ${isDiscovered ? 'text-emerald-400' : 'text-slate-600'}`}>
+                            {isDiscovered ? item.title : '???'} ({term})
+                          </h3>
+                          {!isDiscovered && <Lock className="w-3 h-3 text-slate-700 shrink-0 mt-1" />}
+                        </div>
+                        <p className={`text-xs sm:text-sm leading-relaxed ${isDiscovered ? 'text-slate-300' : 'text-slate-700 italic'}`}>
+                          {isDiscovered
+                            ? item.definition
+                            : level < 14
+                            ? `Survolez ou cliquez sur ce terme dans la mission (2,5 s) pour débloquer sa définition (+${TERM_DISCOVERY_POINTS} pts).`
+                            : 'Survolez ou cliquez sur ce terme dans la mission pour débloquer sa définition.'}
+                        </p>
                       </div>
-                      <p className={`text-xs sm:text-sm leading-relaxed ${isDiscovered ? 'text-slate-300' : 'text-slate-700 italic'}`}>
-                        {isDiscovered
-                          ? item.definition
-                          : level < 14
-                          ? `Survolez ou cliquez sur ce terme dans la mission (2,5 s) pour débloquer sa définition (+${TERM_DISCOVERY_POINTS} pts).`
-                          : 'Survolez ou cliquez sur ce terme dans la mission pour débloquer sa définition.'}
-                      </p>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
               
-              <div className="sticky bottom-0 bg-slate-900/95 backdrop-blur px-5 py-3.5 border-t border-white/10 z-20">
+              <div className="bg-slate-900/95 px-5 py-3.5 border-t border-white/10 shrink-0">
                 <button 
                   onClick={() => setShowGlossary(false)}
                   className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-bold text-sm transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:shadow-[0_0_18px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.25)]"
@@ -1693,7 +1639,6 @@ export default function App() {
                     setPendingLevel(null);
                     setIsActive(false);
                     setIsPaused(false);
-                    setShowOvertimeNotice(false);
                     setLevel(0);
                   }}
                   className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition-colors"
@@ -1805,7 +1750,6 @@ export default function App() {
                 }
                 setIsActive(false);
                 setIsPaused(false);
-                setShowOvertimeNotice(false);
                 setLives(3);
                 setLevel(0);
               }}

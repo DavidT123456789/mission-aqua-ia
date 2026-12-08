@@ -10,7 +10,7 @@ Un escape game éducatif sur l'intelligence artificielle et la consommation d'ea
 
 ## ⏱️ Organisation en classe & Kit Enseignant
 
-- **Chronomètre de mission (objectif 40 min, non bloquant)** : couvre les **Niveaux 1 à 12** hors écrans de transition (pause automatique pendant les transitions et tout le Niveau 13 ; au-delà de `00:00`, passage en prolongation libre sans Game Over).
+- **Chronomètre de mission (indicatif, sans limite bloquante)** : mesure le temps actif sur les **Niveaux 1 à 12** hors écrans de transition (pause automatique pendant les bilans d'étape et tout le Niveau 13).
 - **Durée réelle du parcours complet** : compter **55 à 75 minutes** en incluant les lectures, les 12 écrans de transition, l'Innovation Lab (Niveau 13), les 2 défis bonus de fin et l'export du dossier A4, soit idéalement **2 séances de 55 min** (progression sauvegardée automatiquement sur le poste + bouton **Pause** classe dans le HUD).
 - **Kit Enseignant intégré (sans corrigés)** : déroulé 1 h / 2 h, ancrage **Technologie (Cycle 4) & Pix** (avec passerelles EPI Maths, SVT, EMI, SNT) et pistes de débat oral sur les biais et le greenwashing, consultable dans [KIT_ENSEIGNANT.md](./KIT_ENSEIGNANT.md) ou directement dans l'application via `Alt+Shift+P` (ou double-clic sur le pied de page) et le **Menu Enseignant** (avec export **Imprimer / PDF A4**).
 

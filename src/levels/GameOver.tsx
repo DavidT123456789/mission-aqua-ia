@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import {
   LEVEL_NAMES,
-  MISSION_DURATION_SECONDS,
+  formatMissionClock,
   LOCKOUT_RESTORE_LIVES,
   getActForLevel,
   type ActCheckpoint,
@@ -32,16 +32,6 @@ interface GameOverProps {
   secondChanceUsed?: boolean;
   actCheckpoint?: ActCheckpoint | null;
   key?: string;
-}
-
-function formatMissionClock(elapsedSeconds: number) {
-  const remaining = MISSION_DURATION_SECONDS - Math.max(0, Math.floor(elapsedSeconds));
-  const isOvertime = remaining < 0;
-  const absSec = Math.abs(remaining);
-  const m = Math.floor(absSec / 60);
-  const s = absSec % 60;
-  const clock = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-  return isOvertime ? `+${clock}` : clock;
 }
 
 export default function GameOver({

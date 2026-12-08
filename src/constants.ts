@@ -1,5 +1,9 @@
-export const MISSION_DURATION_MINUTES = 40;
-export const MISSION_DURATION_SECONDS = MISSION_DURATION_MINUTES * 60;
+export function formatMissionClock(elapsedSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(elapsedSeconds));
+  const m = Math.floor(safeSeconds / 60);
+  const s = safeSeconds % 60;
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
 
 export const MAX_LIVES = 3;
 export const HEART_COST_POINTS = 150;
