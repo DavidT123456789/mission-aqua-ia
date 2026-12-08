@@ -635,9 +635,11 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                   <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Pour aller plus loin
                   </h3>
-                  <div className="rounded-xl border border-white/10 bg-slate-950/40 divide-y divide-white/[0.06] overflow-hidden">
-                    {CLASSROOM_GUIDES.map((guide) => {
+                  <div className="rounded-xl border border-white/10 bg-slate-950/40 divide-y divide-white/[0.06] overflow-hidden isolate">
+                    {CLASSROOM_GUIDES.map((guide, idx) => {
                       const isOpen = openGuideId === guide.id;
+                      const isFirst = idx === 0;
+                      const isLast = idx === CLASSROOM_GUIDES.length - 1;
                       return (
                         <div key={guide.id}>
                           <button
@@ -646,7 +648,9 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                             onClick={() =>
                               setOpenGuideId((prev) => (prev === guide.id ? null : guide.id))
                             }
-                            className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-white/[0.03] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400"
+                            className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-white/[0.03] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400 ${
+                              isFirst ? 'rounded-t-[calc(var(--radius-xl)-1px)]' : ''
+                            } ${isLast && !isOpen ? 'rounded-b-[calc(var(--radius-xl)-1px)]' : ''}`}
                           >
                             <div className="min-w-0">
                               <div className="text-xs sm:text-sm font-semibold text-slate-100">
@@ -762,12 +766,16 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 </div>
 
                 {/* Optional Interdisciplinary Bridges (collapsed by default) */}
-                <div className="rounded-xl border border-white/10 bg-slate-950/35 overflow-hidden">
+                <div className="rounded-xl border border-white/10 bg-slate-950/35 overflow-hidden isolate">
                   <button
                     type="button"
                     aria-expanded={isBridgesOpen}
                     onClick={() => setIsBridgesOpen((prev) => !prev)}
-                    className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-white/[0.03] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400"
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-white/[0.03] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400 ${
+                      isBridgesOpen
+                        ? 'rounded-t-[calc(var(--radius-xl)-1px)]'
+                        : 'rounded-[calc(var(--radius-xl)-1px)]'
+                    }`}
                   >
                     <div className="min-w-0">
                       <div className="text-xs sm:text-sm font-semibold text-slate-200">
