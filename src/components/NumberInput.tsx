@@ -56,15 +56,21 @@ export default function NumberInput({ value, onChange, min = 0, max = 9999, step
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className="relative flex items-center bg-slate-900/80 border-2 border-emerald-500/30 rounded-2xl p-2 shadow-[0_0_20px_rgba(16,185,129,0.1)] group hover:border-emerald-500/50 focus-within:ring-2 focus-within:ring-cyan-400 focus-within:border-cyan-400/70 transition-all">
+      <div
+        className={`relative flex items-center bg-slate-900/80 border rounded-2xl p-2 transition-all duration-200 ${
+          isFocused
+            ? 'border-cyan-400/60 ring-2 ring-cyan-400/20 shadow-[0_0_20px_rgba(34,211,238,0.14)]'
+            : 'border-emerald-500/30 hover:border-emerald-400/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_0_18px_rgba(16,185,129,0.08)]'
+        }`}
+      >
         <button
           type="button"
           onClick={decrement}
           disabled={value <= min}
-          className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all enabled:hover:shadow-[0_0_12px_rgba(16,185,129,0.2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-white/[0.06] text-emerald-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 enabled:hover:border-emerald-400/30 enabled:hover:shadow-[0_0_12px_rgba(16,185,129,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
           aria-label="Diminuer"
         >
-          <Minus className="w-6 h-6" />
+          <Minus className="w-5 h-5" />
         </button>
 
         <div className="flex flex-col items-center px-4 min-w-[120px]">
@@ -95,17 +101,11 @@ export default function NumberInput({ value, onChange, min = 0, max = 9999, step
           type="button"
           onClick={increment}
           disabled={value >= max}
-          className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all enabled:hover:shadow-[0_0_12px_rgba(16,185,129,0.2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-white/[0.06] text-emerald-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 enabled:hover:border-emerald-400/30 enabled:hover:shadow-[0_0_12px_rgba(16,185,129,0.18)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
           aria-label="Augmenter"
         >
-          <Plus className="w-6 h-6" />
+          <Plus className="w-5 h-5" />
         </button>
-
-        {/* Decorative elements */}
-        <div className="absolute -top-1 -left-1 w-2 h-2 border-t-2 border-l-2 border-emerald-500 rounded-tl-sm opacity-50" />
-        <div className="absolute -top-1 -right-1 w-2 h-2 border-t-2 border-r-2 border-emerald-500 rounded-tr-sm opacity-50" />
-        <div className="absolute -bottom-1 -left-1 w-2 h-2 border-b-2 border-l-2 border-emerald-500 rounded-bl-sm opacity-50" />
-        <div className="absolute -bottom-1 -right-1 w-2 h-2 border-b-2 border-r-2 border-emerald-500 rounded-br-sm opacity-50" />
       </div>
     </div>
   );

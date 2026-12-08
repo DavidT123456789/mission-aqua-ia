@@ -201,7 +201,7 @@ export const QUICK_ESSENTIALS: QuickEssential[] = [
   {
     id: 'timer',
     title: 'Chrono indicatif libre',
-    summary: 'Compte le temps actif (N1–N12) sans limite bloquante ; pause auto aux bilans et au N13.',
+    summary: 'Compte le temps actif (N1–N12) sans limite bloquante ; pause auto hors onglet, aux bilans et au N13.',
   },
   {
     id: 'audio',
@@ -210,8 +210,8 @@ export const QUICK_ESSENTIALS: QuickEssential[] = [
   },
   {
     id: 'save',
-    title: 'Pause & sauvegarde locale',
-    summary: 'Le bouton Pause masque le jeu pour un point classe ; reprise exacte sur le même poste.',
+    title: 'Sauvegarde locale',
+    summary: 'Progression enregistrée dans le navigateur : reprise exacte sur le même poste.',
   },
 ];
 
@@ -224,7 +224,7 @@ export const CLASSROOM_GUIDES: ClassroomGuide[] = [
       `${MAX_LIVES} vies au départ, avec indices méthodologiques gratuits dans NAÏA à chaque niveau et achat d’une vie possible (${HEART_COST_POINTS} pts).`,
       `1 Seconde chance par partie : reprise immédiate sur le niveau en cours avec ${LOCKOUT_RESTORE_LIVES}/${MAX_LIVES} vies.`,
       `Points de contrôle automatiques à l’entrée de l’Acte II (N4) et de l’Acte III (N11) avec restauration ${MAX_LIVES}/${MAX_LIVES} vies, plus +1 vie au Niveau ${MID_ACT_TWO_HEAL_LEVEL}.`,
-      'Chrono de mission indicatif (N1 à N12) : mesure le temps actif sans compte à rebours stressant ; pause automatique pendant les bilans d’étape et tout le Niveau 13.',
+      'Chrono de mission indicatif (N1 à N12) : mesure le temps actif sans compte à rebours stressant ; pause automatique hors onglet, pendant les bilans d’étape et tout le Niveau 13.',
     ],
   },
   {
@@ -248,7 +248,6 @@ export const CLASSROOM_GUIDES: ClassroomGuide[] = [
     summary: 'Détails pratiques pour préparer les postes et l’export élève.',
     bullets: [
       'En format 2 séances, replacer chaque binôme sur le même ordinateur (sauvegarde dans le navigateur du poste).',
-      'Le bouton Pause (barre supérieure, N1 à N12) suspend le chrono et masque l’écran pour capter l’attention.',
       'Niveau 13 (Innovation Lab) : chrono automatiquement en pause ; fonctionne avec évaluation locale de secours et visuel SVG sobre si la génération IA est indisponible.',
       'Attestation / dossier final : export PNG au format A4 disponible en mode sombre ou en mode clair « éco-encre » pour l’impression.',
       'Raccourcis enseignant : Alt+Shift+P ou double-clic sur le crédit en pied de page (ce kit reste accessible sans mot de passe).',

@@ -35,7 +35,7 @@ export default function ActionButton({
     ? 'bg-white/[0.06] hover:bg-white/[0.11] text-slate-200 hover:text-white border border-white/10 hover:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] active:scale-[0.985]'
     : variant === 'ghost'
     ? 'bg-slate-950/40 hover:bg-white/[0.07] text-slate-300 hover:text-white border border-white/[0.08] hover:border-white/15 active:scale-[0.985]'
-    : 'bg-gradient-to-r from-emerald-400/85 via-teal-400/85 to-cyan-400/85 hover:from-emerald-400/95 hover:via-teal-400/95 hover:to-cyan-400/95 text-slate-950 font-extrabold border border-cyan-200/35 hover:border-cyan-200/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_6px_20px_rgba(6,182,212,0.12)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.42),0_8px_22px_rgba(20,184,166,0.24)] active:scale-[0.985]';
+    : 'bg-gradient-to-r from-emerald-600/95 via-teal-600/95 to-cyan-600/95 hover:from-emerald-500 hover:via-teal-500 hover:to-cyan-500 text-white border border-emerald-300/40 hover:border-cyan-200/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_0_18px_rgba(16,185,129,0.22),0_6px_18px_rgba(0,0,0,0.38)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.42),0_0_24px_rgba(20,184,166,0.36),0_8px_22px_rgba(0,0,0,0.45)] active:scale-[0.985]';
 
   return (
     <button

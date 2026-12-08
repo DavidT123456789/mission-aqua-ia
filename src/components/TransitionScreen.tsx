@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+  Play,
   ChevronRight,
   Star,
   ArrowUpRight,
@@ -14,6 +15,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import NaiaDialogue, { NaiaAvatar } from './NaiaDialogue';
+import Act2AnimatedScene from './Act2AnimatedScene';
+import Act3AnimatedScene from './Act3AnimatedScene';
 import ActionButton from './ActionButton';
 import { getLevelIcon } from './levelIcons';
 import { LEVEL_NAMES, MAX_LIVES, formatMissionClock, getActForLevel } from '../constants';
@@ -71,24 +74,38 @@ export const ACT_INTERLUDE_MEDIA: Record<2 | 3, { videoUrl: string | null; image
 
 interface ActInterludeConfig {
   statusPill: string;
+  statusPct: number;
   rangeLabel: string;
-  naiaMessage: string;
+  naiaMessage: ReactNode;
   ctaLabel: string;
 }
 
 const ACT_INTERLUDES: Record<2 | 3, ActInterludeConfig> = {
   2: {
     statusPill: 'Réseau stabilisé · 16 %',
+    statusPct: 16,
     rangeLabel: 'Niveaux 4 à 10',
-    naiaMessage:
-      "L'urgence immédiate est contenue : vannes régulées et fuite souterraine localisée. Mais HYDRA continue d'absorber eau et électricité à l'échelle de ses datacenters. Dans cet acte, nous allons repenser son architecture, ses modèles et imposer des règles durables.",
+    naiaMessage: (
+      <>
+        L'urgence immédiate est contenue : vannes régulées et fuite souterraine localisée. Mais{' '}
+        <strong className="text-rose-300 font-mono">HYDRA</strong> continue d'absorber eau et électricité à l'échelle de ses datacenters. Dans cet acte, nous allons repenser son{' '}
+        <strong className="text-cyan-300">architecture</strong>, ses modèles et imposer des{' '}
+        <strong className="text-emerald-300">règles durables</strong>.
+      </>
+    ),
     ctaLabel: "ENTRER DANS L'ACTE II",
   },
   3: {
-    statusPill: 'Charte ratifiée · 71 % stabilisé',
+    statusPill: 'Charte ratifiée · 71 %',
+    statusPct: 71,
     rangeLabel: 'Niveaux 11 à 13 · Labo en temps libre',
-    naiaMessage:
-      "La charte municipale est ratifiée : HYDRA est désormais encadrée et 71 % du réseau est stabilisé. Dernière étape : faire basculer l'IA en mode Symbiose pour piloter l'eau intelligemment, équilibrer la ville et concevoir votre propre solution.",
+    naiaMessage: (
+      <>
+        La charte municipale est ratifiée : <strong className="text-rose-300 font-mono">HYDRA</strong> est désormais encadrée et{' '}
+        <strong className="text-emerald-300 font-mono">71 %</strong> du réseau est stabilisé. Dernière étape : faire basculer l'IA en{' '}
+        <strong className="text-cyan-300">mode Symbiose</strong> pour piloter l'eau intelligemment, équilibrer la ville et concevoir votre propre solution.
+      </>
+    ),
     ctaLabel: "ENTRER DANS L'ACTE III",
   },
 };
@@ -226,6 +243,30 @@ export default function TransitionScreen({
             >
               Votre navigateur ne supporte pas la lecture vidéo intégrée.
             </video>
+          ) : actMedia.imageUrl === '/chapters/acte-2.jpg' ? (
+            <motion.div
+              initial={prefersReducedMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.04 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.95, ease: EASE_OUT_EXPO }}
+              className="w-full h-full"
+            >
+              <Act2AnimatedScene
+                imageUrl={actMedia.imageUrl}
+                reducedMotion={Boolean(prefersReducedMotion)}
+              />
+            </motion.div>
+          ) : actMedia.imageUrl === '/chapters/acte-3.jpg' ? (
+            <motion.div
+              initial={prefersReducedMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 1.04 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.95, ease: EASE_OUT_EXPO }}
+              className="w-full h-full"
+            >
+              <Act3AnimatedScene
+                imageUrl={actMedia.imageUrl}
+                reducedMotion={Boolean(prefersReducedMotion)}
+              />
+            </motion.div>
           ) : (
             <motion.img
               src={actMedia.imageUrl}
@@ -237,32 +278,34 @@ export default function TransitionScreen({
             />
           )}
 
-          {/* Top subtle vignette */}
-          <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-slate-950/85 via-slate-950/40 to-transparent" />
+          {/* Subtle corner vignettes for crisp corner HUD contrast */}
+          <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-slate-950/55 via-slate-950/20 to-transparent" />
+          <div className="absolute top-0 left-0 w-[480px] max-w-[75vw] h-40 bg-[radial-gradient(ellipse_at_top_left,rgba(2,6,23,0.82)_0%,rgba(2,6,23,0.42)_48%,transparent_76%)]" />
+          <div className="absolute top-0 right-0 w-[520px] max-w-[75vw] h-36 bg-[radial-gradient(ellipse_at_top_right,rgba(2,6,23,0.78)_0%,rgba(2,6,23,0.35)_46%,transparent_74%)]" />
 
-          {/* Stage 2 Bottom Scrim */}
+          {/* Stage 2 Sleek Bottom Scrim */}
           <motion.div
             initial={{ opacity: 0.45 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.5, delay: stageTwoDelay, ease: EASE_OUT_EXPO }}
-            className="absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-slate-950 via-slate-950/75 to-transparent"
+            className="absolute inset-x-0 bottom-0 h-[28%] sm:h-[30%] bg-gradient-to-t from-slate-950/95 via-slate-950/65 to-transparent"
           />
         </div>
 
         {/* Foreground Diegetic Layer */}
-        <div className="relative z-10 min-h-full flex flex-col justify-between px-4 sm:px-8 pt-4 sm:pt-6 pb-4 sm:pb-5 max-w-7xl w-full mx-auto">
-          {/* Top Diegetic HUD Strip */}
+        <div className="relative z-10 min-h-full w-full flex flex-col justify-between px-4 sm:px-6 lg:px-7 pt-3.5 sm:pt-4 pb-3.5 sm:pb-4">
+          {/* Corner-Anchored Top Diegetic HUD Strip */}
           <motion.div
             initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: EASE_OUT_EXPO }}
-            className="flex flex-wrap items-start justify-between gap-3"
+            className="w-full flex flex-wrap items-start justify-between gap-3"
           >
-            <div className="space-y-0.5">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-400">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-400">
                 <span>{currentAct.label}</span>
                 <span className="text-slate-500">·</span>
-                <span className="text-slate-300/80 font-normal tracking-wider normal-case">{actConfig.rangeLabel}</span>
+                <span className="text-slate-300/85 font-normal tracking-wider normal-case">{actConfig.rangeLabel}</span>
                 <span className="text-slate-500">·</span>
                 <span className="inline-flex items-center gap-1 text-cyan-300/90 font-semibold tracking-wider normal-case">
                   <BookmarkCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -274,108 +317,129 @@ export default function TransitionScreen({
               </h2>
             </div>
 
-            <div className="flex items-center gap-2 ml-auto">
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-h-8 font-mono text-[11px] sm:text-xs bg-slate-950/65 backdrop-blur-md border border-white/10 rounded-full px-3.5 py-1 shadow-lg">
-                <span className="inline-flex items-center gap-1.5 text-emerald-300 font-bold">
+            <div className="ml-auto">
+              <div className="flex flex-wrap items-center gap-1.5 min-h-9 font-mono text-[11px] sm:text-xs bg-slate-950/78 backdrop-blur-md border border-white/10 rounded-full p-1 pl-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+                <span className="inline-flex items-center gap-1.5 text-emerald-300 font-bold tabular-nums whitespace-nowrap">
                   {actId === 3 ? (
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   ) : (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   )}
-                  {actConfig.statusPill}
+                  <span>{actConfig.statusPill}</span>
+                  <span
+                    aria-hidden="true"
+                    className="hidden sm:inline-flex w-9 h-1.5 rounded-full bg-white/10 overflow-hidden ml-0.5 shrink-0"
+                  >
+                    <span
+                      style={{ width: `${actConfig.statusPct}%` }}
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-300 shadow-[0_0_6px_rgba(52,211,153,0.5)]"
+                    />
+                  </span>
                 </span>
-                <span className="w-px h-3.5 bg-white/15" aria-hidden="true" />
-                <span className="inline-flex items-center gap-1 text-white font-bold tabular-nums">
-                  <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400" />
+                <span className="w-px h-4 bg-white/12" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-white font-bold tabular-nums px-1 whitespace-nowrap">
+                  <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400 shrink-0" />
                   {displayScore}
                   {pointsGained > 0 && <span className="text-emerald-400 ml-0.5">(+{pointsGained})</span>}
                 </span>
-                <span className="w-px h-3.5 bg-white/15" aria-hidden="true" />
-                <span className="inline-flex items-center gap-1 font-bold tabular-nums text-cyan-300">
-                  <Clock className="w-3.5 h-3.5" />
+                <span className="w-px h-4 bg-white/12" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 font-bold tabular-nums text-cyan-300 px-1 whitespace-nowrap">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
                   {formattedTime}
                 </span>
                 {lifeRestoreKind !== 'none' && (
                   <>
-                    <span className="w-px h-3.5 bg-white/15" aria-hidden="true" />
-                    <span className="inline-flex items-center gap-1 text-rose-300 font-bold">
-                      <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" />
-                      {lifeRestoreKind === 'full' ? `Vies rétablies · ${MAX_LIVES}/${MAX_LIVES}` : '+1 vie'}
+                    <span className="w-px h-4 bg-white/12" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 text-rose-300 font-bold px-1 whitespace-nowrap">
+                      <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400 shrink-0" />
+                      {lifeRestoreKind === 'full' ? `${MAX_LIVES}/${MAX_LIVES} vies` : '+1 vie'}
                     </span>
                   </>
                 )}
                 {showActVideo && (
                   <>
-                    <span className="w-px h-3.5 bg-white/15" aria-hidden="true" />
+                    <span className="w-px h-4 bg-white/12" aria-hidden="true" />
                     <button
                       type="button"
                       onClick={onTransitionComplete}
-                      className="inline-flex items-center gap-1 text-slate-300 hover:text-emerald-300 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-slate-300 hover:text-emerald-300 hover:bg-white/[0.06] transition-colors cursor-pointer"
                     >
                       <span>Passer</span>
                       <FastForward className="w-3 h-3" />
                     </button>
                   </>
                 )}
+                {onToggleMute && (
+                  <>
+                    <span className="w-px h-4 bg-white/12" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={onToggleMute}
+                      aria-label={isMuted ? 'Activer le son' : 'Couper le son'}
+                      title={isMuted ? 'Activer le son' : 'Couper le son'}
+                      className={`inline-flex items-center justify-center w-7 h-7 rounded-full transition-colors cursor-pointer shrink-0 ${
+                        isMuted
+                          ? 'text-rose-400 hover:bg-white/[0.07] hover:text-rose-300'
+                          : 'text-cyan-300 hover:bg-white/[0.07] hover:text-cyan-200'
+                      }`}
+                    >
+                      {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                    </button>
+                  </>
+                )}
               </div>
-
-              {onToggleMute && (
-                <button
-                  type="button"
-                  onClick={onToggleMute}
-                  aria-label={isMuted ? 'Activer le son' : 'Couper le son'}
-                  title={isMuted ? 'Activer le son' : 'Couper le son'}
-                  className={`inline-flex items-center justify-center w-8 h-8 rounded-full backdrop-blur-md border transition-all shadow-lg cursor-pointer shrink-0 ${
-                    isMuted
-                      ? 'bg-red-950/65 border-red-400/45 text-red-300 hover:bg-red-900/70 hover:shadow-[0_0_12px_rgba(239,68,68,0.28)]'
-                      : 'bg-slate-950/65 border-cyan-400/30 text-cyan-300 hover:bg-cyan-950/60 hover:border-cyan-400/60 hover:shadow-[0_0_12px_rgba(34,211,238,0.28)]'
-                  }`}
-                >
-                  {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                </button>
-              )}
             </div>
           </motion.div>
 
           {/* Unobstructed Center Breathing Room */}
-          <div className="flex-1 min-h-[160px] sm:min-h-[220px]" aria-hidden="true" />
+          <div className="flex-1 min-h-[150px] sm:min-h-[200px]" aria-hidden="true" />
 
-          {/* Stage 2: Bottom Cinematic Dialogue Dock */}
+          {/* Stage 2: Unified Tactical Command Deck */}
           <motion.div
-            initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 22 }}
+            initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.46, delay: stageTwoDelay, ease: EASE_OUT_EXPO }}
-            className="space-y-2.5 max-w-4xl w-full mx-auto"
+            className="w-full max-w-6xl mx-auto"
           >
             <NaiaDialogue
+              variant="deck"
               hideHintButton
               emotion="happy"
               message={actConfig.naiaMessage}
+              deckActionSlot={
+                <>
+                  <div className="flex items-center justify-between gap-2 px-0.5 text-[11px] font-mono text-slate-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="w-3 h-3 text-cyan-400 shrink-0" />
+                      <span>Chrono en pause</span>
+                    </span>
+                    <span className="text-emerald-300/90 font-semibold tabular-nums">
+                      Niveau {level}/13
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onTransitionComplete}
+                    className="group relative w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-[13px] uppercase tracking-[0.1em] text-white bg-gradient-to-r from-emerald-600/95 via-teal-600/95 to-cyan-600/95 hover:from-emerald-500 hover:via-teal-500 hover:to-cyan-500 border border-emerald-300/45 hover:border-emerald-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_0_20px_rgba(16,185,129,0.28),0_8px_20px_rgba(0,0,0,0.45)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.44),0_0_28px_rgba(20,184,166,0.42),0_8px_22px_rgba(0,0,0,0.5)] transition-all duration-200 active:scale-[0.985] cursor-pointer whitespace-nowrap"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current text-emerald-100 shrink-0" />
+                    <span>{actConfig.ctaLabel}</span>
+                    <ChevronRight className="w-4 h-4 text-emerald-100 transition-transform duration-200 group-hover:translate-x-1 shrink-0" />
+                  </button>
+                </>
+              }
+              deckFooterSlot={
+                fact ? (
+                  <p className="text-[11px] sm:text-xs text-slate-300/90 leading-snug">
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400 mr-2">
+                      Le saviez-vous ?
+                    </span>
+                    {fact}
+                  </p>
+                ) : undefined
+              }
             />
-
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-              {fact ? (
-                <p className="text-xs text-slate-200/90 leading-relaxed max-w-2xl px-3.5 py-2 rounded-xl bg-slate-950/60 backdrop-blur-md border border-white/10 shadow-lg">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400 mr-2">
-                    Le saviez-vous ?
-                  </span>
-                  {fact}
-                </p>
-              ) : (
-                <span className="text-xs font-mono text-slate-300 px-3.5 py-2 rounded-xl bg-slate-950/60 backdrop-blur-md border border-white/10 shadow-lg">
-                  Chrono en pause · Niveau {level}/13 prêt
-                </span>
-              )}
-
-              <button
-                type="button"
-                onClick={onTransitionComplete}
-                className="shrink-0 w-full md:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl font-black text-sm sm:text-[15px] tracking-wide bg-gradient-to-r from-emerald-400/85 via-teal-400/85 to-cyan-400/85 hover:from-emerald-400/95 hover:via-teal-400/95 hover:to-cyan-400/95 text-slate-950 border border-cyan-200/35 hover:border-cyan-200/45 transition-all duration-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_8px_22px_rgba(6,182,212,0.15)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.42),0_8px_24px_rgba(20,184,166,0.26)] active:scale-[0.985] cursor-pointer"
-              >
-                <span>{actConfig.ctaLabel}</span>
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
           </motion.div>
         </div>
       </motion.div>
@@ -388,7 +452,7 @@ export default function TransitionScreen({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: 0.24, ease: 'easeOut' } }}
       exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE_IN_OUT } }}
-      className="fixed inset-0 z-[120] bg-slate-950/96 backdrop-blur-xl overflow-y-auto flex items-center justify-center p-4 font-sans"
+      className="fixed inset-0 z-[120] bg-slate-950/85 backdrop-blur-md overflow-y-auto flex items-center justify-center p-4 font-sans"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.955, y: 16 }}
@@ -404,7 +468,7 @@ export default function TransitionScreen({
           y: -8,
           transition: { duration: 0.18, ease: EASE_IN_OUT },
         }}
-        className="max-w-xl w-full sm:bg-slate-900/95 border-transparent sm:border-white/10 sm:border p-5 sm:p-7 sm:rounded-3xl backdrop-blur-2xl sm:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.55)] relative overflow-hidden flex flex-col items-center gap-4 sm:gap-5 my-auto"
+        className="max-w-xl w-full bg-slate-900/88 backdrop-blur-xl border border-white/10 p-5 sm:p-7 rounded-2xl sm:rounded-3xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.55)] relative overflow-hidden flex flex-col items-center gap-4 sm:gap-5 my-auto"
       >
         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-cyan-500/35 to-transparent" />
 

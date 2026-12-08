@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'motion/react';
-import { GraduationCap, BookOpen, X, Lock, Pause, Play, Home, FileText } from 'lucide-react';
+import { GraduationCap, BookOpen, X, Lock, Home, FileText } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import HUD from './components/HUD';
 import TransitionScreen from './components/TransitionScreen';
@@ -11,7 +11,6 @@ import { EASE_OUT_EXPO, MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION } from './util
 import {
   FACTS,
   LEVEL_NAMES,
-  formatMissionClock,
   HEART_COST_POINTS,
   MISTAKE_SCORE_PENALTY,
   TERM_DISCOVERY_POINTS,
@@ -233,7 +232,9 @@ export default function App() {
   const [level, setLevel] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isActive, setIsActive] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
+  const [isTabHidden, setIsTabHidden] = useState(
+    () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+  );
   const [score, setScore] = useState(0);
   const [baseNetworkWater, setBaseNetworkWater] = useState(0);
   const [mistakeCount, setMistakeCount] = useState(0);
@@ -294,9 +295,6 @@ export default function App() {
     if (level !== 0) {
       setIsBriefingOpen(false);
     }
-    if (level <= 0 || level >= 13) {
-      setIsPaused(false);
-    }
   }, [level]);
 
   const [isShaking, setIsShaking] = useState(false);
@@ -346,15 +344,6 @@ export default function App() {
       window.dispatchEvent(new CustomEvent('naiaStopSpeech'));
     }
   }, [isMuted]);
-
-  useEffect(() => {
-    if (isPaused) {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-      window.dispatchEvent(new CustomEvent('naiaStopSpeech'));
-    }
-  }, [isPaused]);
 
   // Préchargement silencieux des prochains niveaux (et de GameOver) pour des transitions instantanées sans flash
   useEffect(() => {
@@ -607,7 +596,6 @@ export default function App() {
     finalLabWaterMl,
     completedBonus,
     leaderboardRecorded,
-    isPaused,
     persistProgress,
   ]);
 
@@ -616,7 +604,9 @@ export default function App() {
       persistProgress();
     };
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
+      const hidden = document.visibilityState === 'hidden';
+      setIsTabHidden(hidden);
+      if (hidden) {
         persistProgress();
       }
     };
@@ -715,7 +705,6 @@ export default function App() {
       leaderboardRecordedRef.current = wasRecorded;
       setLeaderboardRecorded(wasRecorded);
       setFinalImageUrl(safeGetItem(FINAL_IMAGE_STORAGE_KEY));
-      setIsPaused(false);
 
       const loadedLives = typeof state.lives === 'number' ? Math.max(0, Math.min(3, state.lives)) : 3;
       const loadedElapsedSeconds = resolveLegacyElapsedSeconds(state);
@@ -851,7 +840,6 @@ export default function App() {
   }, []);
 
   const isTransitionPending = pendingLevel !== null || isTransitioning;
-  const isPauseOverlayVisible = isPaused && level > 0 && level < 13 && lives > 0 && !isTransitionPending;
 
   useEffect(() => {
     safeRemoveItem('hydrosave_devmode');
@@ -859,7 +847,7 @@ export default function App() {
   }, []);
 
   const isBlockingOverlayOpen =
-    isPauseOverlayVisible || showTeacherKit || showGlossary || showDevModal || showHomeConfirm;
+    showTeacherKit || showGlossary || showDevModal || showHomeConfirm;
 
   useEffect(() => {
     if (!isBlockingOverlayOpen) return;
@@ -873,14 +861,14 @@ export default function App() {
   const hasLives = lives > 0;
 
   useEffect(() => {
-    if (!isActive || isPaused || showHomeConfirm || showTeacherKit || isTransitioning || pendingLevel !== null || !hasLives || level <= 0 || level >= 13) {
+    if (!isActive || isTabHidden || showHomeConfirm || showTeacherKit || isTransitioning || pendingLevel !== null || !hasLives || level <= 0 || level >= 13) {
       return;
     }
     const interval = setInterval(() => {
       setElapsedSeconds(elapsedSecondsRef.current + 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [isActive, isPaused, showHomeConfirm, showTeacherKit, isTransitioning, pendingLevel, hasLives, level]);
+  }, [isActive, isTabHidden, showHomeConfirm, showTeacherKit, isTransitioning, pendingLevel, hasLives, level]);
 
   // Close modals on Escape key
   useEffect(() => {
@@ -905,7 +893,6 @@ export default function App() {
     lastMistakeAtRef.current = 0;
     setIsTransitioning(false);
     setPendingLevel(null);
-    setIsPaused(false);
 
     // Vérifier si une partie précédente était sauvegardée avant de nettoyer le stockage
     const hadSavedGame = Boolean(safeGetItem('hydrosave_progress'));
@@ -931,7 +918,6 @@ export default function App() {
     baseNetworkWaterRef.current = 0;
     setNickname(name);
     setIsActive(true);
-    setIsPaused(false);
     setLevel(1);
     setScore(initialScore);
     setBaseNetworkWater(0);
@@ -961,7 +947,6 @@ export default function App() {
     setLevelAttemptKey((k) => k + 1);
     setLevelBonusScore(0);
     setShowHint(false);
-    setIsPaused(false);
     setIsActive(true);
     soundManager.playStart();
   }, [level, secondChanceUsed]);
@@ -1001,7 +986,6 @@ export default function App() {
     setLevelBonusScore(0);
     setLastLifeRestoreKind('none');
     setShowHint(false);
-    setIsPaused(false);
     setLevelAttemptKey((k) => k + 1);
     setActCheckpoint(effectiveActCheckpoint);
     setIsActive(true);
@@ -1011,7 +995,6 @@ export default function App() {
   const nextLevel = () => {
     if (isTransitionPendingRef.current || isTransitioning) return;
     isTransitionPendingRef.current = true;
-    setIsPaused(false);
 
     const next = level + 1;
     const latestScore = scoreRef.current;
@@ -1212,7 +1195,6 @@ export default function App() {
 
   const jumpToLevelDev = (targetLevel: number) => {
     restoreIfGameOverDev();
-    setIsPaused(false);
     if (targetLevel <= 2) {
       setBaseNetworkWater(0);
       setDevWaterBonus(false);
@@ -1259,7 +1241,6 @@ export default function App() {
     setBaseNetworkWater(targetWater);
     setDevWaterBonus(false);
     setIsActive(true);
-    setIsPaused(false);
     setLastPointsGained(0);
     setLastElapsedSnapshot(elapsedSecondsRef.current);
     setLastLifeRestoreKind('none');
@@ -1271,7 +1252,6 @@ export default function App() {
   const skipLevelDev = () => {
     if (level >= 14) return;
     restoreIfGameOverDev();
-    setIsPaused(false);
     if (level === 0) {
       setIsActive(true);
       setLevel(1);
@@ -1315,8 +1295,8 @@ export default function App() {
     <MotionConfig reducedMotion="user">
     <NaiaHintContext.Provider value={naiaHintContextValue}>
     <div className="min-h-screen bg-slate-950 text-slate-200 font-sans flex flex-col items-center p-4 pb-2 overflow-hidden relative">
-      {/* Decorative background elements */}
-      <Background />
+      {/* Decorative background elements (mounted ONLY during active gameplay levels 1..13; Intro/Briefing/Transitions/GameOver/Outro have dedicated full-bleed backdrops) */}
+      {level > 0 && level < 14 && lives > 0 && !(isTransitioning && pendingLevel !== null) && <Background level={level} />}
       {/* Success Flash Overlay */}
       <AnimatePresence>
         {isSuccessFlash && !prefersReducedMotion && (
@@ -1332,73 +1312,57 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <div inert={isPauseOverlayVisible}>
-        <HUD
-          level={level}
-          elapsedSeconds={elapsedSeconds}
-          lives={lives}
-          score={score}
-          isDevMode={isDevMode}
-          devAnswers={devAnswers}
-          isPaused={isPaused}
-          isTransitionPending={isTransitionPending}
-          isMuted={isMuted}
-          discoveredCount={discoveredTerms.filter(t => t in TERMS_DICTIONARY).length}
-          totalTerms={Object.keys(TERMS_DICTIONARY).length}
-          onTogglePause={() => {
-            if (isTransitionPending || level <= 0 || level >= 13) return;
-            setIsPaused((prev) => {
-              const next = !prev;
-              if (next) {
-                setShowHint(false);
-                setShowGlossary(false);
-              }
-              return next;
-            });
-          }}
-          setIsDevMode={setIsDevMode}
-          onOpenTeacherKit={() => setShowTeacherKit(true)}
-          setShowGlossary={setShowGlossary}
-          setLevel={jumpToLevelDev}
-          onPreloadLevel={preloadLevel}
-          onPreviewInterlude={previewInterludeDev}
-          prevLevelDev={prevLevelDev}
-          skipLevelDev={skipLevelDev}
-          buyHeart={buyHeart}
-          onGoHome={() => {
-            if (isTransitionPending) return;
-            if (level > 0 && level < 14 && lives > 0) {
-              setShowHomeConfirm(true);
-              return;
-            }
-            isTransitionPendingRef.current = false;
-            if (persistProgress()) {
-              setHasSavedGame(true);
-              setSavedGameInfo(
-                buildSavedGameInfo({
-                  level,
-                  score,
-                  elapsedSeconds: elapsedSecondsRef.current,
-                  lives,
-                  secondChanceUsed,
-                  nickname,
-                  actCheckpoint,
-                })
-              );
-            }
-            setIsTransitioning(false);
-            setPendingLevel(null);
-            setIsActive(false);
-            setIsPaused(false);
-            if (lives <= 0) {
-              setLives(3);
-            }
-            setLevel(0);
-          }}
-          onToggleMute={() => setIsMuted(m => !m)}
-          hideHeader={level === 0 && isBriefingOpen}
-        />
-      </div>
+      <HUD
+        level={level}
+        elapsedSeconds={elapsedSeconds}
+        lives={lives}
+        score={score}
+        isDevMode={isDevMode}
+        devAnswers={devAnswers}
+        isMuted={isMuted}
+        discoveredCount={discoveredTerms.filter(t => t in TERMS_DICTIONARY).length}
+        totalTerms={Object.keys(TERMS_DICTIONARY).length}
+        setIsDevMode={setIsDevMode}
+        onOpenTeacherKit={() => setShowTeacherKit(true)}
+        setShowGlossary={setShowGlossary}
+        setLevel={jumpToLevelDev}
+        onPreloadLevel={preloadLevel}
+        onPreviewInterlude={previewInterludeDev}
+        prevLevelDev={prevLevelDev}
+        skipLevelDev={skipLevelDev}
+        buyHeart={buyHeart}
+        onGoHome={() => {
+          if (isTransitionPending) return;
+          if (level > 0 && level < 14 && lives > 0) {
+            setShowHomeConfirm(true);
+            return;
+          }
+          isTransitionPendingRef.current = false;
+          if (persistProgress()) {
+            setHasSavedGame(true);
+            setSavedGameInfo(
+              buildSavedGameInfo({
+                level,
+                score,
+                elapsedSeconds: elapsedSecondsRef.current,
+                lives,
+                secondChanceUsed,
+                nickname,
+                actCheckpoint,
+              })
+            );
+          }
+          setIsTransitioning(false);
+          setPendingLevel(null);
+          setIsActive(false);
+          if (lives <= 0) {
+            setLives(3);
+          }
+          setLevel(0);
+        }}
+        onToggleMute={() => setIsMuted(m => !m)}
+        hideHeader={level === 0 && isBriefingOpen}
+      />
 
       {/* Glossary Modal */}
       <AnimatePresence>
@@ -1638,7 +1602,6 @@ export default function App() {
                     setIsTransitioning(false);
                     setPendingLevel(null);
                     setIsActive(false);
-                    setIsPaused(false);
                     setLevel(0);
                   }}
                   className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition-colors"
@@ -1646,48 +1609,6 @@ export default function App() {
                   Aller à l'accueil
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Pause Overlay (masks current level while teacher addresses the class) */}
-      <AnimatePresence>
-        {isPauseOverlayVisible && (
-          <motion.div
-            {...MODAL_BACKDROP_MOTION}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pause-modal-title"
-            className="fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4"
-          >
-            <motion.div
-              {...MODAL_PANEL_MOTION}
-              className="bg-slate-900/95 border border-white/10 rounded-2xl p-6 sm:p-8 max-w-md w-full text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)] flex flex-col items-center gap-4"
-            >
-              <div className="w-16 h-16 rounded-2xl bg-cyan-950/60 border border-cyan-500/30 flex items-center justify-center">
-                <Pause className="w-8 h-8 text-cyan-400" />
-              </div>
-              <div className="space-y-1.5">
-                <h2 id="pause-modal-title" className="text-2xl sm:text-3xl font-black text-white uppercase tracking-widest">
-                  Mission en Pause
-                </h2>
-                <p className="text-xs sm:text-sm font-bold text-cyan-400 uppercase tracking-wider">
-                  Niveau {level}/13 : {LEVEL_NAMES[level]}
-                </p>
-              </div>
-              <p className="text-slate-300 text-sm leading-relaxed">
-                Le chronomètre est suspendu (<span className="font-mono font-bold text-cyan-300">{formatMissionClock(elapsedSeconds)}</span>). Écoutez les consignes de votre enseignant avant de reprendre la mission.
-              </p>
-              <button
-                type="button"
-                autoFocus
-                onClick={() => setIsPaused(false)}
-                className="w-full mt-2 flex items-center justify-center gap-2.5 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black py-3.5 px-6 rounded-xl uppercase tracking-widest text-xs sm:text-sm transition-all hover:shadow-[0_0_20px_rgba(16,185,129,0.35)] cursor-pointer"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>Reprendre la Mission</span>
-              </button>
             </motion.div>
           </motion.div>
         )}
@@ -1713,10 +1634,9 @@ export default function App() {
       </AnimatePresence>
 
       <motion.main 
-        inert={isPauseOverlayVisible}
         className={`w-full relative ${
           level > 0 && level < 14 && lives > 0
-            ? 'flex-1 pt-16 md:pt-[76px] pb-6'
+            ? 'flex-1 pt-14 md:pt-[68px] pb-6'
             : 'pt-14 md:pt-16 pb-2 my-auto'
         }`}
         animate={isShaking && !prefersReducedMotion ? {
@@ -1749,7 +1669,6 @@ export default function App() {
                   );
                 }
                 setIsActive(false);
-                setIsPaused(false);
                 setLives(3);
                 setLevel(0);
               }}
@@ -1839,7 +1758,6 @@ export default function App() {
       {/* Background moved to the top for z-index layering */}
 
       <motion.footer
-        inert={isPauseOverlayVisible}
         initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 0.52, ease: EASE_OUT_EXPO }}
@@ -1861,56 +1779,61 @@ export default function App() {
 const BACKGROUND_PARTICLES = Array.from({ length: 15 }, (_, i) => {
   const seed = (i * 37 + 13) % 100;
   const size = 2 + ((i * 7) % 4);
+  const driftPx = Math.round(Math.sin(i) * 42);
   return {
     id: i,
     size,
     startX: `${seed}%`,
-    endX: `${(seed + Math.sin(i) * 5 + 100) % 100}%`,
-    opacity: 0.1 + ((i * 3) % 3) * 0.08,
-    duration: 12 + (i % 10),
-    delay: (i * 1.4) % 18
+    driftPx,
+    opacity: 0.12 + ((i * 3) % 3) * 0.08,
+    duration: 14 + (i % 10),
+    delay: (i * 1.9) % 20,
   };
 });
 
-// Optimized Atmospheric Background Component
-const Background = React.memo(() => {
+// Optimized Act-Colored Static Bokeh Background Component (GPU-cached static bokeh, 0 backdrop-blur, pure CSS particles)
+const Background = React.memo(({ level }: { level: number }) => {
   const prefersReducedMotion = useReducedMotion();
+  const actBackdrop =
+    level <= 3
+      ? '/chapters/acte-1.jpg?v=7'
+      : level <= 10
+      ? '/chapters/acte-2.jpg'
+      : '/chapters/acte-3.jpg';
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-slate-950">
-      {/* Subtle atmospheric top glow + depth vignette with soft launch bloom */}
-      <motion.div
-        initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.92 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.95, ease: EASE_OUT_EXPO }}
-        className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(6,182,212,0.08),transparent_62%)] origin-top"
+    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-slate-950 select-none">
+      {/* Static Act bokeh backdrop (never animates -> blurred texture cached once on GPU) */}
+      <img
+        src={actBackdrop}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover object-center scale-105 blur-md opacity-[0.40] select-none"
       />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_20%,rgba(2,6,23,0.8)_100%)]" />
 
-      {/* Subtle floating ambient particles */}
-      {BACKGROUND_PARTICLES.map((p) => (
-        <motion.div
-          key={p.id}
-          className="absolute rounded-full bg-cyan-500/10 blur-[1px]"
-          initial={{
-            width: p.size,
-            height: p.size,
-            x: p.startX,
-            y: '110%',
-            opacity: p.opacity,
-          }}
-          animate={{
-            y: '-10%',
-            x: p.endX,
-          }}
-          transition={{
-            duration: p.duration,
-            repeat: Infinity,
-            delay: p.delay,
-            ease: 'linear',
-          }}
-        />
-      ))}
+      {/* Balanced radial vignette: deep readable puzzle center + luminous Act color ambience in margins */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_58%_68%_at_50%_52%,rgba(2,6,23,0.82)_0%,rgba(2,6,23,0.58)_58%,rgba(2,6,23,0.34)_100%)]" />
+      <div className="absolute inset-0 bg-gradient-to-b from-slate-950/65 via-transparent to-slate-950/75" />
+
+      {/* Subtle floating ambient particles (pure CSS compositor, skipped if reducedMotion) */}
+      {!prefersReducedMotion &&
+        BACKGROUND_PARTICLES.map((p) => (
+          <div
+            key={p.id}
+            className="absolute top-0 rounded-full bg-cyan-400/20 bg-ambient-particle"
+            style={
+              {
+                width: `${p.size}px`,
+                height: `${p.size}px`,
+                left: p.startX,
+                '--bg-drift-x': `${p.driftPx}px`,
+                '--bg-particle-opacity': p.opacity,
+                animationDuration: `${p.duration}s`,
+                animationDelay: `-${p.delay.toFixed(1)}s`,
+              } as React.CSSProperties
+            }
+          />
+        ))}
     </div>
   );
 });

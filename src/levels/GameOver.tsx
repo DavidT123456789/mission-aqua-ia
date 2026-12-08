@@ -64,30 +64,40 @@ export default function GameOver({
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.96, y: 12 }}
-      animate={{
-        opacity: 1,
-        scale: 1,
-        y: 0,
-        transition: { duration: 0.28, ease: EASE_OUT_EXPO },
-      }}
-      exit={{
-        opacity: 0,
-        scale: 0.97,
-        y: -8,
-        transition: { duration: 0.16, ease: EASE_IN_OUT },
-      }}
-      className="relative overflow-hidden sm:bg-slate-900/90 border-transparent sm:border-red-500/30 sm:border p-5 sm:p-8 sm:rounded-2xl max-w-[520px] w-full mx-auto text-center backdrop-blur-xl sm:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.6)]"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: 0.24, ease: EASE_OUT_EXPO } }}
+      exit={{ opacity: 0, transition: { duration: 0.16, ease: EASE_IN_OUT } }}
+      className="w-full"
     >
-      {/* Subtle atmospheric top accents */}
-      <div
-        className="hidden sm:block absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-red-400/50 to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-44 rounded-full bg-red-500/10 blur-3xl"
-        aria-hidden="true"
-      />
+      {/* Full-Bleed Crisis Game Over Backdrop (moody crimson-slate scrim) */}
+      <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
+        <img
+          src="/chapters/gameover.jpg"
+          alt=""
+          aria-hidden="true"
+          className="w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-slate-950/42" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(15,23,42,0.22)_0%,rgba(69,10,10,0.38)_65%,rgba(2,6,23,0.85)_100%)]" />
+        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-slate-950/85 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-950/90 to-transparent" />
+      </div>
+
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={{
+          opacity: 1,
+          scale: 1,
+          y: 0,
+          transition: { duration: 0.28, ease: EASE_OUT_EXPO },
+        }}
+        className="relative z-10 overflow-hidden bg-slate-950/80 backdrop-blur-xl border border-red-500/35 p-5 sm:p-8 rounded-2xl max-w-[520px] w-full mx-auto text-center shadow-[inset_0_1px_0_rgba(248,113,113,0.12),0_24px_56px_rgba(0,0,0,0.72)]"
+      >
+        {/* Subtle atmospheric top accent */}
+        <div
+          className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-red-400/55 to-transparent"
+          aria-hidden="true"
+        />
 
       <div className="relative z-10 flex flex-col items-center">
         {/* Emblem */}
@@ -127,19 +137,19 @@ export default function GameOver({
               NAÏA peut forcer le système <strong className="text-white">une seule fois sur toute la mission</strong> pour relancer le niveau {level}. Notez bien vos réponses dans votre cahier avant de valider !
             </p>
 
-            <div className="w-full flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl bg-slate-950/60 border border-white/[0.07] px-4 py-3 mb-6 text-xs sm:text-[13px] font-mono">
+            <div className="w-full flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-y border-white/10 py-3 mb-6 text-xs sm:text-[13px] font-mono">
               <span className="inline-flex items-center gap-1.5 text-emerald-300">
                 <Heart className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 {LOCKOUT_RESTORE_LIVES}/3 vies
               </span>
-              <span className="text-slate-700 hidden sm:inline" aria-hidden="true">
+              <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
                 ·
               </span>
               <span className="inline-flex items-center gap-1.5 text-cyan-300">
                 <Clock className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                 {formatMissionClock(elapsedSeconds)}
               </span>
-              <span className="text-slate-700 hidden sm:inline" aria-hidden="true">
+              <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
                 ·
               </span>
               <span className="inline-flex items-center gap-1.5 text-amber-300">
@@ -172,9 +182,9 @@ export default function GameOver({
               )}
             </p>
 
-            {/* Stats Grid — shown only on final Game Over */}
-            <div className={`grid grid-cols-2 gap-3 w-full ${canResumeAct ? 'mb-3.5' : 'mb-6'}`}>
-              <div className="bg-slate-950/65 border border-white/[0.08] rounded-xl px-4 py-3 flex flex-col items-center gap-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+            {/* Clean Hairline Stats Row — Zero Nested Sub-Boxes */}
+            <div className={`grid grid-cols-2 divide-x divide-white/10 border-y border-white/10 py-3.5 w-full ${canResumeAct ? 'mb-3.5' : 'mb-6'}`}>
+              <div className="px-3 flex flex-col items-center gap-1">
                 <span className="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                   Niveau atteint
@@ -186,7 +196,7 @@ export default function GameOver({
                 <span className="text-xs text-slate-400 truncate max-w-full">{levelName}</span>
               </div>
 
-              <div className="bg-slate-950/65 border border-white/[0.08] rounded-xl px-4 py-3 flex flex-col items-center gap-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+              <div className="px-3 flex flex-col items-center gap-1">
                 <span className="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Star className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
                   Score cumulé
@@ -200,19 +210,19 @@ export default function GameOver({
             </div>
 
             {canResumeAct && actCheckpoint && checkpointAct && (
-              <div className="w-full flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl bg-cyan-950/35 border border-cyan-500/25 px-4 py-3 mb-6 text-xs sm:text-[13px] font-mono">
+              <div className="w-full flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-b border-white/10 pb-3.5 mb-6 text-xs sm:text-[13px] font-mono">
                 <span className="inline-flex items-center gap-1.5 text-cyan-300">
                   <Clock className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                   {formatMissionClock(actCheckpoint.elapsedSeconds)}
                 </span>
-                <span className="text-slate-700 hidden sm:inline" aria-hidden="true">
+                <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
                   ·
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-emerald-300">
                   <Heart className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   3/3 vies
                 </span>
-                <span className="text-slate-700 hidden sm:inline" aria-hidden="true">
+                <span className="text-slate-600 hidden sm:inline" aria-hidden="true">
                   ·
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-yellow-300">
@@ -320,6 +330,7 @@ export default function GameOver({
           </div>
         )}
       </div>
+      </motion.div>
     </motion.div>
   );
 }

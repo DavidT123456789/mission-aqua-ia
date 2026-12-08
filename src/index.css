@@ -395,4 +395,438 @@ input[type="range"]:disabled {
   color: #0f172a !important;
 }
 
+/* =========================================================
+   Act 1 Hybrid SVG Animated Scene (Briefing backdrop)
+   ========================================================= */
+@keyframes act1-steam-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.72);
+    opacity: 0;
+  }
+  15% {
+    opacity: var(--steam-opacity, 0.85);
+  }
+  74% {
+    opacity: calc(var(--steam-opacity, 0.85) * 0.78);
+  }
+  100% {
+    transform: translate3d(var(--steam-dx, 108px), var(--steam-dy, -230px), 0) scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes act1-heat-pulse {
+  0%, 100% {
+    opacity: 0.28;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
+@keyframes act1-alert-strip {
+  0%, 100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.88;
+  }
+}
+
+/* Cycle hydraulique causal synchronisé (3,8 s) :
+   0–34 % : pompage vertical descendant depuis la rivière
+   30–94 % : onde d'alerte au nœud + diffusion fluide dans les 4 conduites */
+@keyframes act1-intake-glow {
+  0%, 100% {
+    opacity: 0.32;
+  }
+  14% {
+    opacity: 0.82;
+  }
+  42% {
+    opacity: 0.36;
+  }
+}
+
+@keyframes act1-intake-drop {
+  0% {
+    transform: translate3d(0, 0, 0) scaleX(0.6);
+    opacity: 0;
+  }
+  9% {
+    opacity: 0.92;
+  }
+  30% {
+    opacity: 0.88;
+  }
+  37%, 100% {
+    transform: translate3d(48px, 0, 0) scaleX(0.85);
+    opacity: 0;
+  }
+}
+
+@keyframes act1-bridge-data {
+  0% {
+    transform: translate3d(0, 0, 0) scaleX(0.6);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.78;
+  }
+  84% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(156px, 0, 0) scaleX(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes act1-bridge-data-return {
+  0% {
+    transform: translate3d(156px, 0, 0) scaleX(0.6);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.74;
+  }
+  84% {
+    opacity: 0.68;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scaleX(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes act1-junction-pulse {
+  0%, 24%, 100% {
+    opacity: 0.26;
+  }
+  35% {
+    opacity: 0.78;
+  }
+  70% {
+    opacity: 0.32;
+  }
+}
+
+@keyframes act1-alert-ripple {
+  0%, 27% {
+    transform: scale(0.28);
+    opacity: 0;
+  }
+  33% {
+    opacity: 0.68;
+  }
+  72% {
+    opacity: 0.22;
+  }
+  96%, 100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes act1-branch-drop {
+  0%, 29% {
+    transform: translate3d(0, 0, 0) scaleX(0.55);
+    opacity: 0;
+  }
+  38% {
+    opacity: 0.82;
+  }
+  78% {
+    opacity: 0.48;
+  }
+  94%, 100% {
+    transform: translate3d(var(--pipe-dist, 120px), 0, 0) scaleX(1.05);
+    opacity: 0;
+  }
+}
+
+@keyframes act1-led-breathe {
+  0%, 100% {
+    opacity: 0.14;
+  }
+  50% {
+    opacity: 0.38;
+  }
+}
+
+@keyframes act1-holo-scan {
+  0%, 28% {
+    transform: translate3d(0, 36px, 0);
+    opacity: 0;
+  }
+  42% {
+    opacity: 0.42;
+  }
+  78% {
+    opacity: 0.22;
+  }
+  94%, 100% {
+    transform: translate3d(0, -172px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes act1-beacon-blink {
+  0%, 48%, 100% {
+    opacity: 0.12;
+  }
+  58%, 66% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes act1-river-flow {
+  0% {
+    transform: translate3d(0, 0, 0) scale(var(--river-scale-start, 0.65));
+    opacity: 0;
+  }
+  18% {
+    opacity: var(--river-opacity, 0.34);
+  }
+  78% {
+    opacity: calc(var(--river-opacity, 0.34) * 0.82);
+  }
+  100% {
+    transform: translate3d(var(--river-dx, -140px), var(--river-dy, 80px), 0)
+      scale(var(--river-scale-end, 1.25));
+    opacity: 0;
+  }
+}
+
+@keyframes act1-river-shimmer {
+  0% {
+    opacity: 0;
+    transform: translate3d(7px, -3px, 0) scaleX(0.84);
+  }
+  28% {
+    opacity: 0.5;
+    transform: translate3d(1px, 0, 0) scaleX(1.1);
+  }
+  70% {
+    opacity: 0.34;
+    transform: translate3d(-5px, 2.5px, 0) scaleX(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-9px, 4.5px, 0) scaleX(0.86);
+  }
+}
+
+.act1-steam-puff {
+  animation: act1-steam-rise 10.4s linear infinite;
+}
+
+.act1-heat-pulse {
+  animation: act1-heat-pulse 5.2s ease-in-out infinite;
+}
+
+.act1-alert-strip {
+  animation: act1-alert-strip 3.8s ease-in-out infinite;
+}
+
+.act1-intake-glow {
+  animation: act1-intake-glow 3.8s ease-in-out infinite;
+}
+
+.act1-intake-drop {
+  animation: act1-intake-drop 3.8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.act1-bridge-data {
+  animation: act1-bridge-data 3.8s linear infinite;
+  will-change: transform, opacity;
+}
+
+.act1-bridge-data-return {
+  animation: act1-bridge-data-return 3.8s linear infinite;
+  will-change: transform, opacity;
+}
+
+.act1-junction-pulse {
+  animation: act1-junction-pulse 3.8s ease-out infinite;
+}
+
+.act1-alert-ripple {
+  animation: act1-alert-ripple 3.8s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.act1-branch-drop {
+  animation: act1-branch-drop 3.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+  will-change: transform, opacity;
+}
+
+.act1-led-breathe {
+  animation: act1-led-breathe 5.6s ease-in-out infinite;
+}
+
+.act1-holo-scan {
+  animation: act1-holo-scan 9.6s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.act1-beacon {
+  animation: act1-beacon-blink 3.5s ease-in-out infinite;
+}
+
+.act1-river-wave {
+  animation: act1-river-flow 12s linear infinite;
+}
+
+.act1-river-shimmer {
+  animation: act1-river-shimmer 6s linear infinite;
+}
+
+.act1-reduced-motion * {
+  animation: none !important;
+}
+
+.act1-paused * {
+  animation-play-state: paused !important;
+}
+
+@keyframes naia-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -2.5px, 0);
+  }
+}
+
+.naia-float {
+  animation: naia-float 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes naia-antenna-idle {
+  0%, 100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.naia-antenna-idle {
+  animation: naia-antenna-idle 2.4s ease-in-out infinite;
+}
+
+@keyframes naia-antenna-active {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(1.35);
+  }
+}
+
+.naia-antenna-active {
+  animation: naia-antenna-active 0.85s ease-in-out infinite;
+}
+
+@keyframes naia-antenna-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(3.25);
+    opacity: 0;
+  }
+}
+
+.naia-antenna-ring {
+  animation: naia-antenna-ring 1s ease-out infinite;
+}
+
+@keyframes naia-eye-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+.naia-eye-blink {
+  animation: naia-eye-blink 4.5s ease-in-out infinite;
+}
+
+@keyframes naia-speak-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -2px, 0) scale(1.05);
+  }
+}
+
+.naia-speak-bob {
+  animation: naia-speak-bob 1.2s ease-in-out infinite;
+}
+
+@keyframes naia-speak-mouth {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  25% {
+    transform: scaleY(1.15);
+  }
+  50% {
+    transform: scaleY(0.45);
+  }
+  75% {
+    transform: scaleY(0.95);
+  }
+}
+
+.naia-speak-mouth {
+  animation: naia-speak-mouth 0.45s ease-in-out infinite;
+}
+
+@keyframes naia-eq-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.naia-eq-bar {
+  transform-origin: center bottom;
+  animation: naia-eq-bar 0.72s ease-in-out infinite;
+}
+
+@keyframes bg-particle-rise {
+  0% {
+    transform: translate3d(0, 108vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--bg-particle-opacity, 0.16);
+  }
+  88% {
+    opacity: var(--bg-particle-opacity, 0.16);
+  }
+  100% {
+    transform: translate3d(var(--bg-drift-x, 0px), -10vh, 0);
+    opacity: 0;
+  }
+}
+
+.bg-ambient-particle {
+  animation: bg-particle-rise 18s linear infinite;
+  will-change: transform;
+}
+
 

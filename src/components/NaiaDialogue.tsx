@@ -191,6 +191,7 @@ const AVATAR_PALETTE: Record<
   {
     glow: string;
     dropShadow: string;
+    focusDropShadow: string;
     stroke: string;
     eye: string;
     antenna: string;
@@ -198,11 +199,15 @@ const AVATAR_PALETTE: Record<
     tooltipBorder: string;
     statusLabel: string;
     statusNote: string;
+    deckBorder: string;
+    deckTopLine: string;
+    deckDivider: string;
   }
 > = {
   neutral: {
     glow: 'bg-cyan-400/30',
     dropShadow: 'drop-shadow-[0_4px_12px_rgba(34,211,238,0.28)]',
+    focusDropShadow: 'group-focus-visible:drop-shadow-[0_0_10px_rgba(34,211,238,0.95)]',
     stroke: '#22d3ee',
     eye: '#67e8f9',
     antenna: '#22d3ee',
@@ -210,10 +215,14 @@ const AVATAR_PALETTE: Record<
     tooltipBorder: 'border-cyan-500/35',
     statusLabel: 'En ligne',
     statusNote: "Votre alliée IA : elle vous guide pour empêcher HYDRA de gaspiller l'eau de la ville.",
+    deckBorder: 'border-cyan-400/25',
+    deckTopLine: 'via-cyan-400/55',
+    deckDivider: 'border-cyan-400/15',
   },
   alert: {
     glow: 'bg-amber-400/35',
     dropShadow: 'drop-shadow-[0_4px_12px_rgba(245,158,11,0.32)]',
+    focusDropShadow: 'group-focus-visible:drop-shadow-[0_0_10px_rgba(245,158,11,0.95)]',
     stroke: '#f59e0b',
     eye: '#fbbf24',
     antenna: '#ef4444',
@@ -221,10 +230,14 @@ const AVATAR_PALETTE: Record<
     tooltipBorder: 'border-amber-500/40',
     statusLabel: 'Attention',
     statusNote: 'Une erreur a été détectée : lisez son message pour corriger le tir.',
+    deckBorder: 'border-amber-400/35',
+    deckTopLine: 'via-amber-400/60',
+    deckDivider: 'border-amber-400/20',
   },
   happy: {
     glow: 'bg-emerald-400/30',
     dropShadow: 'drop-shadow-[0_4px_12px_rgba(16,185,129,0.3)]',
+    focusDropShadow: 'group-focus-visible:drop-shadow-[0_0_10px_rgba(16,185,129,0.95)]',
     stroke: '#10b981',
     eye: '#34d399',
     antenna: '#34d399',
@@ -232,10 +245,14 @@ const AVATAR_PALETTE: Record<
     tooltipBorder: 'border-emerald-500/40',
     statusLabel: 'Bravo !',
     statusNote: "Étape réussie ! Les réserves d'eau sont protégées sur ce secteur.",
+    deckBorder: 'border-emerald-400/28',
+    deckTopLine: 'via-emerald-400/55',
+    deckDivider: 'border-emerald-400/18',
   },
   thinking: {
     glow: 'bg-indigo-400/30',
     dropShadow: 'drop-shadow-[0_4px_12px_rgba(129,140,248,0.3)]',
+    focusDropShadow: 'group-focus-visible:drop-shadow-[0_0_10px_rgba(129,140,248,0.95)]',
     stroke: '#818cf8',
     eye: '#a5b4fc',
     antenna: '#c084fc',
@@ -243,24 +260,29 @@ const AVATAR_PALETTE: Record<
     tooltipBorder: 'border-indigo-500/40',
     statusLabel: 'Indice',
     statusNote: "Elle vous partage une piste pour vous aider à résoudre l'énigme.",
+    deckBorder: 'border-indigo-400/35',
+    deckTopLine: 'via-indigo-400/60',
+    deckDivider: 'border-indigo-400/20',
   },
 };
 
 /**
  * Expressive SVG droplet-bot mascot representing NAÏA, with hover micro-interaction,
- * click-to-speak voice synthesis trigger, and an identity + live status tooltip rendered via portal.
+ * click-to-speak voice synthesis trigger, and an identity + live status tooltip rendered via fixed portal.
  */
 export function NaiaAvatar({
   emotion = 'neutral',
   size = 'md',
   isSpeaking = false,
   isMuted = false,
+  tooltipBoundaryRef,
   onToggleSpeech,
 }: {
   emotion?: NaiaEmotion;
   size?: 'xs' | 'sm' | 'md';
   isSpeaking?: boolean;
   isMuted?: boolean;
+  tooltipBoundaryRef?: React.RefObject<HTMLElement | null>;
   onToggleSpeech?: (e: React.MouseEvent | React.KeyboardEvent) => void;
 }) {
   const gradId = useId();
@@ -278,46 +300,50 @@ export function NaiaAvatar({
   const isOpen = isHovered || isPinned;
   const isActive = isOpen || isSpeaking;
 
-  const avatarRef = useRef<HTMLDivElement>(null);
+  const avatarRef = useRef<HTMLButtonElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0, arrowLeft: 128, placeBelow: false });
 
   const updatePosition = useCallback(() => {
     if (!avatarRef.current) return;
     const rect = avatarRef.current.getBoundingClientRect();
+    const boundaryRect = tooltipBoundaryRef?.current?.getBoundingClientRect() ?? null;
     const tooltipWidth = 256; // w-64 = 16rem = 256px
     const halfTooltip = tooltipWidth / 2;
+    const avatarCenterX = rect.left + rect.width / 2;
 
-    let targetLeft = rect.left + rect.width / 2;
-    let arrowLeft = halfTooltip;
+    let targetLeft = boundaryRect
+      ? Math.max(boundaryRect.left + halfTooltip, avatarCenterX)
+      : avatarCenterX;
 
     if (targetLeft + halfTooltip > window.innerWidth - 16) {
-      const diff = targetLeft + halfTooltip - (window.innerWidth - 16);
-      targetLeft -= diff;
-      arrowLeft += diff;
+      targetLeft = window.innerWidth - 16 - halfTooltip;
     } else if (targetLeft - halfTooltip < 16) {
-      const diff = 16 - (targetLeft - halfTooltip);
-      targetLeft += diff;
-      arrowLeft -= diff;
+      targetLeft = 16 + halfTooltip;
     }
 
-    const placeBelow = rect.top < 155;
+    const tooltipLeftEdge = targetLeft - halfTooltip;
+    const arrowLeft = avatarCenterX - tooltipLeftEdge;
+
+    const anchorTop = boundaryRect ? Math.min(rect.top, boundaryRect.top) : rect.top;
+    const anchorBottom = boundaryRect ? Math.max(rect.bottom, boundaryRect.bottom) : rect.bottom;
+    const placeBelow = anchorTop < 165;
 
     setTooltipPos({
-      top: (placeBelow ? rect.bottom : rect.top) + window.scrollY,
+      top: placeBelow ? anchorBottom : anchorTop,
       left: targetLeft,
       arrowLeft: Math.max(18, Math.min(tooltipWidth - 18, arrowLeft)),
       placeBelow,
     });
-  }, []);
+  }, [tooltipBoundaryRef]);
 
   useEffect(() => {
     if (!isOpen) return;
     updatePosition();
-    window.addEventListener('scroll', updatePosition, { passive: true });
+    window.addEventListener('scroll', updatePosition, { passive: true, capture: true });
     window.addEventListener('resize', updatePosition);
     return () => {
-      window.removeEventListener('scroll', updatePosition);
+      window.removeEventListener('scroll', updatePosition, { capture: true });
       window.removeEventListener('resize', updatePosition);
     };
   }, [isOpen, updatePosition]);
@@ -358,205 +384,217 @@ export function NaiaAvatar({
   };
 
   return (
-    <div
-      ref={avatarRef}
-      tabIndex={0}
-      role="button"
-      aria-expanded={isOpen}
-      aria-pressed={onToggleSpeech ? isSpeaking : undefined}
-      aria-label={
-        onToggleSpeech
-          ? isMuted
-            ? 'Son coupé : activez le son dans la barre du haut pour écouter NAÏA'
-            : isSpeaking
-            ? 'NAÏA — Arrêter la lecture vocale'
-            : 'NAÏA — Cliquer pour écouter le message'
-          : `NAÏA — Votre alliée IA (${pal.statusLabel})`
-      }
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      onFocus={() => setIsHovered(true)}
-      onBlur={() => setIsHovered(false)}
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={handleActivate}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          handleActivate(e);
+    <>
+      <button
+        ref={avatarRef}
+        type="button"
+        aria-expanded={isOpen}
+        aria-pressed={onToggleSpeech ? isSpeaking : undefined}
+        aria-label={
+          onToggleSpeech
+            ? isMuted
+              ? 'Son coupé : activez le son dans la barre du haut pour écouter NAÏA'
+              : isSpeaking
+              ? 'NAÏA — Arrêter la lecture vocale'
+              : 'NAÏA — Cliquer pour écouter le message'
+            : `NAÏA — Votre alliée IA (${pal.statusLabel})`
         }
-      }}
-      className={`relative ${dims} shrink-0 flex items-center justify-center select-none cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60`}
-    >
-      <motion.div
-        animate={
-          prefersReducedMotion
-            ? { scale: isActive ? 1.05 : 1 }
-            : isOpen
-            ? { y: -3, scale: 1.1, rotate: [0, -6, 5, -2, 0] }
-            : isSpeaking
-            ? { y: [0, -3, 0], scale: [1, 1.05, 1], rotate: 0 }
-            : { y: [0, -2.5, 0], scale: 1, rotate: 0 }
-        }
-        transition={
-          isOpen
-            ? { duration: 0.42, ease: EASE_OUT_EXPO }
-            : isSpeaking
-            ? { duration: 1.2, repeat: Infinity, ease: 'easeInOut' }
-            : { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }
-        }
-        className="w-full h-full relative flex items-center justify-center"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onFocus={() => setIsHovered(true)}
+        onBlur={() => setIsHovered(false)}
+        onMouseDown={(e) => e.preventDefault()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={handleActivate}
+        className={`group relative ${dims} shrink-0 flex items-center justify-center select-none cursor-pointer bg-transparent border-0 p-0 focus:outline-none focus-visible:outline-none`}
       >
         <div
-          className={`absolute inset-x-0.5 inset-y-1.5 rounded-full blur-md transition-all duration-300 pointer-events-none ${pal.glow} ${
-            isActive ? 'scale-125 opacity-100' : 'scale-100 opacity-85'
+          className={`w-full h-full relative flex items-center justify-center ${
+            prefersReducedMotion ? '' : 'naia-float'
           }`}
-        />
-        <svg
-          viewBox="10 0 44 59"
-          className={`w-full h-full relative z-10 overflow-visible transition-[filter] duration-300 ${pal.dropShadow}`}
         >
-          <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1e293b" />
-              <stop offset="100%" stopColor="#0f172a" />
-            </linearGradient>
-          </defs>
-
-          {/* Antenna */}
-          <line x1="32" y1="10" x2="32" y2="4" stroke={pal.stroke} strokeWidth="2" strokeLinecap="round" />
-          {isActive && !prefersReducedMotion && (
-            <motion.circle
-              cx="32"
-              cy="4"
-              r="2.6"
-              fill="none"
-              stroke={pal.antenna}
-              strokeWidth="1.2"
-              initial={{ r: 2.6, opacity: 0.85 }}
-              animate={{ r: 8.5, opacity: 0 }}
-              transition={{ duration: isSpeaking ? 0.75 : 1, repeat: Infinity, ease: 'easeOut' }}
-            />
-          )}
-          <motion.circle
-            cx="32"
-            cy="4"
-            r="2.6"
-            fill={pal.antenna}
+          <motion.div
             animate={
-              isActive || emotion === 'alert'
-                ? { opacity: [1, 0.3, 1], scale: [1, 1.35, 1] }
-                : { opacity: [0.75, 1, 0.75] }
+              prefersReducedMotion
+                ? { scale: isActive ? 1.05 : 1 }
+                : isOpen
+                ? { y: -3, scale: 1.1, rotate: [null, -6, 5, -2, 0] }
+                : { y: 0, scale: 1, rotate: 0 }
             }
-            transition={{ duration: isActive || emotion === 'alert' ? 0.85 : 2.4, repeat: Infinity }}
-          />
+            transition={
+              prefersReducedMotion
+                ? { duration: 0.15 }
+                : isOpen
+                ? {
+                    y: { duration: 0.3, ease: EASE_OUT_EXPO },
+                    scale: { duration: 0.3, ease: EASE_OUT_EXPO },
+                    rotate: { duration: 0.42, ease: 'easeInOut' },
+                  }
+                : { duration: 0.3, ease: EASE_OUT_EXPO }
+            }
+            className="w-full h-full relative flex items-center justify-center"
+          >
+            <div
+              className={`w-full h-full relative flex items-center justify-center ${
+                isSpeaking && !prefersReducedMotion ? 'naia-speak-bob' : ''
+              }`}
+            >
+              <div
+                className={`absolute inset-x-0.5 inset-y-1.5 rounded-full blur-md transition-all duration-300 pointer-events-none ${pal.glow} ${
+                  isActive ? 'scale-125 opacity-100' : 'scale-100 opacity-85'
+                } group-focus-visible:scale-150 group-focus-visible:opacity-100`}
+              />
+              <svg
+                viewBox="10 0 44 59"
+                className={`w-full h-full relative z-10 overflow-visible transition-[filter] duration-300 ${pal.dropShadow} ${pal.focusDropShadow}`}
+              >
+              <defs>
+                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#1e293b" />
+                  <stop offset="100%" stopColor="#0f172a" />
+                </linearGradient>
+              </defs>
 
-          {/* Cyber Water-Drop Silhouette */}
-          <path
-            d="M32 9 C32 9 50 25 50 38.5 C50 48.7 41.9 56 32 56 C22.1 56 14 48.7 14 38.5 C14 25 32 9 32 9 Z"
-            fill={`url(#${gradId})`}
-            stroke={pal.stroke}
-            strokeWidth={isActive ? '2.5' : '2.2'}
-          />
-
-          {/* Specular Water Highlight */}
-          <path
-            d="M25 19 C22 23 19.5 28 19 33"
-            fill="none"
-            stroke={isActive ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.22)'}
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-
-          {/* Dark Visor */}
-          <rect
-            x="19"
-            y="29"
-            width="26"
-            height="16"
-            rx="7.5"
-            fill="#020617"
-            stroke={isActive ? 'rgba(103,232,249,0.45)' : 'rgba(148,163,184,0.25)'}
-            strokeWidth="1"
-          />
-
-          {/* Subtle glowing cheek blushes on hover or while speaking */}
-          {isActive && (
-            <>
-              <ellipse cx="22.8" cy="39.8" rx="1.7" ry="1" fill={pal.eye} opacity="0.38" />
-              <ellipse cx="41.2" cy="39.8" rx="1.7" ry="1" fill={pal.eye} opacity="0.38" />
-            </>
-          )}
-
-          {/* Expressive Eyes & Mouth */}
-          {isSpeaking ? (
-            <>
-              <path d="M23.5 36.2 Q26.5 32.5 29.5 36.2" fill="none" stroke={pal.eye} strokeWidth="2.3" strokeLinecap="round" />
-              <path d="M34.5 36.2 Q37.5 32.5 40.5 36.2" fill="none" stroke={pal.eye} strokeWidth="2.3" strokeLinecap="round" />
-              <motion.ellipse
+              {/* Antenna */}
+              <line x1="32" y1="10" x2="32" y2="4" stroke={pal.stroke} strokeWidth="2" strokeLinecap="round" />
+              {isActive && !prefersReducedMotion && (
+                <circle
+                  cx="32"
+                  cy="4"
+                  r="2.6"
+                  fill="none"
+                  stroke={pal.antenna}
+                  strokeWidth="1.2"
+                  className="naia-antenna-ring"
+                  style={{
+                    transformOrigin: '32px 4px',
+                    animationDuration: isSpeaking ? '0.75s' : '1s',
+                  }}
+                />
+              )}
+              <circle
                 cx="32"
-                cy="41.3"
-                rx="2.6"
-                ry="1.7"
-                fill={pal.eye}
-                animate={prefersReducedMotion ? { scaleY: 1 } : { scaleY: [0.35, 1.15, 0.45, 0.95, 0.35] }}
-                transition={{ duration: 0.45, repeat: Infinity, ease: 'easeInOut' }}
-                style={{ transformOrigin: '32px 41.3px' }}
+                cy="4"
+                r="2.6"
+                fill={pal.antenna}
+                opacity={prefersReducedMotion ? 0.9 : undefined}
+                className={
+                  prefersReducedMotion
+                    ? undefined
+                    : isActive || emotion === 'alert'
+                    ? 'naia-antenna-active'
+                    : 'naia-antenna-idle'
+                }
+                style={{ transformOrigin: '32px 4px' }}
               />
-            </>
-          ) : isOpen && (emotion === 'neutral' || emotion === 'happy') ? (
-            <>
-              {/* Playful wink & cheerful smile on hover */}
-              <path d="M23.5 36.5 Q26.5 32.3 29.5 36.5" fill="none" stroke={pal.eye} strokeWidth="2.4" strokeLinecap="round" />
-              <path d="M34.5 35.8 Q37.5 33 40.5 36.2" fill="none" stroke={pal.eye} strokeWidth="2.4" strokeLinecap="round" />
-              <path d="M28 40.3 Q32 43.5 36 40.3" fill="none" stroke={pal.eye} strokeWidth="1.9" strokeLinecap="round" />
-            </>
-          ) : emotion === 'happy' ? (
-            <>
-              <path d="M23.5 36.5 Q26.5 32.5 29.5 36.5" fill="none" stroke={pal.eye} strokeWidth="2.4" strokeLinecap="round" />
-              <path d="M34.5 36.5 Q37.5 32.5 40.5 36.5" fill="none" stroke={pal.eye} strokeWidth="2.4" strokeLinecap="round" />
-              <path d="M28.5 40.5 Q32 43.2 35.5 40.5" fill="none" stroke={pal.eye} strokeWidth="1.8" strokeLinecap="round" />
-            </>
-          ) : emotion === 'alert' ? (
-            <>
-              <path d="M23 33.5 L29 35.5" stroke={pal.eye} strokeWidth="2" strokeLinecap="round" />
-              <path d="M41 33.5 L35 35.5" stroke={pal.eye} strokeWidth="2" strokeLinecap="round" />
-              <circle cx="26.5" cy="37.5" r={isOpen ? '2.4' : '2.1'} fill={pal.eye} />
-              <circle cx="37.5" cy="37.5" r={isOpen ? '2.4' : '2.1'} fill={pal.eye} />
-              <line x1="29" y1="41.8" x2="35" y2="41.8" stroke={pal.eye} strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
-            </>
-          ) : emotion === 'thinking' ? (
-            <>
-              <circle cx="26.5" cy="36.5" r="2.4" fill={pal.eye} />
-              <ellipse cx="37.5" cy="35.5" rx="2.4" ry={isOpen ? '2.1' : '1.6'} fill={pal.eye} />
-              <circle cx="34.5" cy="41.5" r="1.2" fill={pal.eye} opacity="0.85" />
-            </>
-          ) : (
-            <>
-              <motion.ellipse
-                cx="26.5"
-                cy="36.5"
-                rx="2.3"
-                ry="2.8"
-                fill={pal.eye}
-                animate={{ scaleY: [1, 1, 0.12, 1] }}
-                transition={{ duration: 4.5, times: [0, 0.92, 0.96, 1], repeat: Infinity }}
-                style={{ transformOrigin: '26.5px 36.5px' }}
+
+              {/* Cyber Water-Drop Silhouette */}
+              <path
+                d="M32 9 C32 9 50 25 50 38.5 C50 48.7 41.9 56 32 56 C22.1 56 14 48.7 14 38.5 C14 25 32 9 32 9 Z"
+                fill={`url(#${gradId})`}
+                stroke={pal.stroke}
+                strokeWidth={isActive ? '2.5' : '2.2'}
               />
-              <motion.ellipse
-                cx="37.5"
-                cy="36.5"
-                rx="2.3"
-                ry="2.8"
-                fill={pal.eye}
-                animate={{ scaleY: [1, 1, 0.12, 1] }}
-                transition={{ duration: 4.5, times: [0, 0.92, 0.96, 1], repeat: Infinity }}
-                style={{ transformOrigin: '37.5px 36.5px' }}
+
+              {/* Specular Water Highlight */}
+              <path
+                d="M25 19 C22 23 19.5 28 19 33"
+                fill="none"
+                stroke={isActive ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.22)'}
+                strokeWidth="2"
+                strokeLinecap="round"
               />
-              <path d="M29 41 Q32 42.6 35 41" fill="none" stroke={pal.eye} strokeWidth="1.5" strokeLinecap="round" opacity="0.8" />
-            </>
-          )}
-        </svg>
-      </motion.div>
+
+              {/* Dark Visor */}
+              <rect
+                x="19"
+                y="29"
+                width="26"
+                height="16"
+                rx="7.5"
+                fill="#020617"
+                stroke={isActive ? 'rgba(103,232,249,0.45)' : 'rgba(148,163,184,0.25)'}
+                strokeWidth="1"
+              />
+
+              {/* Subtle glowing cheek blushes on hover or while speaking */}
+              {isActive && (
+                <>
+                  <ellipse cx="22.8" cy="39.8" rx="1.7" ry="1" fill={pal.eye} opacity="0.38" />
+                  <ellipse cx="41.2" cy="39.8" rx="1.7" ry="1" fill={pal.eye} opacity="0.38" />
+                </>
+              )}
+
+              {/* Expressive Eyes & Mouth */}
+              {isSpeaking ? (
+                <>
+                  <path d="M23.5 36.2 Q26.5 32.5 29.5 36.2" fill="none" stroke={pal.eye} strokeWidth="2.3" strokeLinecap="round" />
+                  <path d="M34.5 36.2 Q37.5 32.5 40.5 36.2" fill="none" stroke={pal.eye} strokeWidth="2.3" strokeLinecap="round" />
+                  <ellipse
+                    cx="32"
+                    cy="41.3"
+                    rx="2.6"
+                    ry="1.7"
+                    fill={pal.eye}
+                    className={prefersReducedMotion ? undefined : 'naia-speak-mouth'}
+                    style={{ transformOrigin: '32px 41.3px' }}
+                  />
+                </>
+              ) : isOpen && (emotion === 'neutral' || emotion === 'happy') ? (
+                <>
+                  {/* Playful wink & cheerful smile on hover */}
+                  <path d="M23.5 36.5 Q26.5 32.3 29.5 36.5" fill="none" stroke={pal.eye} strokeWidth="2.4" strokeLinecap="round" />
+                  <path d="M34.5 35.8 Q37.5 33 40.5 36.2" fill="none" stroke={pal.eye} strokeWidth="2.4" strokeLinecap="round" />
+                  <path d="M28 40.3 Q32 43.5 36 40.3" fill="none" stroke={pal.eye} strokeWidth="1.9" strokeLinecap="round" />
+                </>
+              ) : emotion === 'happy' ? (
+                <>
+                  <path d="M23.5 36.5 Q26.5 32.5 29.5 36.5" fill="none" stroke={pal.eye} strokeWidth="2.4" strokeLinecap="round" />
+                  <path d="M34.5 36.5 Q37.5 32.5 40.5 36.5" fill="none" stroke={pal.eye} strokeWidth="2.4" strokeLinecap="round" />
+                  <path d="M28.5 40.5 Q32 43.2 35.5 40.5" fill="none" stroke={pal.eye} strokeWidth="1.8" strokeLinecap="round" />
+                </>
+              ) : emotion === 'alert' ? (
+                <>
+                  <path d="M23 33.5 L29 35.5" stroke={pal.eye} strokeWidth="2" strokeLinecap="round" />
+                  <path d="M41 33.5 L35 35.5" stroke={pal.eye} strokeWidth="2" strokeLinecap="round" />
+                  <circle cx="26.5" cy="37.5" r={isOpen ? '2.4' : '2.1'} fill={pal.eye} />
+                  <circle cx="37.5" cy="37.5" r={isOpen ? '2.4' : '2.1'} fill={pal.eye} />
+                  <line x1="29" y1="41.8" x2="35" y2="41.8" stroke={pal.eye} strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                </>
+              ) : emotion === 'thinking' ? (
+                <>
+                  <circle cx="26.5" cy="36.5" r="2.4" fill={pal.eye} />
+                  <ellipse cx="37.5" cy="35.5" rx="2.4" ry={isOpen ? '2.1' : '1.6'} fill={pal.eye} />
+                  <circle cx="34.5" cy="41.5" r="1.2" fill={pal.eye} opacity="0.85" />
+                </>
+              ) : (
+                <>
+                  <ellipse
+                    cx="26.5"
+                    cy="36.5"
+                    rx="2.3"
+                    ry="2.8"
+                    fill={pal.eye}
+                    className={prefersReducedMotion ? undefined : 'naia-eye-blink'}
+                    style={{ transformOrigin: '26.5px 36.5px' }}
+                  />
+                  <ellipse
+                    cx="37.5"
+                    cy="36.5"
+                    rx="2.3"
+                    ry="2.8"
+                    fill={pal.eye}
+                    className={prefersReducedMotion ? undefined : 'naia-eye-blink'}
+                    style={{ transformOrigin: '37.5px 36.5px' }}
+                  />
+                  <path d="M29 41 Q32 42.6 35 41" fill="none" stroke={pal.eye} strokeWidth="1.5" strokeLinecap="round" opacity="0.8" />
+                </>
+              )}
+              </svg>
+            </div>
+          </motion.div>
+        </div>
+      </button>
 
       {typeof document !== 'undefined' &&
         createPortal(
@@ -568,8 +606,8 @@ export function NaiaAvatar({
                 onClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
                 style={{
-                  position: 'absolute',
-                  top: tooltipPos.placeBelow ? tooltipPos.top + 8 : tooltipPos.top - 8,
+                  position: 'fixed',
+                  top: tooltipPos.placeBelow ? tooltipPos.top + 12 : tooltipPos.top - 12,
                   left: tooltipPos.left,
                   zIndex: 999999,
                   pointerEvents: isPinned ? 'auto' : 'none',
@@ -659,7 +697,7 @@ export function NaiaAvatar({
           </AnimatePresence>,
           document.body
         )}
-    </div>
+    </>
   );
 }
 
@@ -674,6 +712,9 @@ interface NaiaDialogueProps {
   hideHintButton?: boolean;
   hintStep?: number;
   typingDelayMs?: number;
+  variant?: 'default' | 'deck';
+  deckActionSlot?: React.ReactNode;
+  deckFooterSlot?: React.ReactNode;
 }
 
 export default function NaiaDialogue({
@@ -686,7 +727,10 @@ export default function NaiaDialogue({
   onDismissReaction,
   hideHintButton = false,
   hintStep,
-  typingDelayMs = 0
+  typingDelayMs = 0,
+  variant = 'default',
+  deckActionSlot,
+  deckFooterSlot,
 }: NaiaDialogueProps) {
   const hintCtx = useNaiaHints();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -706,7 +750,9 @@ export default function NaiaDialogue({
   const reactionKey = useMemo(() => (reaction ? extractNodeText(reaction.message) : ''), [reaction]);
 
   const tabPillId = useId();
-  const [speechAvailable, setSpeechAvailable] = useState(false);
+  const [speechAvailable, setSpeechAvailable] = useState(
+    () => typeof window !== 'undefined' && 'speechSynthesis' in window
+  );
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [preferBriefing, setPreferBriefing] = useState(false);
   const [hasSeenReaction, setHasSeenReaction] = useState(false);
@@ -744,16 +790,16 @@ export default function NaiaDialogue({
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const checkVoices = () => {
-      setSpeechAvailable(Boolean(pickNaiaVoice()));
+    setSpeechAvailable(true);
+    const warmUpVoices = () => {
+      pickNaiaVoice();
     };
-    checkVoices();
-    // Some Chromium builds populate getVoices() asynchronously right after mount
-    const retryTimer = setTimeout(checkVoices, 250);
-    window.speechSynthesis.addEventListener?.('voiceschanged', checkVoices);
+    warmUpVoices();
+    const retryTimer = setTimeout(warmUpVoices, 250);
+    window.speechSynthesis.addEventListener?.('voiceschanged', warmUpVoices);
     return () => {
       clearTimeout(retryTimer);
-      window.speechSynthesis.removeEventListener?.('voiceschanged', checkVoices);
+      window.speechSynthesis.removeEventListener?.('voiceschanged', warmUpVoices);
     };
   }, []);
 
@@ -892,6 +938,18 @@ export default function NaiaDialogue({
     hintCtx.setIsHintOpen(true);
   };
 
+  const handleToggleHint = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!hintCtx) return;
+    if (isHintOpen) {
+      hintCtx.setIsHintOpen(false);
+    } else {
+      setSkipRequested(true);
+      setIsTyping(false);
+      hintCtx.setIsHintOpen(true);
+    }
+  };
+
   const moodStyles: Record<
     NaiaEmotion,
     {
@@ -927,10 +985,14 @@ export default function NaiaDialogue({
   };
 
   const currentMood = moodStyles[effectiveEmotion];
-  const hasSegmentedControl = Boolean(canShowHintControl || reaction);
+  const currentPal = AVATAR_PALETTE[effectiveEmotion];
+  const hasSegmentedControl = Boolean(reaction);
+  const hasStandaloneHintToggle = Boolean(!reaction && canShowHintControl && hintCtx);
 
   const speakerLabel = hasSegmentedControl
     ? 'NAÏA'
+    : activeChannel === 'hint'
+    ? 'NAÏA · Indice'
     : emotion === 'happy'
     ? objective
       ? 'NAÏA · Validé'
@@ -950,6 +1012,302 @@ export default function NaiaDialogue({
     ? { duration: 0 }
     : { type: 'spring' as const, stiffness: 460, damping: 34 };
 
+  const speakerHeaderBar = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2 font-mono">
+        <span
+          className={`text-[10px] font-bold uppercase tracking-[0.16em] transition-colors duration-300 ${currentMood.tag}`}
+        >
+          {speakerLabel}
+        </span>
+
+        {isSpeaking && (
+          <span
+            className={`inline-flex items-end gap-[2px] h-2.5 ${currentMood.tag}`}
+            aria-label="Lecture vocale en cours"
+          >
+            <span
+              className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+              style={{ animationDelay: '0s' }}
+            />
+            <span
+              className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+              style={{ animationDelay: '0.18s' }}
+            />
+            <span
+              className="w-[2px] h-full rounded-full bg-current naia-eq-bar"
+              style={{ animationDelay: '0.36s' }}
+            />
+          </span>
+        )}
+      </div>
+
+      {(hasSegmentedControl || hasStandaloneHintToggle || (activeChannel === 'reaction' && onDismissReaction)) && (
+        <div className="flex items-center gap-1.5">
+          {hasStandaloneHintToggle && (
+            <button
+              type="button"
+              aria-pressed={isHintOpen}
+              title={
+                isHintOpen
+                  ? 'Revenir au briefing de NAÏA'
+                  : showHintAvailableCue
+                  ? 'Indice disponible pour cette étape'
+                  : "Afficher l'indice de NAÏA"
+              }
+              onClick={handleToggleHint}
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                isHintOpen
+                  ? 'bg-indigo-400/20 border-indigo-400/45 text-indigo-100 hover:bg-indigo-400/25'
+                  : showHintAvailableCue
+                  ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 hover:text-emerald-100'
+                  : 'bg-white/[0.03] border-white/[0.08] text-slate-400 hover:text-cyan-200 hover:bg-white/[0.07] hover:border-white/15'
+              }`}
+            >
+              <Lightbulb
+                className={`w-3 h-3 shrink-0 ${
+                  isHintOpen
+                    ? 'text-indigo-300'
+                    : showHintAvailableCue
+                    ? 'text-emerald-300 fill-emerald-400/25'
+                    : 'text-slate-400'
+                }`}
+              />
+              <span>Indice</span>
+              {isHintOpen && <X className="w-3 h-3 text-indigo-200/80 ml-0.5 shrink-0" />}
+            </button>
+          )}
+
+          {hasSegmentedControl && (
+            <div
+              role="tablist"
+              aria-label="Canaux de dialogue de NAÏA"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center p-0.5 rounded-full bg-slate-950/75 border border-white/[0.09] gap-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeChannel === 'briefing'}
+                onClick={handleSelectBriefing}
+                className={`relative px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  activeChannel === 'briefing'
+                    ? emotion === 'alert'
+                      ? 'text-amber-100'
+                      : 'text-cyan-100'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {activeChannel === 'briefing' && (
+                  <motion.span
+                    layoutId={tabPillId}
+                    transition={pillSpring}
+                    className={`absolute inset-0 rounded-full border ${
+                      emotion === 'alert'
+                        ? 'bg-amber-400/15 border-amber-400/35'
+                        : 'bg-cyan-400/15 border-cyan-400/35'
+                    }`}
+                  />
+                )}
+                <span className="relative z-10">Briefing</span>
+              </button>
+
+              {reaction && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeChannel === 'reaction'}
+                  onClick={handleSelectReaction}
+                  className={`relative inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    activeChannel === 'reaction'
+                      ? 'text-amber-100'
+                      : 'text-amber-300/80 hover:text-amber-200'
+                  }`}
+                >
+                  {activeChannel === 'reaction' && (
+                    <motion.span
+                      layoutId={tabPillId}
+                      transition={pillSpring}
+                      className="absolute inset-0 rounded-full bg-amber-400/20 border border-amber-400/45"
+                    />
+                  )}
+                  <span className="relative z-10">Correction</span>
+                </button>
+              )}
+
+              {canShowHintControl && hintCtx && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeChannel === 'hint'}
+                  title={
+                    showHintAvailableCue
+                      ? 'Indice disponible pour cette étape'
+                      : "Afficher l'indice de NAÏA"
+                  }
+                  onClick={handleSelectHint}
+                  className={`relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    activeChannel === 'hint'
+                      ? 'text-indigo-100'
+                      : showHintAvailableCue
+                      ? 'bg-emerald-500/15 ring-1 ring-inset ring-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 hover:text-emerald-100'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {activeChannel === 'hint' && (
+                    <motion.span
+                      layoutId={tabPillId}
+                      transition={pillSpring}
+                      className="absolute inset-0 rounded-full bg-indigo-400/20 border border-indigo-400/45"
+                    />
+                  )}
+                  <Lightbulb
+                    className={`relative z-10 w-3 h-3 shrink-0 ${
+                      activeChannel === 'hint'
+                        ? 'text-indigo-300'
+                        : showHintAvailableCue
+                        ? 'text-emerald-300 fill-emerald-400/25'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="relative z-10">Indice</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {activeChannel === 'reaction' && onDismissReaction && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDismissReaction();
+              }}
+              aria-label="Fermer la correction"
+              className="p-0.5 rounded-full text-amber-300/75 hover:text-amber-100 hover:bg-amber-500/20 transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const speechBody = (
+    <div
+      className={`text-[13px] sm:text-sm leading-relaxed font-normal min-w-0 ${
+        hasSegmentedControl || hasStandaloneHintToggle ? 'sm:min-h-[2.2rem]' : ''
+      } ${currentMood.text}`}
+      role={activeChannel === 'reaction' ? 'status' : undefined}
+      aria-live={activeChannel === 'reaction' ? 'polite' : undefined}
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={speechMotionKey}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -3, transition: { duration: 0.1 } }}
+        >
+          {activeChannel === 'reaction' && reaction ? (
+            <span>{reaction.message}</span>
+          ) : activeChannel === 'hint' && levelHint && hintCtx ? (
+            <span>{levelHint}</span>
+          ) : (
+            <TypewriterNode
+              content={message}
+              contentKey={contentKey}
+              skipRequested={skipRequested}
+              typingDelayMs={typingDelayMs}
+              onTypingStateChange={handleTypingStateChange}
+            />
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+
+  if (variant === 'deck') {
+    return (
+      <motion.div
+        ref={rootRef}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+        className="w-full font-sans scroll-mt-20"
+      >
+        <div
+          className={`relative rounded-2xl bg-slate-950/82 backdrop-blur-xl border ${currentPal.deckBorder} shadow-[inset_0_1px_0_rgba(103,232,249,0.16),0_20px_50px_rgba(0,0,0,0.65)] overflow-hidden transition-colors duration-300`}
+        >
+          {/* Top specular hairline */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent ${currentPal.deckTopLine} to-transparent`}
+          />
+
+          {/* Subtle atmospheric sheen */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(34,211,238,0.05),transparent_55%)]"
+          />
+
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-stretch">
+            {/* Left Floating NAÏA + Center Dialogue */}
+            <div
+              onClick={() => {
+                if (activeChannel === 'briefing' && isTyping) {
+                  setSkipRequested(true);
+                  setIsTyping(false);
+                }
+              }}
+              className={`flex-1 min-w-0 flex items-start sm:items-center gap-3.5 sm:gap-4 px-4 py-3 sm:px-5 sm:py-3.5 ${
+                activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''
+              }`}
+            >
+              <motion.div
+                key={activeChannel}
+                initial={prefersReducedMotion ? false : { scale: 0.94 }}
+                animate={{ scale: 1 }}
+                transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                className="shrink-0 pl-0.5"
+              >
+                <NaiaAvatar
+                  emotion={effectiveEmotion}
+                  size="md"
+                  isSpeaking={isSpeaking}
+                  isMuted={isAudioMuted}
+                  tooltipBoundaryRef={rootRef}
+                  onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
+                />
+              </motion.div>
+
+              <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                {speakerHeaderBar}
+                {speechBody}
+              </div>
+            </div>
+
+            {/* Right Integrated Action Zone (Lives / Status + Primary Tactical CTA) */}
+            {deckActionSlot && (
+              <div
+                className={`shrink-0 lg:w-[276px] xl:w-[296px] flex flex-col justify-center gap-2 px-4 py-3 sm:px-5 lg:py-3.5 border-t lg:border-t-0 lg:border-l ${currentPal.deckDivider} bg-slate-900/35`}
+              >
+                {deckActionSlot}
+              </div>
+            )}
+          </div>
+
+          {/* Optional integrated footer strip (e.g. "Le saviez-vous ?" on Actes II & III) */}
+          {deckFooterSlot && (
+            <div className="relative z-10 border-t border-white/[0.07] bg-slate-950/50 px-4 py-2 sm:px-5">
+              {deckFooterSlot}
+            </div>
+          )}
+        </div>
+      </motion.div>
+    );
+  }
+
   return (
     <motion.div
       ref={rootRef}
@@ -959,7 +1317,7 @@ export default function NaiaDialogue({
       className="w-full font-sans scroll-mt-20"
     >
       <div className="flex items-start gap-2.5 sm:gap-3.5">
-        {/* Expressive NAÏA Avatar positioned cleanly outside her speech bubble */}
+        {/* Expressive NAÏA Avatar positioned cleanly beside her speech bubble */}
         <motion.div
           key={activeChannel}
           initial={prefersReducedMotion ? false : { scale: 0.94 }}
@@ -1001,162 +1359,8 @@ export default function NaiaDialogue({
               activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''
             }`}
           >
-            {/* Speaker Identity + Unified Segmented Channel Control */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center font-mono">
-                <span className={`text-[10px] font-bold uppercase tracking-[0.16em] transition-colors duration-300 ${currentMood.tag}`}>
-                  {speakerLabel}
-                </span>
-              </div>
-
-              {(hasSegmentedControl || (activeChannel === 'reaction' && onDismissReaction)) && (
-              <div className="flex items-center gap-1.5">
-                {hasSegmentedControl && (
-                  <div
-                    role="tablist"
-                    aria-label="Canaux de dialogue de NAÏA"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center p-0.5 rounded-full bg-slate-950/75 border border-white/[0.09] gap-0.5"
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeChannel === 'briefing'}
-                      onClick={handleSelectBriefing}
-                      className={`relative px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                        activeChannel === 'briefing'
-                          ? emotion === 'alert'
-                            ? 'text-amber-100'
-                            : 'text-cyan-100'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {activeChannel === 'briefing' && (
-                        <motion.span
-                          layoutId={tabPillId}
-                          transition={pillSpring}
-                          className={`absolute inset-0 rounded-full border ${
-                            emotion === 'alert'
-                              ? 'bg-amber-400/15 border-amber-400/35'
-                              : 'bg-cyan-400/15 border-cyan-400/35'
-                          }`}
-                        />
-                      )}
-                      <span className="relative z-10">Briefing</span>
-                    </button>
-
-                    {reaction && (
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeChannel === 'reaction'}
-                        onClick={handleSelectReaction}
-                        className={`relative inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                          activeChannel === 'reaction'
-                            ? 'text-amber-100'
-                            : 'text-amber-300/80 hover:text-amber-200'
-                        }`}
-                      >
-                        {activeChannel === 'reaction' && (
-                          <motion.span
-                            layoutId={tabPillId}
-                            transition={pillSpring}
-                            className="absolute inset-0 rounded-full bg-amber-400/20 border border-amber-400/45"
-                          />
-                        )}
-                        <span className="relative z-10">Correction</span>
-                      </button>
-                    )}
-
-                    {canShowHintControl && hintCtx && (
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeChannel === 'hint'}
-                        title={
-                          showHintAvailableCue
-                            ? 'Indice disponible pour cette étape'
-                            : "Afficher l'indice de NAÏA"
-                        }
-                        onClick={handleSelectHint}
-                        className={`relative inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                          activeChannel === 'hint'
-                            ? 'text-indigo-100'
-                            : showHintAvailableCue
-                            ? 'bg-emerald-500/15 ring-1 ring-inset ring-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 hover:text-emerald-100'
-                            : 'text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        {activeChannel === 'hint' && (
-                          <motion.span
-                            layoutId={tabPillId}
-                            transition={pillSpring}
-                            className="absolute inset-0 rounded-full bg-indigo-400/20 border border-indigo-400/45"
-                          />
-                        )}
-                        <Lightbulb
-                          className={`relative z-10 w-3 h-3 shrink-0 ${
-                            activeChannel === 'hint'
-                              ? 'text-indigo-300'
-                              : showHintAvailableCue
-                              ? 'text-emerald-300 fill-emerald-400/25'
-                              : 'text-slate-400'
-                          }`}
-                        />
-                        <span className="relative z-10">Indice</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {activeChannel === 'reaction' && onDismissReaction && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDismissReaction();
-                    }}
-                    aria-label="Fermer la correction"
-                    className="p-0.5 rounded-full text-amber-300/75 hover:text-amber-100 hover:bg-amber-500/20 transition-colors cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-              )}
-            </div>
-
-            {/* Single Living Speech Slot (Briefing / Correction / Hint) */}
-            <div
-              className={`text-[13px] sm:text-sm leading-relaxed font-normal min-w-0 ${
-                hasSegmentedControl ? 'sm:min-h-[2.4rem]' : ''
-              } ${currentMood.text}`}
-              role={activeChannel === 'reaction' ? 'status' : undefined}
-              aria-live={activeChannel === 'reaction' ? 'polite' : undefined}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={speechMotionKey}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0, transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -3, transition: { duration: 0.1 } }}
-                >
-                  {activeChannel === 'reaction' && reaction ? (
-                    <span>{reaction.message}</span>
-                  ) : activeChannel === 'hint' && levelHint && hintCtx ? (
-                    <span>{levelHint}</span>
-                  ) : (
-                    <TypewriterNode
-                      content={message}
-                      contentKey={contentKey}
-                      skipRequested={skipRequested}
-                      typingDelayMs={typingDelayMs}
-                      onTypingStateChange={handleTypingStateChange}
-                    />
-                  )}
-                </motion.div>
-              </AnimatePresence>
-            </div>
+            {speakerHeaderBar}
+            {speechBody}
           </div>
 
           {/* Legacy Objective Strip (only rendered if a caller still passes objective directly to NaiaDialogue) */}

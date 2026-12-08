@@ -242,7 +242,7 @@ export default function BonusMissions({ completedMissions, onCompleteMission }: 
   };
 
   return (
-    <div className="max-w-2xl mx-auto mt-6 mb-5 text-left bg-slate-950/75 border border-cyan-500/30 rounded-2xl p-4 sm:p-5">
+    <div className="max-w-2xl mx-auto mt-6 mb-5 text-left bg-slate-950/82 backdrop-blur-xl border border-cyan-500/30 rounded-2xl p-4 sm:p-5 shadow-xl">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3 border-b border-slate-800 pb-3">
         <div>
           <h3 className="text-sm sm:text-base font-black text-cyan-300 uppercase tracking-widest flex items-center gap-2">

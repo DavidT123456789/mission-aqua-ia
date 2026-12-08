@@ -2,8 +2,7 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Play, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
-import Collapsible from '../components/Collapsible';
-import Briefing from './Briefing';
+import Briefing, { BRIEFING_IMAGE_URL } from './Briefing';
 import { LEVEL_NAMES } from '../constants';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
 
@@ -39,6 +38,8 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
 
   useEffect(() => {
     hasPlayedAppIntro = true;
+    const preloadImg = new Image();
+    preloadImg.src = BRIEFING_IMAGE_URL;
   }, []);
 
   useEffect(() => {
@@ -86,53 +87,29 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
       ) : (
         <motion.div
           key="welcome"
-          initial={
-            prefersReducedMotion
-              ? { opacity: 0 }
-              : isInitialLaunch
-              ? { opacity: 0, scale: 0.97, y: 20 }
-              : { opacity: 0, scale: 0.985, y: 10 }
-          }
-          animate={{
-            opacity: 1,
-            scale: 1,
-            y: 0,
-            transition: {
-              duration: prefersReducedMotion ? 0.2 : isInitialLaunch ? 0.56 : 0.3,
-              ease: EASE_OUT_EXPO,
-            },
-          }}
-          exit={{ opacity: 0, y: -12, transition: { duration: 0.16, ease: EASE_IN_OUT } }}
-          className="relative sm:overflow-hidden sm:bg-slate-900/90 border-transparent sm:border-white/10 sm:border p-4 sm:p-8 sm:rounded-2xl max-w-2xl mx-auto backdrop-blur-xl font-sans sm:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.55)]"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: 0.25, ease: EASE_OUT_EXPO } }}
+          exit={{ opacity: 0, transition: { duration: 0.16, ease: EASE_IN_OUT } }}
+          className="w-full"
         >
-          {/* Subtle top luminous hairline & atmospheric sheen */}
-          <motion.div
-            aria-hidden="true"
-            initial={prefersReducedMotion ? false : { scaleX: 0, opacity: 0 }}
-            animate={{ scaleX: 1, opacity: 1 }}
-            transition={{
-              duration: isInitialLaunch ? 0.72 : 0.36,
-              delay: isInitialLaunch ? 0.1 : 0.04,
-              ease: EASE_OUT_EXPO,
-            }}
-            className="hidden sm:block absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-cyan-400/55 to-transparent origin-center pointer-events-none"
-          />
-          <motion.div
-            aria-hidden="true"
-            initial={prefersReducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{
-              duration: isInitialLaunch ? 0.85 : 0.35,
-              delay: isInitialLaunch ? 0.08 : 0.02,
-              ease: 'easeOut',
-            }}
-            className="hidden sm:block absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top,rgba(34,211,238,0.09),transparent_70%)] pointer-events-none"
-          />
+          {/* Full-Bleed Scenic Command-Room Backdrop (0 backdrop-blur, light center scrim so skyline & HYDRA shine) */}
+          <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
+            <img
+              src="/chapters/intro.jpg"
+              alt=""
+              aria-hidden="true"
+              className="w-full h-full object-cover object-center"
+            />
+            <div className="absolute inset-0 bg-slate-950/28" />
+            <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-slate-950/80 via-slate-950/35 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent" />
+          </div>
 
-          <div className="relative z-10 flex flex-col items-center space-y-6">
-            {/* Centered Header with Staggered Editorial Reveal */}
-            <div className="text-center space-y-1.5">
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+          {/* Open 3-Band Cinematic Title Screen (Zero Box-in-Box, Matching Actes I-III) */}
+          <div className="relative z-10 min-h-[calc(100dvh-8.75rem)] flex flex-col justify-between max-w-5xl w-full mx-auto px-1 sm:px-4 font-sans">
+            {/* Upper-Center Floating Hero (Zero Box, lifted into upper ceiling space) */}
+            <div className="-mt-2 sm:-mt-1 pt-0 sm:pt-1.5 text-center space-y-1.5">
+              <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.92)]">
                 <motion.span
                   initial={
                     prefersReducedMotion
@@ -140,16 +117,15 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                       : {
                           opacity: 0,
                           y: isInitialLaunch ? 8 : 4,
-                          filter: isInitialLaunch ? 'blur(4px)' : 'blur(0px)',
                         }
                   }
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  animate={{ opacity: 1, y: 0 }}
                   transition={{
                     duration: isInitialLaunch ? 0.48 : 0.24,
-                    delay: isInitialLaunch ? 0.14 : 0.04,
+                    delay: isInitialLaunch ? 0.12 : 0.04,
                     ease: EASE_OUT_EXPO,
                   }}
-                  className="block font-mono text-[11px] sm:text-xs font-bold uppercase tracking-[0.28em] text-cyan-400 mb-1"
+                  className="block font-mono text-xs sm:text-[13px] font-bold uppercase tracking-[0.34em] text-cyan-300 mb-1.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
                 >
                   MISSION
                 </motion.span>
@@ -160,13 +136,12 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                       : {
                           opacity: 0,
                           y: isInitialLaunch ? 12 : 6,
-                          filter: isInitialLaunch ? 'blur(6px)' : 'blur(0px)',
                         }
                   }
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  animate={{ opacity: 1, y: 0 }}
                   transition={{
                     duration: isInitialLaunch ? 0.54 : 0.26,
-                    delay: isInitialLaunch ? 0.22 : 0.07,
+                    delay: isInitialLaunch ? 0.2 : 0.07,
                     ease: EASE_OUT_EXPO,
                   }}
                   className="inline-block"
@@ -179,28 +154,32 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                 animate={{ opacity: 1, y: 0 }}
                 transition={{
                   duration: isInitialLaunch ? 0.46 : 0.24,
-                  delay: isInitialLaunch ? 0.31 : 0.1,
+                  delay: isInitialLaunch ? 0.28 : 0.1,
                   ease: EASE_OUT_EXPO,
                 }}
-                className="text-xs sm:text-sm text-slate-400"
+                className="text-xs sm:text-sm font-medium text-slate-200/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
               >
-                Escape game · <span className="font-mono text-slate-300">3 actes</span> ·{' '}
-                <span className="font-mono text-slate-300">13 niveaux</span>
+                Escape game · <span className="font-mono text-white">3 actes</span> ·{' '}
+                <span className="font-mono text-white">13 niveaux</span>
               </motion.p>
             </div>
 
-            {/* NAÏA Character Intro Bubble */}
+            {/* Open Panoramic Breathing Room */}
+            <div className="flex-1 min-h-[64px] sm:min-h-[120px]" aria-hidden="true" />
+
+            {/* Bottom Unified Command Deck (Single Panel, Zero Nested Boxes) */}
             <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: isInitialLaunch ? 12 : 6 }}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: isInitialLaunch ? 16 : 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{
-                duration: isInitialLaunch ? 0.5 : 0.26,
-                delay: isInitialLaunch ? 0.37 : 0.12,
+                duration: isInitialLaunch ? 0.52 : 0.28,
+                delay: isInitialLaunch ? 0.34 : 0.12,
                 ease: EASE_OUT_EXPO,
               }}
-              className="w-full"
+              className="w-full space-y-2.5"
             >
               <NaiaDialogue
+                variant="deck"
                 hideHintButton
                 emotion="neutral"
                 typingDelayMs={isInitialLaunch && !prefersReducedMotion ? 420 : 0}
@@ -210,123 +189,109 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                     <strong className="text-rose-300 font-mono">HYDRA</strong> assèche les réserves d'eau de la ville pour refroidir ses serveurs : infiltrez ses systèmes et coupez la surchauffe avant la pénurie. On compte sur vous !
                   </>
                 }
-              />
-            </motion.div>
+                deckActionSlot={
+                  hasSavedGame && !showNewGameForm ? (
+                    <div className="space-y-2.5">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">
+                          {isFinished
+                            ? 'Dossier final prêt'
+                            : savedGameInfo?.isActCheckpointOver
+                            ? 'Point de contrôle disponible'
+                            : savedGameInfo?.isLockedOut
+                            ? 'Seconde chance disponible'
+                            : savedAgentLabel}
+                        </div>
+                        {savedGameInfo && (
+                          <div className="text-[13px] font-bold text-white truncate">
+                            {isFinished
+                              ? `${savedGameInfo.nickname ? `${savedGameInfo.nickname} · ` : ''}${savedGameInfo.score} pts`
+                              : savedGameInfo.isActCheckpointOver && savedGameInfo.actCheckpointLevel
+                              ? `${savedGameInfo.actCheckpointLabel ? `${savedGameInfo.actCheckpointLabel} · ` : ''}Niveau ${savedGameInfo.actCheckpointLevel}/13 : ${LEVEL_NAMES[savedGameInfo.actCheckpointLevel] || `Mission ${savedGameInfo.actCheckpointLevel}`}`
+                              : `Niveau ${savedGameInfo.level}/13 : ${LEVEL_NAMES[savedGameInfo.level] || `Mission ${savedGameInfo.level}`}`}
+                          </div>
+                        )}
+                        {savedGameInfo && (
+                          <div className="font-mono text-[11px] text-slate-400 truncate">
+                            {isFinished
+                              ? 'Brevet final & attestation A4 prêts'
+                              : savedGameInfo.isActCheckpointOver
+                              ? `${savedGameInfo.actCheckpointScore ?? savedGameInfo.score} pts · Reprise début d'acte`
+                              : `${savedGameInfo.score} pts · Progression sauvegardée`}
+                          </div>
+                        )}
+                      </div>
 
-        {/* Action Section */}
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: isInitialLaunch ? 12 : 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{
-            duration: isInitialLaunch ? 0.5 : 0.26,
-            delay: isInitialLaunch ? 0.48 : 0.16,
-            ease: EASE_OUT_EXPO,
-          }}
-          className="w-full space-y-3.5"
-        >
-          {hasSavedGame ? (
-            <>
-              {/* Priority Resume Card */}
-              <div className="w-full rounded-xl bg-cyan-950/35 border border-cyan-500/25 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-                <div className="min-w-0 text-center sm:text-left space-y-0.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-cyan-400">
-                    {isFinished
-                      ? 'Dossier final prêt'
-                      : savedGameInfo?.isActCheckpointOver
-                      ? 'Point de contrôle disponible'
-                      : savedGameInfo?.isLockedOut
-                      ? 'Seconde chance disponible'
-                      : savedAgentLabel}
-                  </div>
-                  {savedGameInfo && (
-                    <div className="text-sm font-semibold text-white truncate">
-                      {isFinished
-                        ? `${savedGameInfo.nickname ? `${savedGameInfo.nickname} · ` : ''}${savedGameInfo.score} pts`
-                        : savedGameInfo.isActCheckpointOver && savedGameInfo.actCheckpointLevel
-                        ? `${savedGameInfo.actCheckpointLabel ? `${savedGameInfo.actCheckpointLabel} · ` : ''}Niveau ${savedGameInfo.actCheckpointLevel}/13 : ${LEVEL_NAMES[savedGameInfo.actCheckpointLevel] || `Mission ${savedGameInfo.actCheckpointLevel}`}`
-                        : `Niveau ${savedGameInfo.level}/13 : ${LEVEL_NAMES[savedGameInfo.level] || `Mission ${savedGameInfo.level}`}`}
+                      <button
+                        type="button"
+                        onClick={onLoadGame}
+                        className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-[13px] uppercase tracking-[0.1em] text-white bg-gradient-to-r from-cyan-600/95 via-teal-600/95 to-cyan-500/95 hover:from-cyan-500 hover:via-teal-500 hover:to-cyan-400 border border-cyan-300/45 hover:border-cyan-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_0_20px_rgba(6,182,212,0.28),0_8px_20px_rgba(0,0,0,0.45)] transition-all duration-200 active:scale-[0.985] cursor-pointer whitespace-nowrap"
+                      >
+                        {isFinished ? (
+                          <>
+                            <Trophy className="w-4 h-4 text-yellow-300 shrink-0" />
+                            <span>REVOIR MON DOSSIER</span>
+                          </>
+                        ) : (
+                          <>
+                            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                            <span>REPRENDRE</span>
+                          </>
+                        )}
+                      </button>
                     </div>
-                  )}
-                  {savedGameInfo && (
-                    <div className="font-mono text-[11px] text-slate-400">
-                      {isFinished
-                        ? 'Brevet final & attestation A4 prêts'
-                        : savedGameInfo.isActCheckpointOver
-                        ? `${savedGameInfo.actCheckpointScore ?? savedGameInfo.score} pts · Reprise au début de l'acte`
-                        : `${savedGameInfo.score} pts · Progression sauvegardée`}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onLoadGame}
-                  className="shrink-0 inline-flex items-center justify-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:shadow-[0_0_18px_rgba(6,182,212,0.35),inset_0_1px_0_rgba(255,255,255,0.25)]"
-                >
-                  {isFinished ? (
-                    <>
-                      <Trophy className="w-4 h-4 text-yellow-300" />
-                      REVOIR MON DOSSIER
-                    </>
                   ) : (
-                    <>
-                      <RotateCcw className="w-4 h-4" />
-                      REPRENDRE
-                    </>
-                  )}
-                </button>
-              </div>
+                    <form onSubmit={handleSubmit} className="space-y-2">
+                      <label htmlFor="agent-name" className="sr-only">
+                        Pseudo de l'agent
+                      </label>
+                      <input
+                        id="agent-name"
+                        type="text"
+                        autoFocus={hasSavedGame && showNewGameForm}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Votre pseudo d'agent"
+                        className="w-full bg-slate-950/90 border border-white/15 rounded-xl px-3.5 py-2 text-white text-center lg:text-left font-mono text-xs sm:text-sm placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-400/20 transition-all"
+                        maxLength={20}
+                      />
+                      <button
+                        type="submit"
+                        className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-[13px] uppercase tracking-[0.1em] text-white bg-gradient-to-r from-emerald-600/95 via-teal-600/95 to-cyan-500/95 hover:from-emerald-500 hover:via-teal-500 hover:to-cyan-400 border border-emerald-300/45 hover:border-cyan-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_0_20px_rgba(16,185,129,0.28),0_8px_20px_rgba(0,0,0,0.45)] transition-all duration-200 active:scale-[0.985] cursor-pointer whitespace-nowrap"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                        <span>DÉMARRER LA MISSION</span>
+                      </button>
+                    </form>
+                  )
+                }
+              />
 
-              {/* Secondary actions & smoothly collapsible New Game form */}
-              <Collapsible isOpen={showNewGameForm} innerClassName="pt-1">
-                <form onSubmit={handleSubmit} className="space-y-2.5">
-                  <div className="flex items-center justify-between px-0.5">
-                    <label htmlFor="agent-name" className="text-slate-400 font-mono text-[10px] uppercase tracking-[0.2em]">
-                      Nouvelle mission · Identification
-                    </label>
+              {/* Slim Quiet Secondary Utility Row Below the Deck (Only when Saved Game exists) */}
+              {hasSavedGame && (
+                <div className="flex flex-wrap items-center justify-center sm:justify-between gap-3 px-1.5 text-xs">
+                  {!showNewGameForm ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmClear(false);
+                        setShowNewGameForm(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-emerald-300 hover:text-emerald-200 font-semibold transition-colors drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] cursor-pointer"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <span>Commencer une nouvelle partie</span>
+                    </button>
+                  ) : (
                     <button
                       type="button"
                       onClick={() => setShowNewGameForm(false)}
-                      className="text-xs text-slate-400 hover:text-white transition-colors"
+                      className="inline-flex items-center gap-1.5 text-cyan-300 hover:text-cyan-200 font-semibold transition-colors drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] cursor-pointer"
                     >
-                      Annuler
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Revenir à la partie sauvegardée</span>
                     </button>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <input
-                      id="agent-name"
-                      type="text"
-                      autoFocus
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Entrez votre pseudo"
-                      className="flex-1 bg-slate-950/80 border border-white/15 rounded-xl px-4 py-2.5 text-white text-center sm:text-left font-mono text-sm placeholder:text-slate-500 focus:outline-none focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/20 transition-all"
-                      maxLength={20}
-                    />
-                    <button
-                      type="submit"
-                      className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:shadow-[0_0_18px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.25)]"
-                    >
-                      <Play className="w-4 h-4 fill-current" />
-                      DÉMARRER
-                    </button>
-                  </div>
-                </form>
-              </Collapsible>
-
-              <Collapsible isOpen={!showNewGameForm}>
-                <div className="flex flex-wrap items-center justify-center sm:justify-between gap-3 px-1 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmClear(false);
-                      setShowNewGameForm(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-semibold transition-colors"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    Commencer une nouvelle partie
-                  </button>
+                  )}
 
                   <AnimatePresence mode="wait" initial={false}>
                     {confirmClear ? (
@@ -343,15 +308,15 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                             setConfirmClear(false);
                             onClearSave?.();
                           }}
-                          className="inline-flex items-center gap-1 bg-red-600/90 hover:bg-red-500 text-white px-2.5 py-1 rounded-md font-semibold transition-colors"
+                          className="inline-flex items-center gap-1 bg-red-600/90 hover:bg-red-500 text-white px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" />
-                          Confirmer
+                          <span>Confirmer</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmClear(false)}
-                          className="text-slate-400 hover:text-white px-1.5 py-1 transition-colors"
+                          className="text-slate-300 hover:text-white px-1.5 py-1 transition-colors cursor-pointer"
                         >
                           Annuler
                         </button>
@@ -364,43 +329,17 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                         animate={{ opacity: 1, transition: { duration: 0.16 } }}
                         exit={{ opacity: 0, transition: { duration: 0.12 } }}
                         onClick={() => setConfirmClear(true)}
-                        className="inline-flex items-center gap-1.5 text-slate-400 hover:text-red-400 transition-colors"
+                        className="inline-flex items-center gap-1.5 text-slate-300/85 hover:text-red-300 transition-colors drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                        Effacer la sauvegarde
+                        <span>Effacer la sauvegarde</span>
                       </motion.button>
                     )}
                   </AnimatePresence>
                 </div>
-              </Collapsible>
-            </>
-          ) : (
-            <form onSubmit={handleSubmit}>
-              <label htmlFor="agent-name" className="sr-only">
-                Pseudo de l'agent
-              </label>
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <input
-                  id="agent-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Votre pseudo d'agent"
-                  className="flex-1 bg-slate-950/80 border border-white/15 rounded-xl px-4 py-3 text-white text-center sm:text-left font-mono text-sm placeholder:text-slate-500 focus:outline-none focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-400/20 transition-all"
-                  maxLength={20}
-                />
-                <button
-                  type="submit"
-                  className="shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-sm sm:text-base bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:shadow-[0_0_18px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.25)]"
-                >
-                  <Play className="w-4 h-4 fill-current" />
-                  DÉMARRER LA MISSION
-                </button>
-              </div>
-            </form>
-          )}
-        </motion.div>
-      </div>
+              )}
+            </motion.div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

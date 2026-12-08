@@ -47,7 +47,7 @@ export default class ErrorBoundary extends React.Component<
       <div className="min-h-screen bg-slate-950 text-slate-200 font-sans flex items-center justify-center p-4">
         <div
           role="alert"
-          className="max-w-md w-full bg-slate-900/95 border border-white/10 rounded-2xl p-6 sm:p-8 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)] flex flex-col items-center gap-4"
+          className="max-w-md w-full bg-slate-900/90 backdrop-blur-xl border border-white/10 rounded-2xl p-6 sm:p-8 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)] flex flex-col items-center gap-4"
         >
           <div className="w-14 h-14 rounded-2xl bg-rose-950/70 border border-rose-500/35 flex items-center justify-center">
             <AlertTriangle className="w-7 h-7 text-rose-400" aria-hidden="true" />

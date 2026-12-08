@@ -13,7 +13,7 @@ import {
   Users,
   Timer,
   Volume2,
-  PauseCircle,
+  Save,
 } from 'lucide-react';
 import Collapsible from './Collapsible';
 import {
@@ -58,7 +58,7 @@ const ESSENTIAL_ICONS: Record<QuickEssentialId, React.ComponentType<{ className?
   pairs: Users,
   timer: Timer,
   audio: Volume2,
-  save: PauseCircle,
+  save: Save,
 };
 
 function renderDurationEmphasis(text: string, keyPrefix: string): React.ReactNode {

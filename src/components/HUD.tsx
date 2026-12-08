@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Clock, Pause, Play, Plus, Star, Heart, FastForward, Rewind, Menu, X, Volume2, VolumeX, BookOpen, Layers, ChevronDown, ChevronUp, Eye, EyeOff, FileText, Home } from 'lucide-react';
+import { Clock, Pause, Plus, Star, Heart, FastForward, Rewind, Menu, X, Volume2, VolumeX, BookOpen, Layers, ChevronDown, ChevronUp, Eye, EyeOff, FileText, Home } from 'lucide-react';
 import {
   LEVEL_NAMES,
   formatMissionClock,
@@ -11,6 +11,7 @@ import {
 } from '../constants';
 import Collapsible from './Collapsible';
 import TeacherLevelSelect from './TeacherLevelSelect';
+import { getLevelIcon } from './levelIcons';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
 
 interface HUDProps {
@@ -20,8 +21,6 @@ interface HUDProps {
   score: number;
   isDevMode: boolean;
   devAnswers?: Record<number, string> | null;
-  isPaused: boolean;
-  isTransitionPending?: boolean;
   isMuted: boolean;
   discoveredCount: number;
   totalTerms: number;
@@ -32,7 +31,6 @@ interface HUDProps {
   prevLevelDev: () => void;
   skipLevelDev: () => void;
   buyHeart: () => void;
-  onTogglePause: () => void;
   onGoHome: () => void;
   onToggleMute: () => void;
   setIsDevMode?: (dev: boolean) => void;
@@ -41,9 +39,9 @@ interface HUDProps {
 }
 
 export default function HUD({
-  level, elapsedSeconds, lives, score, isDevMode, devAnswers, isPaused, isTransitionPending = false, isMuted,
+  level, elapsedSeconds, lives, score, isDevMode, devAnswers, isMuted,
   discoveredCount, totalTerms,
-  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, buyHeart, onTogglePause, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false
+  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, buyHeart, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false
 }: HUDProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfCollapsed, setIsProfCollapsed] = useState(false);
@@ -57,12 +55,6 @@ export default function HUD({
   useEffect(() => {
     setShowDevAnswer(false);
   }, [level]);
-
-  useEffect(() => {
-    if (isPaused) {
-      setIsMobileMenuOpen(false);
-    }
-  }, [isPaused]);
 
   useEffect(() => {
     if (score !== prevScoreRef.current) {
@@ -95,13 +87,14 @@ export default function HUD({
   const completedCount = Math.max(0, Math.min(13, level - 1));
   const isInnovationLab = level === 13;
   const currentAct = getActForLevel(level);
+  const LevelIcon = getLevelIcon(level);
 
   const isActiveMissionHud = level > 0 && level < 14 && lives > 0;
 
   return (
     <>
     {!hideHeader && (
-    <header className={`fixed top-0 left-0 right-0 px-3 py-2.5 md:px-4 md:py-3 z-50 ${
+    <header className={`fixed top-0 left-0 right-0 px-3 py-2.5 md:px-5 md:py-3 z-50 ${
       level === 0 ? 'bg-transparent' : 'bg-slate-950/70 backdrop-blur-xl border-b border-white/[0.06]'
     }`}>
       {/* 13-Step Progress Bar as Ultra-Fine Bottom Edge */}
@@ -202,42 +195,70 @@ export default function HUD({
         <div className="absolute bottom-0 left-0 right-0 h-[1px] bg-white/10" />
       ) : null}
 
-      <div className={`max-w-7xl mx-auto relative z-[70] ${
+      <div className={`w-full relative z-[70] ${
         isActiveMissionHud
           ? 'flex flex-wrap justify-between items-center gap-2 lg:gap-3 xl:grid xl:grid-cols-[1fr_auto_1fr]'
           : 'flex flex-wrap justify-between items-center gap-2 lg:gap-3'
       }`}>
         
-        {/* Left: Branding, Level Context & Dev Badge */}
-        <div className={`${isActiveMissionHud && !isDevMode ? 'hidden sm:flex' : 'flex'} items-center gap-2 lg:gap-2.5 xl:justify-self-start`}>
+        {/* Left: Home Control, Active Level Title & Dev Badge */}
+        <div className={`${isActiveMissionHud && !isDevMode ? 'hidden sm:flex' : 'flex'} items-center gap-2 lg:gap-2.5 min-w-0 max-w-full xl:justify-self-start`}>
           {level > 0 && (
-            <button
-              type="button"
-              className={`${isActiveMissionHud ? 'hidden sm:flex' : 'flex'} items-center gap-2 group/logo cursor-pointer relative bg-transparent border-0 p-0 rounded`}
-              onClick={onGoHome}
-              aria-label="Retour à l'accueil"
-            >
-              <span className={`font-bold tracking-[0.16em] uppercase text-xs lg:text-[13px] text-slate-100/90 group-hover/logo:text-white transition-colors whitespace-nowrap ${isActiveMissionHud ? 'hidden sm:inline' : 'inline'}`}>
-                <span className={isActiveMissionHud ? 'hidden xl:inline text-cyan-400/90' : 'text-cyan-400/90'}>MISSION </span>AQUA IA
-              </span>
-              {/* Custom tooltip for Logo */}
-              <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-0 md:translate-x-0 md:mt-3.5 opacity-0 invisible translate-y-1 group-hover/logo:opacity-100 group-hover/logo:visible group-hover/logo:translate-y-0 transition-all duration-150 w-max bg-slate-900 text-[10px] md:text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal text-center">
-                Retour à l'accueil
-                <div className="hidden md:block absolute bottom-full left-6 border-4 border-transparent border-b-slate-700"></div>
-                <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-6 border-4 border-transparent border-b-slate-900"></div>
-              </div>
-            </button>
+            isActiveMissionHud ? (
+              <button
+                type="button"
+                className="hidden sm:flex items-center justify-center w-8 h-8 rounded-full bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md border border-white/10 hover:border-white/20 text-slate-300 hover:text-white transition-colors shadow-lg cursor-pointer relative group/logo shrink-0"
+                onClick={onGoHome}
+                aria-label="Retour à l'accueil"
+              >
+                <Home className="w-3.5 h-3.5 shrink-0" />
+                <div className="hidden md:block opacity-0 invisible translate-y-1 group-hover/logo:opacity-100 group-hover/logo:visible group-hover/logo:translate-y-0 transition-all duration-150 absolute top-full left-0 mt-2 w-max bg-slate-900 text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal text-center">
+                  Retour à l'accueil
+                  <div className="absolute bottom-full left-3.5 border-4 border-transparent border-b-slate-700"></div>
+                  <div className="absolute bottom-[calc(100%-1px)] left-3.5 border-4 border-transparent border-b-slate-900"></div>
+                </div>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="flex items-center gap-2 group/logo cursor-pointer relative bg-transparent border-0 p-0 rounded shrink-0"
+                onClick={onGoHome}
+                aria-label="Retour à l'accueil"
+              >
+                <span className="font-bold tracking-[0.16em] uppercase text-xs lg:text-[13px] text-slate-100/90 group-hover/logo:text-white transition-colors whitespace-nowrap inline">
+                  <span className="text-cyan-400/90">MISSION </span>AQUA IA
+                </span>
+                {/* Custom tooltip for Logo */}
+                <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-0 md:translate-x-0 md:mt-3.5 opacity-0 invisible translate-y-1 group-hover/logo:opacity-100 group-hover/logo:visible group-hover/logo:translate-y-0 transition-all duration-150 w-max bg-slate-900 text-[10px] md:text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal text-center">
+                  Retour à l'accueil
+                  <div className="hidden md:block absolute bottom-full left-6 border-4 border-transparent border-b-slate-700"></div>
+                  <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-6 border-4 border-transparent border-b-slate-900"></div>
+                </div>
+              </button>
+            )
           )}
 
           {level > 0 && level < 14 && (
-            <div className="hidden md:flex items-center gap-2.5 relative group/level">
+            <div className="hidden md:flex items-center gap-2 min-w-0 relative group/level">
               <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
               <div
-                className="flex items-center h-8 text-xs font-mono cursor-help select-none transition-colors"
-                aria-label={`Niveau ${level} sur 13`}
+                className="flex items-center gap-2 h-8 min-w-0 cursor-help select-none transition-colors"
+                aria-label={`Niveau ${level} sur 13 : ${LEVEL_NAMES[level] || 'Laboratoire'}`}
               >
-                <span className="text-slate-100 font-semibold tabular-nums group-hover/level:text-white transition-colors">{level}</span>
-                <span className="text-slate-500 font-normal tabular-nums">/13</span>
+                <LevelIcon
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    currentAct?.id === 3 || level === 13 ? 'text-emerald-300/90' : 'text-cyan-300/90'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="text-xs font-mono shrink-0">
+                  <span className="text-slate-100 font-semibold tabular-nums group-hover/level:text-white transition-colors">{level}</span>
+                  <span className="text-slate-500 font-normal tabular-nums">/13</span>
+                </span>
+                <span className="text-slate-600 text-xs shrink-0" aria-hidden="true">·</span>
+                <span className="font-sans font-semibold text-[13px] lg:text-sm text-slate-100 group-hover/level:text-white tracking-tight truncate max-w-[160px] lg:max-w-[250px] xl:max-w-[340px] transition-colors">
+                  {LEVEL_NAMES[level] || 'Laboratoire'}
+                </span>
               </div>
               <div className="absolute top-full left-2.5 mt-2 opacity-0 invisible translate-y-1 group-hover/level:opacity-100 group-hover/level:visible group-hover/level:translate-y-0 transition-all duration-150 w-max bg-slate-900 text-xs text-slate-200 px-3 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal">
                 <div className="flex flex-col gap-0.5 text-left">
@@ -336,82 +357,46 @@ export default function HUD({
 
               <span className="w-px h-3.5 bg-white/12" aria-hidden="true" />
 
-              {/* Timer + Integrated Pause */}
-              <div className="flex items-center gap-1.5">
-                <div className="relative group/timer">
-                  <div
-                    className={`flex items-center gap-1.5 transition-colors duration-300 cursor-help ${
-                      isInnovationLab || isPaused
-                        ? 'text-cyan-300'
-                        : 'text-slate-100'
-                    }`}
-                    aria-label={
-                      isInnovationLab || isPaused
-                        ? `Chrono en pause : ${formattedClock}`
-                        : `Chrono de mission : ${formattedClock}`
-                    }
-                  >
-                    {isInnovationLab || isPaused ? (
-                      <Pause className="w-3.5 h-3.5 text-cyan-300" />
-                    ) : (
-                      <Clock className="w-3.5 h-3.5 text-cyan-300/85" />
-                    )}
-                    <span className="font-semibold font-mono text-xs md:text-[13px] tabular-nums">{formattedClock}</span>
-                    {(isInnovationLab || isPaused) ? (
-                      <span className="hidden sm:inline text-[10px] font-mono font-semibold uppercase tracking-wider text-cyan-300/85">
-                        Pause
-                      </span>
-                    ) : null}
-                  </div>
-                  {/* Timer Tooltip */}
-                  <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:mt-2 opacity-0 invisible translate-y-1 group-hover/timer:opacity-100 group-hover/timer:visible group-hover/timer:translate-y-0 transition-all duration-150 w-max max-w-[90vw] bg-slate-900 text-xs text-slate-200 px-2.5 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal text-center">
-                    {isInnovationLab ? (
-                      <>
-                        Chrono en pause :<br />Prenez le temps de concevoir votre brevet
-                      </>
-                    ) : isPaused ? (
-                      <>
-                        Chrono en pause :<br />Cliquez sur Reprendre pour continuer la mission
-                      </>
-                    ) : (
-                      <>
-                        Chrono de mission (N1 à N12) :<br />Pause auto aux bilans et au Niveau 13
-                      </>
-                    )}
-                    <div className="hidden md:block absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-700"></div>
-                    <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900"></div>
-                  </div>
+              {/* Indicative Timer */}
+              <div className="relative group/timer">
+                <div
+                  className={`flex items-center gap-1.5 transition-colors duration-300 cursor-help ${
+                    isInnovationLab
+                      ? 'text-cyan-300'
+                      : 'text-slate-100'
+                  }`}
+                  aria-label={
+                    isInnovationLab
+                      ? `Chrono en pause : ${formattedClock}`
+                      : `Chrono de mission : ${formattedClock}`
+                  }
+                >
+                  {isInnovationLab ? (
+                    <Pause className="w-3.5 h-3.5 text-cyan-300" />
+                  ) : (
+                    <Clock className="w-3.5 h-3.5 text-cyan-300/85" />
+                  )}
+                  <span className="font-semibold font-mono text-xs md:text-[13px] tabular-nums">{formattedClock}</span>
+                  {isInnovationLab ? (
+                    <span className="hidden sm:inline text-[10px] font-mono font-semibold uppercase tracking-wider text-cyan-300/85">
+                      Pause
+                    </span>
+                  ) : null}
                 </div>
-                
-                {!isInnovationLab && (
-                  <div className="relative group/pause flex items-center">
-                    <button
-                      type="button"
-                      onClick={onTogglePause}
-                      disabled={isTransitionPending}
-                      className={`inline-flex items-center justify-center w-6 h-6 rounded-full transition-colors ${
-                        isTransitionPending
-                          ? 'text-slate-600 cursor-not-allowed'
-                          : isPaused
-                          ? 'bg-cyan-400/20 text-cyan-200 hover:bg-cyan-400/30 cursor-pointer'
-                          : 'bg-white/[0.06] text-slate-300 hover:text-white hover:bg-white/[0.14] cursor-pointer'
-                      }`}
-                      aria-label={isPaused ? "Reprendre le chrono" : "Mettre le chrono en pause"}
-                    >
-                      {isPaused ? (
-                        <Play className="w-2.5 h-2.5 fill-current" />
-                      ) : (
-                        <Pause className="w-2.5 h-2.5 fill-current" />
-                      )}
-                    </button>
-                    {/* Tooltip for Pause */}
-                    <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:mt-2 opacity-0 invisible translate-y-1 group-hover/pause:opacity-100 group-hover/pause:visible group-hover/pause:translate-y-0 transition-all duration-150 w-max max-w-[90vw] bg-slate-900 text-[10px] md:text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal">
-                      <span>{isPaused ? "Reprendre la mission" : "Mettre en pause (point classe)"}</span>
-                      <div className="hidden md:block absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-700"></div>
-                      <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900"></div>
-                    </div>
-                  </div>
-                )}
+                {/* Timer Tooltip */}
+                <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:mt-2 opacity-0 invisible translate-y-1 group-hover/timer:opacity-100 group-hover/timer:visible group-hover/timer:translate-y-0 transition-all duration-150 w-max max-w-[90vw] bg-slate-900 text-xs text-slate-200 px-2.5 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal text-center">
+                  {isInnovationLab ? (
+                    <>
+                      Chrono en pause :<br />Prenez le temps de concevoir votre brevet
+                    </>
+                  ) : (
+                    <>
+                      Chrono indicatif (N1 à N12, sans pénalité) :<br />Pause auto hors onglet, aux bilans et au Niveau 13
+                    </>
+                  )}
+                  <div className="hidden md:block absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-700"></div>
+                  <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900"></div>
+                </div>
               </div>
 
               <span className="w-px h-3.5 bg-white/12" aria-hidden="true" />
@@ -705,7 +690,7 @@ export default function HUD({
                     initial={{ opacity: 0, y: 8, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.22, ease: EASE_OUT_EXPO } }}
                     exit={{ opacity: 0, y: 6, scale: 0.96, transition: { duration: 0.14, ease: EASE_IN_OUT } }}
-                    className="p-3 bg-slate-900/95 backdrop-blur border border-indigo-500/40 rounded-xl shadow-[0_0_15px_rgba(99,102,241,0.15)] flex flex-col gap-1.5 w-64 text-center"
+                    className="p-3 bg-slate-900/90 backdrop-blur-xl border border-indigo-500/40 rounded-xl shadow-[0_0_15px_rgba(99,102,241,0.15)] flex flex-col gap-1.5 w-64 text-center"
                   >
                     <div className="text-xs uppercase font-black text-indigo-300 tracking-wider">Réponse Attendue</div>
                     <div className="text-xs font-mono font-bold text-emerald-300 bg-emerald-950/40 py-2 px-2.5 rounded border border-emerald-500/30 whitespace-pre-line leading-normal">
@@ -715,8 +700,12 @@ export default function HUD({
                 )}
               </AnimatePresence>
 
-              {/* Main Card: Menu Enseignant */}
-              <div className="p-3 bg-slate-900/95 backdrop-blur border border-indigo-500/40 rounded-xl shadow-[0_0_20px_rgba(99,102,241,0.2)] flex flex-col gap-2.5 w-64">
+              {/* Main Card: Menu Enseignant (blurred backdrop as sibling layer so TeacherLevelSelect dropdown keeps its own backdrop-blur) */}
+              <div className="relative p-3 rounded-xl shadow-[0_0_20px_rgba(99,102,241,0.2)] flex flex-col gap-2.5 w-64">
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 -z-10 rounded-xl bg-slate-900/90 backdrop-blur-xl border border-indigo-500/40 pointer-events-none"
+                />
                 <div className="flex justify-between items-center border-b border-indigo-500/20 pb-1.5">
                   <span className="text-xs uppercase font-black tracking-widest text-indigo-300">MENU ENSEIGNANT</span>
                   <button

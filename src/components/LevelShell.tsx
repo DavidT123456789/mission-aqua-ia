@@ -26,7 +26,7 @@ export default function LevelShell({ children, compact = false, wide = false, cl
         transition: { duration: 0.16, ease: EASE_IN_OUT },
       }}
       className={`w-full ${wide ? 'max-w-5xl' : 'max-w-4xl'} ${
-        compact ? 'py-1.5 sm:py-2.5' : 'py-2 sm:py-3.5'
+        compact ? 'py-1 sm:py-1.5' : 'py-1.5 sm:py-2.5'
       } mx-auto relative flex flex-col ${className}`.trim()}
     >
       {children}

@@ -171,39 +171,52 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
   };
 
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-      className="sm:bg-slate-900/90 border-transparent sm:border-white/10 sm:border p-4 sm:p-8 sm:rounded-3xl sm:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.55)] max-w-3xl mx-auto text-center backdrop-blur-xl relative overflow-hidden"
-    >
-      <div className="hidden sm:block absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent" />
+    <div className="w-full">
+      {/* Full-Bleed Restored Eco-City Victory Backdrop */}
+      <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
+        <img
+          src="/chapters/outro.jpg"
+          alt=""
+          aria-hidden="true"
+          className="w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-slate-950/52" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(6,78,59,0.14)_0%,rgba(2,6,23,0.52)_65%,rgba(2,6,23,0.88)_100%)]" />
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-slate-950/85 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-slate-950/90 to-transparent" />
+      </div>
 
-      {/* Compact Victory Header */}
-      <motion.div variants={itemVariants} className="flex flex-col items-center mb-4">
-        <div className="relative mb-3">
-          <Trophy className="w-14 h-14 sm:w-16 sm:h-16 text-yellow-400 drop-shadow-[0_0_14px_rgba(250,204,21,0.45)]" />
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
+        className="relative z-10 max-w-4xl w-full mx-auto px-1 sm:px-4 pt-1 pb-4 text-center"
+      >
+      {/* Floating Victory Hero (Zero Master Box) */}
+      <motion.div variants={itemVariants} className="flex flex-col items-center mb-5">
+        <div className="relative mb-2.5">
+          <Trophy className="w-14 h-14 sm:w-16 sm:h-16 text-yellow-400 drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]" />
           <div className="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full p-1 shadow-lg border-2 border-slate-900">
             <Droplets className="w-3.5 h-3.5 text-white" />
           </div>
         </div>
-        <h1 className="text-2xl sm:text-4xl font-black text-white uppercase tracking-[0.14em]">
+        <h1 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-[0.14em] drop-shadow-[0_4px_20px_rgba(0,0,0,0.92)]">
           Mission Accomplie
         </h1>
-        <p className="text-emerald-400/85 font-mono text-[11px] sm:text-xs tracking-[0.2em] mt-1">
+        <p className="text-emerald-300 font-mono text-[11px] sm:text-xs font-bold tracking-[0.22em] mt-1 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
           OPÉRATION « AQUA IA » · {greetingAgent.toUpperCase()}
         </p>
 
         {completedBonus.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2 mt-2.5">
             {completedBonus.includes('gpu_cost') && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-300">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-emerald-400/45 text-emerald-300 shadow-lg">
                 <Star className="w-3 h-3 fill-current shrink-0" />
                 Architecte Matériel &amp; GPU
               </span>
             )}
             {completedBonus.includes('rebound') && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-cyan-950/60 border border-cyan-500/40 text-cyan-300">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-950/80 backdrop-blur-md border border-cyan-400/45 text-cyan-300 shadow-lg">
                 <Star className="w-3 h-3 fill-current shrink-0" />
                 Veilleur Anti-Rebond
               </span>
@@ -212,7 +225,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
         )}
       </motion.div>
 
-      <motion.div variants={itemVariants} className="max-w-2xl mx-auto mb-5 text-left">
+      <motion.div variants={itemVariants} className="max-w-3xl mx-auto mb-5 text-left">
         <NaiaDialogue
           hideHintButton
           message={`Mission accomplie, ${greetingAgent}. Les réserves d'eau potable de la ville remontent déjà : désormais encadrée par la charte municipale et basculée en mode Symbiose, HYDRA protège les réseaux hydriques au lieu de les épuiser. Bravo, la ville vous doit beaucoup !`}
@@ -221,26 +234,26 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
       </motion.div>
 
       {/* 4 KPI Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 max-w-2xl mx-auto mb-5">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 max-w-3xl mx-auto mb-5">
         {[
           {
             icon: Clock,
             label: 'Temps',
             value: formatTime(timeTaken),
             sublabel: 'Enquête N1 à N12',
-            sublabelClass: 'text-emerald-300/80',
+            sublabelClass: 'text-emerald-300/85',
             color: 'text-emerald-400',
-            bg: 'bg-emerald-950/40',
-            border: 'border-emerald-500/30',
+            bg: 'bg-slate-950/80',
+            border: 'border-emerald-500/35',
           },
-          { icon: Star, label: 'Score', value: score, sublabel: mistakeCount === 0 ? 'Sans erreur' : `${mistakeCount} erreur${mistakeCount > 1 ? 's' : ''}`, sublabelClass: 'text-yellow-300/75', color: 'text-yellow-400', bg: 'bg-yellow-950/40', border: 'border-yellow-500/30' },
-          { icon: Droplets, label: 'Eau préservée', value: `${waterSaved} %`, sublabel: evaluation?.waterSaved ? `${evaluation.waterSaved} L/an` : undefined, sublabelClass: 'text-cyan-300/75', color: 'text-cyan-400', bg: 'bg-cyan-950/40', border: 'border-cyan-500/30' },
-          { icon: Award, label: 'Grade', value: grade.title, color: grade.color, bg: grade.bg, border: grade.border }
+          { icon: Star, label: 'Score', value: score, sublabel: mistakeCount === 0 ? 'Sans erreur' : `${mistakeCount} erreur${mistakeCount > 1 ? 's' : ''}`, sublabelClass: 'text-yellow-300/80', color: 'text-yellow-400', bg: 'bg-slate-950/80', border: 'border-yellow-500/35' },
+          { icon: Droplets, label: 'Eau préservée', value: `${waterSaved} %`, sublabel: evaluation?.waterSaved ? `${evaluation.waterSaved} L/an` : undefined, sublabelClass: 'text-cyan-300/80', color: 'text-cyan-400', bg: 'bg-slate-950/80', border: 'border-cyan-500/35' },
+          { icon: Award, label: 'Grade', value: grade.title, color: grade.color, bg: 'bg-slate-950/80', border: grade.border }
         ].map((stat, i) => (
           <motion.div
             key={i}
             variants={itemVariants}
-            className={`${stat.bg} ${stat.border} border p-3 rounded-xl flex flex-col items-center justify-center`}
+            className={`${stat.bg} ${stat.border} backdrop-blur-xl border p-3.5 rounded-xl flex flex-col items-center justify-center shadow-[0_10px_28px_rgba(0,0,0,0.45)]`}
           >
             <stat.icon className={`w-4 h-4 sm:w-5 sm:h-5 ${stat.color} mb-1`} />
             <div
@@ -284,10 +297,10 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
           type="button"
           onClick={() => downloadFullCertificate('light')}
           disabled={isDownloading}
-          className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border cursor-pointer ${
+          className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border cursor-pointer shadow-lg backdrop-blur-md ${
             isDownloading
-              ? 'bg-slate-800/60 text-slate-400 cursor-wait border-slate-700'
-              : 'bg-cyan-950/50 hover:bg-cyan-900/50 text-cyan-200 border-cyan-500/40 hover:border-cyan-400/70'
+              ? 'bg-slate-800/70 text-slate-400 cursor-wait border-slate-700'
+              : 'bg-slate-950/80 hover:bg-cyan-950/90 text-cyan-200 border-cyan-500/40 hover:border-cyan-400/70'
           }`}
           title="Version fond clair économe en encre pour impression laser N&B au collège"
         >
@@ -302,7 +315,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
         <button
           type="button"
           onClick={() => onRestart(nickname)}
-          className="flex items-center justify-center gap-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border border-slate-700 cursor-pointer"
+          className="flex items-center justify-center gap-2 bg-slate-950/80 hover:bg-slate-800 backdrop-blur-md text-slate-200 hover:text-white px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/15 cursor-pointer shadow-lg"
         >
           <RotateCcw className="w-4 h-4" />
           <span>REJOUER</span>
@@ -310,17 +323,17 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
       </motion.div>
 
       {downloadError && (
-        <p className="text-xs text-red-400 bg-red-950/40 border border-red-500/40 rounded-lg px-4 py-2.5 mb-5 max-w-xl mx-auto">
+        <p className="text-xs text-red-400 bg-red-950/65 backdrop-blur-md border border-red-500/40 rounded-lg px-4 py-2.5 mb-5 max-w-xl mx-auto">
           {downloadError}
         </p>
       )}
 
       {/* Clean 3-Tab Post-Game Explorer */}
-      <div className="max-w-2xl mx-auto text-left">
+      <div className="max-w-3xl mx-auto text-left">
         <div
           role="tablist"
           aria-label="Sections du dossier final"
-          className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950/80 border border-white/10 mb-4"
+          className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950/82 backdrop-blur-xl border border-white/12 mb-4 shadow-lg"
         >
           {[
             { id: 'dossier' as const, label: 'Mon Brevet', icon: FlaskConical },
@@ -361,7 +374,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
         {activeTab === 'dossier' && (
           <motion.div key="outro-dossier" {...TAB_PANEL_MOTION} className="space-y-4">
             {evaluation && (
-              <div className="bg-slate-950/75 border border-cyan-500/25 rounded-2xl p-4">
+              <div className="bg-slate-950/82 backdrop-blur-xl border border-cyan-500/25 rounded-2xl p-4 shadow-xl">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <span className="text-[11px] font-mono font-bold text-cyan-400 uppercase tracking-[0.18em] flex items-center gap-1.5">
                     <FlaskConical className="w-3.5 h-3.5 text-yellow-400" /> Brevet Innovation Lab
@@ -407,7 +420,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
             )}
 
             {leaderboard && leaderboard.length >= 2 && (
-              <div className="bg-slate-950/60 border border-slate-800 rounded-2xl p-4">
+              <div className="bg-slate-950/82 backdrop-blur-xl border border-white/12 rounded-2xl p-4 shadow-xl">
                 <h3 className="text-yellow-400 font-mono font-bold uppercase tracking-widest text-xs mb-3 flex items-center gap-2">
                   <Trophy className="w-4 h-4" /> Meilleurs scores sur ce poste
                 </h3>
@@ -427,7 +440,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
               </div>
             )}
             {!evaluation && (!leaderboard || leaderboard.length < 2) && (
-              <div className="bg-slate-950/60 border border-slate-800 rounded-2xl p-5 text-center text-xs text-slate-400">
+              <div className="bg-slate-950/82 backdrop-blur-xl border border-white/12 rounded-2xl p-5 text-center text-xs text-slate-300 shadow-xl">
                 Aucun brevet enregistré sur cette session. Explorez les <strong className="text-emerald-300">Défis Bonus</strong> ou la synthèse <strong className="text-cyan-300">L'Essentiel</strong> ci-dessus.
               </div>
             )}
@@ -444,7 +457,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
         )}
 
         {activeTab === 'synthese' && (
-          <motion.div key="outro-synthese" {...TAB_PANEL_MOTION} className="bg-slate-950/75 p-5 rounded-2xl border border-slate-800 font-sans text-slate-300">
+          <motion.div key="outro-synthese" {...TAB_PANEL_MOTION} className="bg-slate-950/82 backdrop-blur-xl p-5 rounded-2xl border border-white/12 font-sans text-slate-300 shadow-xl">
             <div className="grid md:grid-cols-2 gap-4">
               <div className="flex gap-3">
                 <div className="w-8 h-8 rounded-lg bg-red-400/10 border border-red-400/20 flex items-center justify-center shrink-0 text-red-400 font-mono font-black text-sm">1</div>
@@ -512,7 +525,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
 
             {/* Agent Info */}
             <div className="grid grid-cols-2 gap-4 mb-6">
-              <div className="bg-slate-900/60 p-5 rounded-2xl border border-emerald-500/20 backdrop-blur-xl shadow-lg relative overflow-hidden group">
+              <div className="bg-slate-900/90 p-5 rounded-2xl border border-emerald-500/20 shadow-lg relative overflow-hidden group">
                 <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent z-0" />
                 <h2 className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest mb-3 relative z-10 flex items-center gap-2">
                    <BadgeCheck className="w-4 h-4" /> IDENTITÉ DE L'AGENT
@@ -537,7 +550,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
                 )}
               </div>
               
-              <div className="bg-slate-900/60 p-5 rounded-2xl border border-cyan-500/20 backdrop-blur-xl shadow-lg relative overflow-hidden">
+              <div className="bg-slate-900/90 p-5 rounded-2xl border border-cyan-500/20 shadow-lg relative overflow-hidden">
                 <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/5 to-transparent z-0" />
                 <h2 className="text-[10px] font-bold text-cyan-500 uppercase tracking-widest mb-3 relative z-10 flex items-center gap-2">
                    <Trophy className="w-4 h-4" /> STATISTIQUES GLOBALES
@@ -680,6 +693,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
           </div>
         </div>
       </div>
-    </motion.div>
+      </motion.div>
+    </div>
   );
 }
