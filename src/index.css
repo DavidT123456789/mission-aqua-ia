@@ -51,6 +51,7 @@
   --animate-pipeFlow: pipeFlow 1s linear infinite;
   --animate-fluid-x: fluid-x 1.6s linear infinite;
   --animate-fluid-y: fluid-y 1.2s linear infinite;
+  --animate-steam-rise: steam-rise 3.4s ease-out infinite;
 
   @keyframes scanline {
     0% { transform: translateY(-100%); }
@@ -91,6 +92,20 @@
     0% { transform: translate3d(0, -32px, 0); }
     100% { transform: translate3d(0, 0, 0); }
   }
+
+  @keyframes steam-rise {
+    0% {
+      transform: translate3d(0, 10px, 0) scale(0.75);
+      opacity: 0;
+    }
+    25% {
+      opacity: 0.65;
+    }
+    100% {
+      transform: translate3d(10px, -44px, 0) scale(1.45);
+      opacity: 0;
+    }
+  }
 }
 
 @layer utilities {
@@ -120,6 +135,16 @@
 
   .text-glow-purple {
     text-shadow: 0 0 5px rgba(168,85,247,0.3);
+  }
+}
+
+.v2-room-stage {
+  width: min(100%, calc((100dvh - 11.75rem) * 16 / 9));
+}
+
+@media (min-width: 640px) {
+  .v2-room-stage {
+    width: min(100%, 1320px, calc((100dvh - 8.5rem) * 16 / 9));
   }
 }
 

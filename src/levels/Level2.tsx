@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Droplets, Gauge, Server, ArrowRight } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
@@ -8,6 +8,7 @@ import LevelShell from '../components/LevelShell';
 import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 
@@ -28,13 +29,17 @@ const FLUID_STREAM_X =
 const FLUID_STREAM_Y =
   'repeating-linear-gradient(180deg, transparent 0px, rgba(165,243,252,0.1) 8px, rgba(165,243,252,0.5) 18px, rgba(255,255,255,0.78) 22px, rgba(165,243,252,0.2) 26px, transparent 30px, transparent 32px)';
 
-export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; key?: string }) {
+export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
   // Toutes les vannes démarrent ouvertes, conformément au briefing de NAÏA
   const [activeValves, setActiveValves] = useState<number[]>(() => VALVES.map(v => v.id));
   const [measuredFlow, setMeasuredFlow] = useState<number | null>(null);
   const { errorMsg, isErrorFlash: showError, triggerError, clearError } = useErrorFeedback();
   const [isSuccess, setIsSuccess] = useState(false);
   const [hasScored, setHasScored] = useState(false);
+
+  useEffect(() => {
+    onSolvedStateChange?.(isSuccess);
+  }, [isSuccess, onSolvedStateChange]);
 
   const currentFlow = activeValves.reduce((acc, id) => {
     const valve = VALVES.find(v => v.id === id);
@@ -92,28 +97,48 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
       ? '1 vanne ouverte.'
       : `${openCount} vannes ouvertes.`;
 
-  return (
-    <LevelShell wide>
-      <LevelHeader level={2} icon={Gauge} />
+  const content = (
+    <>
+      {!diegeticMode && <LevelHeader level={2} icon={Gauge} />}
 
-      <div className="mb-3.5 sm:mb-4">
+      <div className={diegeticMode ? 'mb-2.5 sm:mb-3' : 'mb-3.5 sm:mb-4'}>
         <NaiaDialogue
+          variant={diegeticMode ? 'minimal' : 'default'}
           message={
             <>
               HYDRA tourne en surrégime et a ouvert toutes les vannes de ses <TechTerm term="Serveur">serveurs</TechTerm> au maximum ! Le débitmètre reste hors-ligne tant que la conduite n'est pas testée.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
+          successFeedback={
+            diegeticMode && isSuccess
+              ? {
+                  title: 'DÉBIT OPTIMAL ATTEINT',
+                  message: (
+                    <>
+                      Le <TechTerm term="Refroidissement" /> est stabilisé : passer de <strong className="font-mono text-white">{MAX_FLOW} L/s</strong> à <strong className="font-mono text-emerald-300">{TARGET_FLOW} L/s</strong> économise <strong className="font-mono text-emerald-300">{MAX_FLOW - TARGET_FLOW} L/s (−40 %)</strong> d'eau sur le <TechTerm term="Datacenter" /> sans impacter l'<TechTerm term="IA" />.
+                    </>
+                  ),
+                }
+              : null
+          }
           onDismissReaction={clearError}
           emotion={isSuccess ? 'happy' : 'neutral'}
         />
       </div>
 
       <MissionWorkspace
-        hydra={{
-          status: 'hostile',
-          message: "Charge maximale détectée. Ouverture forcée de toutes les vannes à 100 %.",
-        }}
+        compact={diegeticMode}
+        minimal={diegeticMode}
+        solved={diegeticMode && isSuccess}
+        hydra={
+          diegeticMode
+            ? null
+            : {
+                status: 'hostile',
+                message: "Charge maximale détectée. Ouverture forcée de toutes les vannes à 100 %.",
+              }
+        }
         objective={
           <>
             Calculez et fermez les vannes en trop pour obtenir exactement <strong className="font-mono text-white">{TARGET_FLOW} L/s</strong> avant de tester la conduite.
@@ -121,9 +146,9 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
         }
       >
       <div className="space-y-4 text-slate-300">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className={`grid grid-cols-1 lg:grid-cols-12 ${diegeticMode ? 'gap-4' : 'gap-5'} items-stretch`}>
           {/* Valve Manifold Controls */}
-          <div className="lg:col-span-7 relative p-3 sm:p-6 bg-slate-950/90 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between gap-5">
+          <div className={`lg:col-span-7 relative ${diegeticMode ? 'p-3 sm:p-5 gap-4' : 'p-3 sm:p-6 gap-5'} bg-slate-950/90 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between`}>
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
               <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
                 Circuit de refroidissement
@@ -247,7 +272,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
                       </button>
 
                       {/* Downstream Pipe (Valve -> Collector) */}
-                      <div className={`h-16 sm:h-24 ${valve.pipeClass} bg-slate-900/95 border-x border-slate-700/80 relative overflow-hidden shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)]`}>
+                      <div className={`${diegeticMode ? 'h-14 sm:h-20' : 'h-16 sm:h-24'} ${valve.pipeClass} bg-slate-900/95 border-x border-slate-700/80 relative overflow-hidden shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)]`}>
                         <AnimatePresence>
                           {isActive && (
                             <motion.div
@@ -343,7 +368,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
           </div>
 
           {/* Flow Meter */}
-          <div className="lg:col-span-5 p-5 sm:p-6 bg-slate-900/75 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden">
+          <div className={`lg:col-span-5 ${diegeticMode ? 'p-4 sm:p-5' : 'p-5 sm:p-6'} bg-slate-900/75 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden`}>
             <motion.div
               className={`absolute bottom-0 left-0 right-0 opacity-10 transition-colors duration-500 pointer-events-none ${
                 meterState === 'over' ? 'bg-red-500' : meterState === 'ok' ? 'bg-emerald-500' : meterState === 'under' ? 'bg-blue-500' : 'bg-slate-500'
@@ -391,7 +416,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
             </div>
 
             {/* Digital Readout */}
-            <div className="relative z-10 flex flex-col items-center justify-center my-5 py-4 px-4 rounded-xl bg-slate-950/65 border border-white/[0.07] shadow-[inset_0_2px_10px_rgba(0,0,0,0.45)]">
+            <div className={`relative z-10 flex flex-col items-center justify-center ${diegeticMode ? 'my-3 py-3 px-4' : 'my-5 py-4 px-4'} rounded-xl bg-slate-950/65 border border-white/[0.07] shadow-[inset_0_2px_10px_rgba(0,0,0,0.45)]`}>
               <div className="h-16 sm:h-[74px] flex items-center justify-center">
                 <motion.span
                   key={measuredFlow ?? 'pending'}
@@ -459,7 +484,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
             </div>
 
             {/* Meter Telemetry Readout Footer (non-redundant with NAÏA dialogue banner) */}
-            <div className="relative z-10 min-h-[44px] mt-4 pt-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <div className={`relative z-10 min-h-[44px] ${diegeticMode ? 'mt-3 pt-2.5' : 'mt-4 pt-3'} border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs font-mono`}>
               <span className="text-slate-400">
                 État circuit : <strong className="text-slate-200">{openValvesLabel.replace(/\.$/, '')}</strong>
               </span>
@@ -479,10 +504,47 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
                 </span>
               )}
             </div>
+
+            {diegeticMode && (
+              <div className="relative z-10 mt-3 pt-3 border-t border-white/[0.06]">
+                {!isSuccess ? (
+                  <StationCommandButton
+                    onClick={handleValidate}
+                    tone="amber"
+                    disabled={activeValves.length === 0 || activeValves.length === VALVES.length}
+                    isError={showError}
+                    label={
+                      activeValves.length === VALVES.length
+                        ? 'FERMEZ DES VANNES'
+                        : showError
+                        ? 'PRESSION INCORRECTE'
+                        : 'TESTER LE CIRCUIT'
+                    }
+                    metaBadge={
+                      activeValves.length > 0 && activeValves.length < VALVES.length
+                        ? `${activeValves.length} vanne${activeValves.length > 1 ? 's' : ''}`
+                        : undefined
+                    }
+                    showEnterKey={activeValves.length > 0 && activeValves.length < VALVES.length}
+                    hotkeyEnter
+                  />
+                ) : (
+                  <StationCommandButton
+                    onClick={onComplete}
+                    tone="emerald"
+                    label="VERROUILLER LE DÉBIT"
+                    sublabel="Table holographique débloquée"
+                    icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+                    showEnterKey
+                    hotkeyEnter
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {!isSuccess && (
+        {!diegeticMode && !isSuccess && (
           <div className="flex flex-col items-center gap-2 mt-5">
             <ActionButton
               onClick={handleValidate}
@@ -499,7 +561,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
         )}
 
         <AnimatePresence>
-          {isSuccess && (
+          {!diegeticMode && isSuccess && (
             <LevelSuccessCard
               title="DÉBIT OPTIMAL ATTEINT"
               description={
@@ -507,12 +569,15 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake }: { onCom
                   Le <TechTerm term="Refroidissement" /> est stabilisé : passer de <strong className="font-mono text-white">{MAX_FLOW} L/s</strong> à <strong className="font-mono text-emerald-300">{TARGET_FLOW} L/s</strong> économise <strong className="font-mono text-emerald-300">{MAX_FLOW - TARGET_FLOW} L/s (-40 %)</strong> d'eau sur le <TechTerm term="Datacenter" /> sans impacter les performances de l'<TechTerm term="IA" />.
                 </>
               }
+              buttonLabel="PASSER AU NIVEAU SUIVANT"
               onContinue={onComplete}
             />
           )}
         </AnimatePresence>
       </div>
       </MissionWorkspace>
-    </LevelShell>
+    </>
   );
+
+  return diegeticMode ? <div className="space-y-3">{content}</div> : <LevelShell wide>{content}</LevelShell>;
 }

@@ -2,7 +2,8 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Play, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
-import Briefing, { BRIEFING_IMAGE_URL } from './Briefing';
+import CinematicPlayer from '../v2/components/CinematicPlayer';
+import { PROLOGUE_CINEMATIC } from '../v2/data/act1Data';
 import { LEVEL_NAMES } from '../constants';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
 
@@ -35,11 +36,12 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
   const [confirmClear, setConfirmClear] = useState(false);
   const [showNewGameForm, setShowNewGameForm] = useState(false);
   const [briefingAgentName, setBriefingAgentName] = useState<string | null>(null);
+  const [heroFallback, setHeroFallback] = useState(false);
 
   useEffect(() => {
     hasPlayedAppIntro = true;
     const preloadImg = new Image();
-    preloadImg.src = BRIEFING_IMAGE_URL;
+    preloadImg.src = PROLOGUE_CINEMATIC[0]?.imageUrl || '/chapters/acte-1.jpg';
   }, []);
 
   useEffect(() => {
@@ -76,13 +78,16 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
   return (
     <AnimatePresence mode="wait">
       {briefingAgentName !== null ? (
-        <Briefing
-          key="briefing"
-          agentName={briefingAgentName}
+        <CinematicPlayer
+          key="prologue-cinematic"
+          title="Prologue · Alerte sur le Bassin"
+          subtitle={`Briefing — ${briefingAgentName}`}
+          slides={PROLOGUE_CINEMATIC}
+          finalCtaLabel="ENTRER DANS LA STATION"
           isMuted={isMuted}
           onToggleMute={onToggleMute}
           onBack={() => setBriefingAgentName(null)}
-          onLaunch={() => onStart(briefingAgentName)}
+          onComplete={() => onStart(briefingAgentName)}
         />
       ) : (
         <motion.div
@@ -95,9 +100,10 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
           {/* Full-Bleed Scenic Command-Room Backdrop (0 backdrop-blur, light center scrim so skyline & HYDRA shine) */}
           <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
             <img
-              src="/chapters/intro.jpg"
+              src={heroFallback ? '/chapters/intro.jpg' : '/v2/title-hero.jpg'}
               alt=""
               aria-hidden="true"
+              onError={() => setHeroFallback(true)}
               className="w-full h-full object-cover object-center"
             />
             <div className="absolute inset-0 bg-slate-950/28" />
@@ -181,7 +187,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
               <NaiaDialogue
                 variant="deck"
                 hideHintButton
-                emotion="neutral"
+                emotion="alert"
                 typingDelayMs={isInitialLaunch && !prefersReducedMotion ? 420 : 0}
                 message={
                   <>

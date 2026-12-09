@@ -1,4 +1,4 @@
-export type NaiaSpeechEmotion = 'neutral' | 'alert' | 'happy' | 'thinking';
+export type NaiaSpeechEmotion = 'neutral' | 'alert' | 'happy' | 'thinking' | 'sad';
 
 export interface RankedFrenchVoice {
   voice: SpeechSynthesisVoice;
@@ -442,12 +442,14 @@ function getProsodyForEmotion(
         happy: { rate: 1.04, pitch: 1.03 },
         alert: { rate: 1.04, pitch: 0.99 },
         thinking: { rate: 0.97, pitch: 1.0 },
+        sad: { rate: 0.95, pitch: 0.97 },
       }
     : {
         neutral: { rate: 0.98, pitch: 1.04 },
         happy: { rate: 1.02, pitch: 1.08 },
         alert: { rate: 1.03, pitch: 1.0 },
         thinking: { rate: 0.94, pitch: 1.02 },
+        sad: { rate: 0.93, pitch: 0.98 },
       };
 
   const base = baseProfiles[emotion];
@@ -456,7 +458,7 @@ function getProsodyForEmotion(
 
   if (segment.isQuestion) {
     pitch += isNatural ? 0.015 : 0.025;
-  } else if (segment.isExclamation && emotion !== 'alert') {
+  } else if (segment.isExclamation && emotion !== 'alert' && emotion !== 'sad') {
     rate += 0.015;
     pitch += isNatural ? 0.01 : 0.02;
   }

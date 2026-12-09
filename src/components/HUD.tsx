@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Clock, Pause, Plus, Star, Heart, FastForward, Rewind, Menu, X, Volume2, VolumeX, BookOpen, Layers, ChevronDown, ChevronUp, Eye, EyeOff, FileText, Home } from 'lucide-react';
+import { Clock, Pause, Plus, Star, Heart, FastForward, Rewind, Menu, X, Volume2, VolumeX, BookOpen, Layers, ChevronDown, ChevronUp, Eye, EyeOff, FileText, Home, ArrowLeft, Check, Lock } from 'lucide-react';
 import {
   LEVEL_NAMES,
+  MISSION_ACTS,
   formatMissionClock,
   HEART_COST_POINTS,
   MISTAKE_SCORE_PENALTY,
@@ -13,6 +15,133 @@ import Collapsible from './Collapsible';
 import TeacherLevelSelect from './TeacherLevelSelect';
 import { getLevelIcon } from './levelIcons';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
+import { computeViewportClampedTooltip } from '../v2/utils/tooltipPosition';
+
+interface HudTooltipProps {
+  content: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  contentClassName?: string;
+  hideOnMobile?: boolean;
+}
+
+function HudTooltip({
+  content,
+  children,
+  className,
+  contentClassName,
+  hideOnMobile = false,
+}: HudTooltipProps) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{
+    top: number;
+    left: number;
+    arrowLeft: number;
+    placement: 'bottom' | 'top' | 'right';
+    ready: boolean;
+  }>({
+    top: 0,
+    left: 0,
+    arrowLeft: 24,
+    placement: 'bottom',
+    ready: false,
+  });
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      return;
+    }
+
+    const update = () => {
+      if (hideOnMobile && window.innerWidth < 768) {
+        setPos((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+        return;
+      }
+      const triggerEl = triggerRef.current;
+      const tooltipEl = tooltipRef.current;
+      if (!triggerEl || !tooltipEl) return;
+
+      const next = computeViewportClampedTooltip(
+        triggerEl.getBoundingClientRect(),
+        {
+          width: tooltipEl.offsetWidth || 180,
+          height: tooltipEl.offsetHeight || 36,
+        },
+        { width: window.innerWidth, height: window.innerHeight },
+        { preferredPlacement: 'bottom', gap: 10, margin: 12 }
+      );
+      setPos({ ...next, ready: true });
+    };
+
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, { capture: true });
+    };
+  }, [open, hideOnMobile, content]);
+
+  return (
+    <div
+      ref={triggerRef}
+      className={className}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'touch') setOpen(true);
+      }}
+      onPointerLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+    >
+      {children}
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={tooltipRef}
+            role="tooltip"
+            style={{
+              position: 'fixed',
+              top: pos.top,
+              left: pos.left,
+              zIndex: 110,
+              opacity: pos.ready ? 1 : 0,
+            }}
+            className={`pointer-events-none w-max max-w-[min(24rem,calc(100vw-1.5rem))] bg-slate-900 text-xs text-slate-200 px-2.5 py-1.5 rounded border border-slate-700 shadow-xl font-sans not-italic font-normal tracking-normal transition-opacity duration-150 ${contentClassName ?? ''}`}
+          >
+            {content}
+            {pos.placement === 'bottom' ? (
+              <>
+                <div
+                  style={{ left: `${pos.arrowLeft}px` }}
+                  className="hidden md:block absolute bottom-full -translate-x-1/2 border-4 border-transparent border-b-slate-700"
+                />
+                <div
+                  style={{ left: `${pos.arrowLeft}px` }}
+                  className="hidden md:block absolute bottom-[calc(100%-1px)] -translate-x-1/2 border-4 border-transparent border-b-slate-900"
+                />
+              </>
+            ) : (
+              <>
+                <div
+                  style={{ left: `${pos.arrowLeft}px` }}
+                  className="hidden md:block absolute top-full -translate-x-1/2 border-4 border-transparent border-t-slate-700"
+                />
+                <div
+                  style={{ left: `${pos.arrowLeft}px` }}
+                  className="hidden md:block absolute top-[calc(100%-1px)] -translate-x-1/2 border-4 border-transparent border-t-slate-900"
+                />
+              </>
+            )}
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}
 
 interface HUDProps {
   level: number;
@@ -36,25 +165,54 @@ interface HUDProps {
   setIsDevMode?: (dev: boolean) => void;
   onOpenTeacherKit?: () => void;
   hideHeader?: boolean;
+  immersiveRoom?: boolean;
+  roomLabel?: string;
+  roomProgressPct?: number;
+  completedCountOverride?: number;
+  visitingRoom?: 'act1' | null;
+  onVisitAct1?: () => void;
+  onExitVisitMode?: () => void;
 }
 
 export default function HUD({
   level, elapsedSeconds, lives, score, isDevMode, devAnswers, isMuted,
   discoveredCount, totalTerms,
-  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, buyHeart, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false
+  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, buyHeart, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false, immersiveRoom = false, roomLabel, roomProgressPct, completedCountOverride, visitingRoom = null, onVisitAct1, onExitVisitMode
 }: HUDProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfCollapsed, setIsProfCollapsed] = useState(false);
   const [showDevAnswer, setShowDevAnswer] = useState(false);
-  const [hoveredStep, setHoveredStep] = useState<number | null>(null);
+  const [isMissionMapOpen, setIsMissionMapOpen] = useState(false);
   const [glossaryPlusOnes, setGlossaryPlusOnes] = useState<number[]>([]);
+  const missionMapRef = useRef<HTMLDivElement>(null);
   
   const [scoreDiffs, setScoreDiffs] = useState<{id: number, diff: number}[]>([]);
   const prevScoreRef = useRef(score);
 
   useEffect(() => {
     setShowDevAnswer(false);
-  }, [level]);
+    setIsMissionMapOpen(false);
+  }, [level, visitingRoom]);
+
+  useEffect(() => {
+    if (!isMissionMapOpen) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (missionMapRef.current && !missionMapRef.current.contains(e.target as Node)) {
+        setIsMissionMapOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMissionMapOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isMissionMapOpen]);
 
   useEffect(() => {
     if (score !== prevScoreRef.current) {
@@ -84,9 +242,15 @@ export default function HUD({
 
   const formattedClock = formatMissionClock(elapsedSeconds);
 
-  const completedCount = Math.max(0, Math.min(13, level - 1));
+  const completedCount =
+    completedCountOverride ?? Math.max(0, Math.min(13, level - 1));
   const isInnovationLab = level === 13;
+  const isTimerPaused = isInnovationLab || visitingRoom !== null;
   const currentAct = getActForLevel(level);
+  const displayedAct =
+    visitingRoom === 'act1'
+      ? MISSION_ACTS[0]
+      : currentAct;
   const LevelIcon = getLevelIcon(level);
 
   const isActiveMissionHud = level > 0 && level < 14 && lives > 0;
@@ -95,105 +259,12 @@ export default function HUD({
     <>
     {!hideHeader && (
     <header className={`fixed top-0 left-0 right-0 px-3 py-2.5 md:px-5 md:py-3 z-50 ${
-      level === 0 ? 'bg-transparent' : 'bg-slate-950/70 backdrop-blur-xl border-b border-white/[0.06]'
+      level === 0
+        ? 'bg-transparent'
+        : immersiveRoom
+        ? 'bg-slate-950/60 backdrop-blur-md border-b border-white/[0.06]'
+        : 'bg-slate-950/70 backdrop-blur-xl border-b border-white/[0.06]'
     }`}>
-      {/* 13-Step Progress Bar as Ultra-Fine Bottom Edge */}
-      {level > 0 && level < 14 ? (
-        <div
-          className="absolute bottom-0 left-0 right-0 h-2.5 flex items-end px-0.5 gap-0.5 sm:gap-1 z-[60]"
-          aria-label={`Progression : niveau ${level} sur 13 (${completedCount} complété${completedCount > 1 ? 's' : ''})`}
-        >
-          {Array.from({ length: 13 }, (_, idx) => {
-            const step = idx + 1;
-            const isCompleted = step < level;
-            const isCurrent = step === level;
-            return (
-              <div
-                key={step}
-                onMouseEnter={() => setHoveredStep(step)}
-                onMouseLeave={() => setHoveredStep(null)}
-                className="h-full flex-1 flex items-end cursor-help group/step"
-              >
-                <div
-                  className={`w-full h-[2.5px] rounded-full transition-all duration-300 ${
-                    isCompleted
-                      ? 'bg-emerald-400/75 group-hover/step:bg-emerald-300'
-                      : isCurrent
-                      ? 'bg-cyan-300/95'
-                      : 'bg-white/[0.08] group-hover/step:bg-white/25'
-                  }`}
-                />
-              </div>
-            );
-          })}
-
-          {/* Segment Hover Tooltip (no future level spoilers, tracks hovered segment) */}
-          <AnimatePresence>
-            {hoveredStep !== null && (() => {
-              const stepPct = ((hoveredStep - 0.5) / 13) * 100;
-              const stepAct = getActForLevel(hoveredStep);
-              return (
-                <motion.div
-                  key="step-tooltip"
-                  initial={{ opacity: 0, y: -4, scale: 0.96 }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    transition: { duration: 0.16, ease: EASE_OUT_EXPO },
-                  }}
-                  exit={{
-                    opacity: 0,
-                    y: -3,
-                    scale: 0.97,
-                    transition: { duration: 0.12, ease: EASE_IN_OUT },
-                  }}
-                  style={{ left: `${stepPct}%`, marginLeft: 0 }}
-                  className="absolute top-full mt-2 w-max max-w-[calc(100vw-1rem)] z-[100] pointer-events-none transition-[left] duration-150 ease-out"
-                >
-                  <div
-                    style={{ transform: `translateX(-${stepPct}%)` }}
-                    className="relative bg-slate-900/95 backdrop-blur-md text-[10px] md:text-xs text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 shadow-xl font-sans not-italic font-normal tracking-normal text-center flex items-center gap-2 transition-transform duration-150 ease-out"
-                  >
-                    {stepAct && (
-                      <span className="text-[10px] font-mono font-bold uppercase text-cyan-300/90">
-                        {stepAct.label}
-                      </span>
-                    )}
-                    <span className={`font-bold ${
-                      hoveredStep < level ? 'text-emerald-400' : hoveredStep === level ? 'text-cyan-400' : 'text-slate-400'
-                    }`}>
-                      Niveau {hoveredStep}/13
-                    </span>
-                    {hoveredStep <= level && (
-                      <span className="text-slate-300">{LEVEL_NAMES[hoveredStep]}</span>
-                    )}
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-bold ${
-                      hoveredStep < level
-                        ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-500/30'
-                        : hoveredStep === level
-                        ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-500/40'
-                        : 'bg-slate-800 text-slate-400'
-                    }`}>
-                      {hoveredStep < level ? 'Validé' : hoveredStep === level ? 'En cours' : 'Verrouillé'}
-                    </span>
-                    <div
-                      style={{ left: `clamp(12px, ${stepPct}%, calc(100% - 12px))` }}
-                      className="hidden md:block absolute bottom-full -translate-x-1/2 border-4 border-transparent border-b-slate-700"
-                    />
-                    <div
-                      style={{ left: `clamp(12px, ${stepPct}%, calc(100% - 12px))` }}
-                      className="hidden md:block absolute bottom-[calc(100%-1px)] -translate-x-1/2 border-4 border-transparent border-b-slate-900"
-                    />
-                  </div>
-                </motion.div>
-              );
-            })()}
-          </AnimatePresence>
-        </div>
-      ) : level > 0 ? (
-        <div className="absolute bottom-0 left-0 right-0 h-[1px] bg-white/10" />
-      ) : null}
 
       <div className={`w-full relative z-[70] ${
         isActiveMissionHud
@@ -205,79 +276,260 @@ export default function HUD({
         <div className={`${isActiveMissionHud && !isDevMode ? 'hidden sm:flex' : 'flex'} items-center gap-2 lg:gap-2.5 min-w-0 max-w-full xl:justify-self-start`}>
           {level > 0 && (
             isActiveMissionHud ? (
-              <button
-                type="button"
-                className="hidden sm:flex items-center justify-center w-8 h-8 rounded-full bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md border border-white/10 hover:border-white/20 text-slate-300 hover:text-white transition-colors shadow-lg cursor-pointer relative group/logo shrink-0"
-                onClick={onGoHome}
-                aria-label="Retour à l'accueil"
+              <HudTooltip
+                content="Retour à l'accueil"
+                hideOnMobile
+                className="hidden sm:flex items-center shrink-0"
+                contentClassName="text-center px-2"
               >
-                <Home className="w-3.5 h-3.5 shrink-0" />
-                <div className="hidden md:block opacity-0 invisible translate-y-1 group-hover/logo:opacity-100 group-hover/logo:visible group-hover/logo:translate-y-0 transition-all duration-150 absolute top-full left-0 mt-2 w-max bg-slate-900 text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal text-center">
-                  Retour à l'accueil
-                  <div className="absolute bottom-full left-3.5 border-4 border-transparent border-b-slate-700"></div>
-                  <div className="absolute bottom-[calc(100%-1px)] left-3.5 border-4 border-transparent border-b-slate-900"></div>
-                </div>
-              </button>
+                <button
+                  type="button"
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md border border-white/10 hover:border-white/20 text-slate-300 hover:text-white transition-colors shadow-lg cursor-pointer relative shrink-0"
+                  onClick={onGoHome}
+                  aria-label="Retour à l'accueil"
+                >
+                  <Home className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              </HudTooltip>
             ) : (
-              <button
-                type="button"
-                className="flex items-center gap-2 group/logo cursor-pointer relative bg-transparent border-0 p-0 rounded shrink-0"
-                onClick={onGoHome}
-                aria-label="Retour à l'accueil"
+              <HudTooltip
+                content="Retour à l'accueil"
+                className="flex items-center shrink-0"
+                contentClassName="text-[10px] md:text-xs text-center px-2"
               >
-                <span className="font-bold tracking-[0.16em] uppercase text-xs lg:text-[13px] text-slate-100/90 group-hover/logo:text-white transition-colors whitespace-nowrap inline">
-                  <span className="text-cyan-400/90">MISSION </span>AQUA IA
-                </span>
-                {/* Custom tooltip for Logo */}
-                <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-0 md:translate-x-0 md:mt-3.5 opacity-0 invisible translate-y-1 group-hover/logo:opacity-100 group-hover/logo:visible group-hover/logo:translate-y-0 transition-all duration-150 w-max bg-slate-900 text-[10px] md:text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal text-center">
-                  Retour à l'accueil
-                  <div className="hidden md:block absolute bottom-full left-6 border-4 border-transparent border-b-slate-700"></div>
-                  <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-6 border-4 border-transparent border-b-slate-900"></div>
-                </div>
-              </button>
+                <button
+                  type="button"
+                  className="flex items-center gap-2 group/logo cursor-pointer relative bg-transparent border-0 p-0 rounded shrink-0"
+                  onClick={onGoHome}
+                  aria-label="Retour à l'accueil"
+                >
+                  <span className="font-bold tracking-[0.16em] uppercase text-xs lg:text-[13px] text-slate-100/90 group-hover/logo:text-white transition-colors whitespace-nowrap inline">
+                    <span className="text-cyan-400/90">MISSION </span>AQUA IA
+                  </span>
+                </button>
+              </HudTooltip>
             )
           )}
 
-          {level > 0 && level < 14 && (
-            <div className="hidden md:flex items-center gap-2 min-w-0 relative group/level">
+          {level > 0 && level < 14 && displayedAct && (
+            <div ref={missionMapRef} className="hidden md:flex items-center gap-2 min-w-0 relative">
               <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
-              <div
-                className="flex items-center gap-2 h-8 min-w-0 cursor-help select-none transition-colors"
-                aria-label={`Niveau ${level} sur 13 : ${LEVEL_NAMES[level] || 'Laboratoire'}`}
+              <button
+                type="button"
+                onClick={() => setIsMissionMapOpen((prev) => !prev)}
+                aria-expanded={isMissionMapOpen}
+                aria-label="Ouvrir la Carte de Mission par Acte"
+                className="flex items-center gap-2.5 h-8 px-2 -mx-1 rounded-lg hover:bg-white/[0.05] transition-colors cursor-pointer min-w-0"
               >
-                <LevelIcon
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    currentAct?.id === 3 || level === 13 ? 'text-emerald-300/90' : 'text-cyan-300/90'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span className="text-xs font-mono shrink-0">
-                  <span className="text-slate-100 font-semibold tabular-nums group-hover/level:text-white transition-colors">{level}</span>
-                  <span className="text-slate-500 font-normal tabular-nums">/13</span>
-                </span>
-                <span className="text-slate-600 text-xs shrink-0" aria-hidden="true">·</span>
-                <span className="font-sans font-semibold text-[13px] lg:text-sm text-slate-100 group-hover/level:text-white tracking-tight truncate max-w-[160px] lg:max-w-[250px] xl:max-w-[340px] transition-colors">
-                  {LEVEL_NAMES[level] || 'Laboratoire'}
-                </span>
-              </div>
-              <div className="absolute top-full left-2.5 mt-2 opacity-0 invisible translate-y-1 group-hover/level:opacity-100 group-hover/level:visible group-hover/level:translate-y-0 transition-all duration-150 w-max bg-slate-900 text-xs text-slate-200 px-3 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal">
-                <div className="flex flex-col gap-0.5 text-left">
-                  {currentAct && (
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300">
-                      {currentAct.label} · {currentAct.title}
+                {immersiveRoom && roomLabel ? (
+                  <span className="font-sans font-semibold text-[13px] lg:text-sm text-slate-100 tracking-tight truncate">
+                    {roomLabel}
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2 min-w-0">
+                    <LevelIcon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        currentAct?.id === 3 || level === 13 ? 'text-emerald-300/90' : 'text-cyan-300/90'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-mono text-cyan-300/90 shrink-0">
+                      {displayedAct.label}
                     </span>
+                    <span className="text-slate-600 text-xs shrink-0" aria-hidden="true">·</span>
+                    <span className="font-sans font-semibold text-[13px] lg:text-sm text-slate-100 tracking-tight truncate max-w-[190px] lg:max-w-[260px]">
+                      {LEVEL_NAMES[level] || 'Laboratoire'}
+                    </span>
+                  </span>
+                )}
+
+                {/* Discreet per-Act step dots */}
+                <span className="flex items-center gap-1 shrink-0">
+                  {Array.from(
+                    { length: displayedAct.endLevel - displayedAct.startLevel + 1 },
+                    (_, idx) => {
+                      const stepLevel = displayedAct.startLevel + idx;
+                      const isDone =
+                        visitingRoom === 'act1' || stepLevel <= completedCount;
+                      const isActive =
+                        visitingRoom !== 'act1' &&
+                        stepLevel === level &&
+                        stepLevel > completedCount;
+                      const dotTitle = isDone
+                        ? `${LEVEL_NAMES[stepLevel]} (stabilisé)`
+                        : isActive
+                        ? `${LEVEL_NAMES[stepLevel]} (en cours)`
+                        : 'Étape à débloquer';
+                      return (
+                        <span
+                          key={stepLevel}
+                          title={dotTitle}
+                          className={`rounded-full transition-colors ${
+                            isActive
+                              ? 'w-2 h-2 bg-cyan-300'
+                              : isDone
+                              ? 'w-1.5 h-1.5 bg-emerald-400'
+                              : 'w-1.5 h-1.5 bg-white/20'
+                          }`}
+                        />
+                      );
+                    }
                   )}
-                  <span className="font-semibold text-white">Niveau {level}/13 : {LEVEL_NAMES[level] || 'Laboratoire'}</span>
-                  <span className="text-[10px] text-slate-400">{completedCount}/13 complété{completedCount > 1 ? 's' : ''}</span>
-                </div>
-                <div className="absolute bottom-full left-4 border-4 border-transparent border-b-slate-700"></div>
-                <div className="absolute bottom-[calc(100%-1px)] left-4 border-4 border-transparent border-b-slate-900"></div>
-              </div>
+                </span>
+
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
+                    isMissionMapOpen ? 'rotate-180 text-white' : ''
+                  }`}
+                />
+              </button>
+
+              {visitingRoom === 'act1' && onExitVisitMode && (
+                <button
+                  type="button"
+                  onClick={onExitVisitMode}
+                  className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-[11px] font-mono font-semibold transition-colors shrink-0 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3 h-3" />
+                  <span>Reprendre (Niv. {level})</span>
+                </button>
+              )}
+
+              {/* Mission Map Dropdown (Single Surface, Zero Box-in-Box) */}
+              <AnimatePresence>
+                {isMissionMapOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 4, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute top-full left-2 mt-2 w-80 sm:w-[340px] rounded-2xl bg-slate-950 border border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-4 z-[120]"
+                  >
+                    <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">
+                        Carte de Mission
+                      </span>
+                      <span className="text-[11px] font-mono text-cyan-300 tabular-nums">
+                        {completedCount}/13 étapes
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-white/[0.07]">
+                      {MISSION_ACTS.map((act) => {
+                        const actCount = act.endLevel - act.startLevel + 1;
+                        const actDone = Math.max(
+                          0,
+                          Math.min(actCount, completedCount - act.startLevel + 1)
+                        );
+                        const isActUnlocked = level >= act.startLevel;
+                        const isActCompleted = completedCount >= act.endLevel;
+                        const isCurrentAct =
+                          visitingRoom === 'act1'
+                            ? act.id === 1
+                            : currentAct?.id === act.id;
+
+                        return (
+                          <div key={act.id} className="py-3 first:pt-2.5 last:pb-1 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`text-[10px] font-mono font-bold uppercase tracking-wider ${
+                                      isActCompleted
+                                        ? 'text-emerald-300'
+                                        : isActUnlocked
+                                        ? 'text-cyan-300'
+                                        : 'text-slate-500'
+                                    }`}
+                                  >
+                                    {act.label}
+                                  </span>
+                                  <span className="text-xs font-semibold text-white truncate">
+                                    {act.title}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <span className="text-[11px] font-mono text-slate-400 tabular-nums shrink-0 flex items-center gap-1">
+                                {isActCompleted ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                ) : !isActUnlocked ? (
+                                  <Lock className="w-3 h-3 text-slate-600" />
+                                ) : null}
+                                {actDone}/{actCount}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1">
+                                {Array.from({ length: actCount }, (_, idx) => {
+                                  const stepLevel = act.startLevel + idx;
+                                  const done = stepLevel <= completedCount;
+                                  const active =
+                                    stepLevel === level && stepLevel > completedCount;
+                                  return (
+                                    <span
+                                      key={stepLevel}
+                                      className={`rounded-full ${
+                                        active
+                                          ? 'w-2 h-2 bg-cyan-300'
+                                          : done
+                                          ? 'w-1.5 h-1.5 bg-emerald-400'
+                                          : 'w-1.5 h-1.5 bg-white/15'
+                                      }`}
+                                    />
+                                  );
+                                })}
+                              </div>
+
+                              {act.id === 1 && level >= 4 && onVisitAct1 && visitingRoom !== 'act1' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsMissionMapOpen(false);
+                                    onVisitAct1();
+                                  }}
+                                  className="text-[11px] font-mono font-semibold text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer"
+                                >
+                                  Visiter la salle
+                                </button>
+                              )}
+
+                              {act.id === 1 && visitingRoom === 'act1' && onExitVisitMode && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsMissionMapOpen(false);
+                                    onExitVisitMode();
+                                  }}
+                                  className="text-[11px] font-mono font-semibold text-emerald-300 hover:text-emerald-200 underline underline-offset-4 cursor-pointer"
+                                >
+                                  Reprendre (Niv. {level})
+                                </button>
+                              )}
+
+                              {act.id !== 1 && isCurrentAct && (
+                                <span className="text-[10px] font-mono text-cyan-300/80">
+                                  En cours
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
 
           {isDevMode && (
-            <div className="relative group/dev cursor-pointer flex items-center">
+            <HudTooltip
+              content="Désactiver le mode enseignant"
+              className="relative cursor-pointer flex items-center"
+              contentClassName="text-[10px] md:text-xs text-center"
+            >
               <span 
                 className="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-slate-400 hover:border-rose-400/40 hover:text-rose-300 transition-colors"
                 onClick={(e) => {
@@ -287,13 +539,7 @@ export default function HUD({
               >
                 PROF
               </span>
-              {/* Custom Tooltip */}
-              <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:mt-3.5 opacity-0 invisible translate-y-1 group-hover/dev:opacity-100 group-hover/dev:visible group-hover/dev:translate-y-0 transition-all duration-150 w-max max-w-[90vw] bg-slate-900 text-[10px] md:text-xs text-slate-200 px-2.5 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal text-center">
-                Désactiver le mode enseignant
-                <div className="hidden md:block absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-700"></div>
-                <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900"></div>
-              </div>
-            </div>
+            </HudTooltip>
           )}
         </div>
         {/* Center: Unified Diegetic Status Pill (matches Interlude HUD) */}
@@ -328,7 +574,16 @@ export default function HUD({
                   </div>
                 ))}
                 {lives < 3 && !isInnovationLab && (
-                  <div className="relative group ml-0.5 flex items-center">
+                  <HudTooltip
+                    content={
+                      <div className="flex items-center gap-1.5 justify-center">
+                        <span>Acheter une vie :</span>
+                        <span className={score >= HEART_COST_POINTS ? "text-amber-300 font-bold" : "text-rose-400 font-bold"}>{HEART_COST_POINTS} pts</span>
+                      </div>
+                    }
+                    className="relative ml-0.5 flex items-center"
+                    contentClassName="px-2"
+                  >
                     <button 
                       onClick={buyHeart}
                       disabled={score < HEART_COST_POINTS}
@@ -342,50 +597,16 @@ export default function HUD({
                       <Plus className="w-2.5 h-2.5 stroke-[2.5]" />
                       <span className="hidden sm:inline text-[10px] font-mono font-semibold tabular-nums">{HEART_COST_POINTS}</span>
                     </button>
-                    {/* Tooltip */}
-                    <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:mt-2 opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 w-max max-w-[90vw] bg-slate-900 text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal">
-                      <div className="flex items-center gap-1.5 justify-center">
-                        <span>Acheter une vie :</span>
-                        <span className={score >= HEART_COST_POINTS ? "text-amber-300 font-bold" : "text-rose-400 font-bold"}>{HEART_COST_POINTS} pts</span>
-                      </div>
-                      <div className="hidden md:block absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-700"></div>
-                      <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900"></div>
-                    </div>
-                  </div>
+                  </HudTooltip>
                 )}
               </div>
 
               <span className="w-px h-3.5 bg-white/12" aria-hidden="true" />
 
               {/* Indicative Timer */}
-              <div className="relative group/timer">
-                <div
-                  className={`flex items-center gap-1.5 transition-colors duration-300 cursor-help ${
-                    isInnovationLab
-                      ? 'text-cyan-300'
-                      : 'text-slate-100'
-                  }`}
-                  aria-label={
-                    isInnovationLab
-                      ? `Chrono en pause : ${formattedClock}`
-                      : `Chrono de mission : ${formattedClock}`
-                  }
-                >
-                  {isInnovationLab ? (
-                    <Pause className="w-3.5 h-3.5 text-cyan-300" />
-                  ) : (
-                    <Clock className="w-3.5 h-3.5 text-cyan-300/85" />
-                  )}
-                  <span className="font-semibold font-mono text-xs md:text-[13px] tabular-nums">{formattedClock}</span>
-                  {isInnovationLab ? (
-                    <span className="hidden sm:inline text-[10px] font-mono font-semibold uppercase tracking-wider text-cyan-300/85">
-                      Pause
-                    </span>
-                  ) : null}
-                </div>
-                {/* Timer Tooltip */}
-                <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:mt-2 opacity-0 invisible translate-y-1 group-hover/timer:opacity-100 group-hover/timer:visible group-hover/timer:translate-y-0 transition-all duration-150 w-max max-w-[90vw] bg-slate-900 text-xs text-slate-200 px-2.5 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal text-center">
-                  {isInnovationLab ? (
+              <HudTooltip
+                content={
+                  isInnovationLab ? (
                     <>
                       Chrono en pause :<br />Prenez le temps de concevoir votre brevet
                     </>
@@ -393,16 +614,51 @@ export default function HUD({
                     <>
                       Chrono indicatif (N1 à N12, sans pénalité) :<br />Pause auto hors onglet, aux bilans et au Niveau 13
                     </>
+                  )
+                }
+                className="relative flex items-center"
+                contentClassName="text-center"
+              >
+                <div
+                  className={`flex items-center gap-1.5 transition-colors duration-300 cursor-help ${
+                    isTimerPaused
+                      ? 'text-cyan-300'
+                      : 'text-slate-100'
+                  }`}
+                  aria-label={
+                    isTimerPaused
+                      ? `Chrono en pause : ${formattedClock}`
+                      : `Chrono de mission : ${formattedClock}`
+                  }
+                >
+                  {isTimerPaused ? (
+                    <Pause className="w-3.5 h-3.5 text-cyan-300" />
+                  ) : (
+                    <Clock className="w-3.5 h-3.5 text-cyan-300/85" />
                   )}
-                  <div className="hidden md:block absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-700"></div>
-                  <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900"></div>
+                  <span className="font-semibold font-mono text-xs md:text-[13px] tabular-nums">{formattedClock}</span>
+                  {isTimerPaused ? (
+                    <span className="hidden sm:inline text-[10px] font-mono font-semibold uppercase tracking-wider text-cyan-300/85">
+                      Pause
+                    </span>
+                  ) : null}
                 </div>
-              </div>
+              </HudTooltip>
 
               <span className="w-px h-3.5 bg-white/12" aria-hidden="true" />
 
               {/* Score */}
-              <div className="relative group/score">
+              <HudTooltip
+                content={
+                  <div className="flex flex-col gap-1 text-center md:text-left">
+                    <span className="font-bold text-amber-300">Score de Mission</span>
+                    <span>Missions, glossaire (+{TERM_DISCOVERY_POINTS} pts/terme) et erreurs (-{MISTAKE_SCORE_PENALTY} pts).</span>
+                    <span className="text-[10px] text-slate-400 border-t border-slate-800 mt-1 pt-1 italic whitespace-normal md:whitespace-nowrap">Chaque niveau validé sans erreur maximise votre rang final.</span>
+                  </div>
+                }
+                className="relative flex items-center"
+                contentClassName="px-3 py-2"
+              >
                 <div
                   className="flex items-center gap-1 cursor-help relative"
                   aria-label={`Score : ${score}`}
@@ -433,17 +689,7 @@ export default function HUD({
                     ))}
                   </AnimatePresence>
                 </div>
-                {/* Tooltip for Score */}
-                <div className="fixed top-16 left-1/2 -translate-x-1/2 md:absolute md:top-full md:left-1/2 md:-translate-x-1/2 md:mt-2 opacity-0 invisible translate-y-1 group-hover/score:opacity-100 group-hover/score:visible group-hover/score:translate-y-0 transition-all duration-150 w-max max-w-[90vw] bg-slate-900 text-xs text-slate-200 px-3 py-2 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal">
-                  <div className="flex flex-col gap-1 text-center md:text-left">
-                    <span className="font-bold text-amber-300">Score de Mission</span>
-                    <span>Missions, glossaire (+{TERM_DISCOVERY_POINTS} pts/terme) et erreurs (-{MISTAKE_SCORE_PENALTY} pts).</span>
-                    <span className="text-[10px] text-slate-400 border-t border-slate-800 mt-1 pt-1 italic whitespace-normal md:whitespace-nowrap">Chaque niveau validé sans erreur maximise votre rang final.</span>
-                  </div>
-                  <div className="hidden md:block absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-700"></div>
-                  <div className="hidden md:block absolute bottom-[calc(100%-1px)] left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900"></div>
-                </div>
-              </div>
+              </HudTooltip>
             </div>
 
             {/* Mobile Level Pill (shown from sm to md; on < sm it's inside the mobile menu to avoid overflow) */}
@@ -507,7 +753,11 @@ export default function HUD({
         <div className={`${isActiveMissionHud ? 'hidden md:flex' : 'flex'} items-center gap-1.5 lg:gap-2 xl:justify-self-end`}>
           {level > 0 && level < 14 && (
             <div className="hidden md:flex items-center gap-1.5 lg:gap-2">
-              <div className="relative group">
+              <HudTooltip
+                content="Ouvrir le glossaire"
+                className="relative flex items-center"
+                contentClassName="px-2"
+              >
                 <button 
                   onClick={() => { setShowGlossary(true); }}
                   className="relative flex items-center gap-1.5 bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md text-slate-200 hover:text-white h-8 px-3 rounded-full border border-white/10 hover:border-white/20 text-xs font-medium transition-colors shadow-lg cursor-pointer"
@@ -534,17 +784,17 @@ export default function HUD({
                     ))}
                   </AnimatePresence>
                 </button>
-                <div className="absolute top-full right-0 mt-2 opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 w-max bg-slate-900 text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal">
-                  Ouvrir le glossaire
-                  <div className="absolute bottom-full right-6 border-4 border-transparent border-b-slate-700"></div>
-                  <div className="absolute bottom-[calc(100%-1px)] right-6 border-4 border-transparent border-b-slate-900"></div>
-                </div>
-              </div>
+              </HudTooltip>
             </div>
           )}
 
           {level === 14 && (
-            <div className="relative group">
+            <HudTooltip
+              content="Ouvrir le glossaire"
+              hideOnMobile
+              className="relative flex items-center"
+              contentClassName="px-2"
+            >
               <button
                 onClick={() => setShowGlossary(true)}
                 className="relative flex items-center gap-1.5 bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md text-slate-200 hover:text-white h-8 px-3 rounded-full border border-white/10 hover:border-white/20 text-xs font-medium transition-colors shadow-lg cursor-pointer"
@@ -556,12 +806,7 @@ export default function HUD({
                   {discoveredCount}/{totalTerms}
                 </span>
               </button>
-              <div className="hidden md:block opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-150 absolute top-full right-0 mt-2 w-max bg-slate-900 text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal">
-                Ouvrir le glossaire
-                <div className="absolute bottom-full right-6 border-4 border-transparent border-b-slate-700"></div>
-                <div className="absolute bottom-[calc(100%-1px)] right-6 border-4 border-transparent border-b-slate-900"></div>
-              </div>
-            </div>
+            </HudTooltip>
           )}
 
           {/* Mute Toggle (Always visible on desktop, and visible on mobile when outside active levels) */}
@@ -569,30 +814,31 @@ export default function HUD({
             initial={level === 0 ? { opacity: 0, y: -8 } : false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, delay: level === 0 ? 0.36 : 0, ease: EASE_OUT_EXPO }}
-            className={`relative group/mute ${(level > 0 && level < 14 && lives > 0) ? 'hidden md:block' : 'block'}`}
+            className={`relative ${(level > 0 && level < 14 && lives > 0) ? 'hidden md:block' : 'block'}`}
           >
-            <button
-              type="button"
-              onClick={onToggleMute}
-              className={`flex items-center justify-center gap-1.5 h-8 ${level === 0 ? 'px-3' : 'w-8'} rounded-full backdrop-blur-md border transition-colors shadow-lg cursor-pointer ${
-                isMuted
-                  ? 'bg-rose-950/60 border-rose-400/35 text-rose-300 hover:bg-rose-900/60'
-                  : 'bg-slate-950/65 border-white/10 text-slate-300 hover:text-white hover:border-white/25 hover:bg-white/[0.08]'
-              }`}
-              aria-label={isMuted ? "Activer le son" : "Couper le son"}
+            <HudTooltip
+              content={isMuted ? "Activer le son" : "Couper le son"}
+              hideOnMobile
+              contentClassName="px-2"
             >
-              {isMuted ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
-              {level === 0 && (
-                <span className="text-xs font-mono font-semibold uppercase tracking-wider">
-                  {isMuted ? 'Muet' : 'Son'}
-                </span>
-              )}
-            </button>
-            <div className="hidden md:block opacity-0 invisible translate-y-1 group-hover/mute:opacity-100 group-hover/mute:visible group-hover/mute:translate-y-0 transition-all duration-150 absolute top-full right-0 mt-2 w-max bg-slate-900 text-xs text-slate-200 px-2 py-1.5 rounded border border-slate-700 shadow-xl z-[100] pointer-events-none font-sans not-italic font-normal tracking-normal">
-              {isMuted ? "Activer le son" : "Couper le son"}
-              <div className="absolute bottom-full right-3 border-4 border-transparent border-b-slate-700"></div>
-              <div className="absolute bottom-[calc(100%-1px)] right-3 border-4 border-transparent border-b-slate-900"></div>
-            </div>
+              <button
+                type="button"
+                onClick={onToggleMute}
+                className={`flex items-center justify-center gap-1.5 h-8 ${level === 0 ? 'px-3' : 'w-8'} rounded-full backdrop-blur-md border transition-colors shadow-lg cursor-pointer ${
+                  isMuted
+                    ? 'bg-rose-950/60 border-rose-400/35 text-rose-300 hover:bg-rose-900/60'
+                    : 'bg-slate-950/65 border-white/10 text-slate-300 hover:text-white hover:border-white/25 hover:bg-white/[0.08]'
+                }`}
+                aria-label={isMuted ? "Activer le son" : "Couper le son"}
+              >
+                {isMuted ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
+                {level === 0 && (
+                  <span className="text-xs font-mono font-semibold uppercase tracking-wider">
+                    {isMuted ? 'Muet' : 'Son'}
+                  </span>
+                )}
+              </button>
+            </HudTooltip>
           </motion.div>
         </div>
       </div>
@@ -657,7 +903,7 @@ export default function HUD({
           initial={{ opacity: 0, y: 12, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.24, ease: EASE_OUT_EXPO } }}
           exit={{ opacity: 0, y: 12, scale: 0.95, transition: { duration: 0.16, ease: EASE_IN_OUT } }}
-          className="fixed right-3 bottom-3 z-[55] flex flex-col items-end gap-2 font-sans"
+          className="fixed right-3 bottom-3 z-[60] flex flex-col items-end gap-2 font-sans"
         >
           <AnimatePresence mode="wait" initial={false}>
           {isProfCollapsed ? (

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ShieldAlert, Terminal, Cpu } from 'lucide-react';
 
 export type HydraStatus = 'hostile' | 'warning' | 'synced';
@@ -61,6 +62,7 @@ export default function HydraLog({
   label,
   integrated = false,
 }: HydraLogData & { integrated?: boolean }) {
+  const [emblemFailed, setEmblemFailed] = useState(false);
   const style = HYDRA_STATUS_STYLES[status];
   const StatusIcon = style.icon;
   const displayLabel = normalizeHydraLabel(label, style.label);
@@ -74,7 +76,17 @@ export default function HydraLog({
       }`}
     >
       <div className="flex items-center gap-1.5 shrink-0 font-mono">
-        <StatusIcon className={`w-3.5 h-3.5 shrink-0 ${style.tag}`} aria-hidden="true" />
+        {status === 'hostile' && !emblemFailed ? (
+          <img
+            src="/v2/characters/hydra-hostile.jpg"
+            alt=""
+            aria-hidden="true"
+            onError={() => setEmblemFailed(true)}
+            className="w-4 h-4 rounded-full object-cover border border-rose-400/45 shrink-0"
+          />
+        ) : (
+          <StatusIcon className={`w-3.5 h-3.5 shrink-0 ${style.tag}`} aria-hidden="true" />
+        )}
         <span className={`text-[10px] font-semibold uppercase tracking-[0.14em] ${style.tag}`}>
           {displayLabel}
         </span>

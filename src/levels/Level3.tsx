@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Radar, Search, AlertCircle, CheckCircle2, Wrench, Droplets, ShieldCheck } from 'lucide-react';
+import { Radar, Search, AlertCircle, CheckCircle2, Wrench, Droplets, ShieldCheck, ArrowRight } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -9,11 +9,12 @@ import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
 import Collapsible from '../components/Collapsible';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 import { EASE_OUT_EXPO } from '../utils/motion';
 
-export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; key?: string }) {
+export default function Level3({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
   const [selectedSensor, setSelectedSensor] = useState<string | null>(null);
   const [scannedSensors, setScannedSensors] = useState<string[]>([]);
   const [failedSensors, setFailedSensors] = useState<string[]>([]);
@@ -105,6 +106,11 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
 
   const isSuccess = repairPhase === 'done';
   const isActive = repairPhase === 'detecting' || repairPhase === 'repairing';
+  const selectedSensorObj = sensors.find((s) => s.id === selectedSensor) ?? null;
+
+  useEffect(() => {
+    onSolvedStateChange?.(isSuccess);
+  }, [isSuccess, onSolvedStateChange]);
 
   // Repair status label helper
   const getRepairStatusText = () => {
@@ -114,36 +120,55 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
     return '';
   };
 
-  return (
-    <LevelShell wide>
-      
-      <LevelHeader level={3} icon={Radar} />
+  const content = (
+    <>
+      {!diegeticMode && <LevelHeader level={3} icon={Radar} />}
 
-      <div className="mb-3.5 sm:mb-4">
+      <div className={diegeticMode ? 'mb-2.5 sm:mb-3' : 'mb-3.5 sm:mb-4'}>
         <NaiaDialogue
+          variant={diegeticMode ? 'minimal' : 'default'}
           message={
             <>
               Le refroidissement d'HYDRA est stabilisé, mais les réserves continuent de baisser : une fuite souterraine aggrave la pénurie ! Heureusement, l'<TechTerm term="IA" /> croise la pression et le débit la nuit (03h00) pour éviter les faux positifs.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
+          successFeedback={
+            diegeticMode && isSuccess
+              ? {
+                  title: 'FUITE ISOLÉE AVEC SUCCÈS',
+                  message: (
+                    <>
+                      L'<TechTerm term="IA" /> a croisé la chute de pression (3,7 bar) avec le débit nocturne anormal (46 L/min alors que les usines sont fermées). Les équipes d'intervention sont en route !
+                    </>
+                  ),
+                }
+              : null
+          }
           onDismissReaction={clearError}
           emotion={isSuccess ? 'happy' : 'neutral'}
         />
       </div>
 
       <MissionWorkspace
-        hydra={{
-          status: 'hostile',
-          message: "Chute de pression détectée sur le réseau municipal. Pompage compensatoire maintenu pour sécuriser les serveurs.",
-        }}
+        compact={diegeticMode}
+        minimal={diegeticMode}
+        solved={diegeticMode && isSuccess}
+        hydra={
+          diegeticMode
+            ? null
+            : {
+                status: 'hostile',
+                message: "Chute de pression détectée sur le réseau municipal. Pompage compensatoire maintenu pour sécuriser les serveurs.",
+              }
+        }
         objective="Scannez les capteurs sur la carte radar pour révéler leur télémétrie, puis isolez celui qui cumule une baisse de pression ET un débit nocturne anormalement élevé."
       >
       <div className="space-y-4 text-slate-300">
-        <div className="flex flex-col lg:flex-row gap-6">
+        <div className={`flex flex-col lg:flex-row ${diegeticMode ? 'gap-4 sm:gap-5' : 'gap-6'}`}>
           {/* Interactive Radar Map */}
           <div className="w-full lg:w-1/2 flex flex-col gap-0">
-            <div className="relative bg-slate-950 rounded-2xl border border-white/10 min-h-[350px] overflow-hidden">
+            <div className={`relative bg-slate-950 rounded-2xl border border-white/10 ${diegeticMode ? 'min-h-[300px] sm:min-h-[320px]' : 'min-h-[350px]'} overflow-hidden`}>
               {/* Grid Background */}
               <div className="absolute inset-0 opacity-20 pointer-events-none">
                 <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
@@ -383,13 +408,13 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
 
             {/* Inline Repair Progress Bar — smooth collapsible drawer */}
             <Collapsible isOpen={isActive || isSuccess} innerClassName="pt-3">
-              <div className={`rounded-xl border p-4 transition-colors duration-500 ${
+              <div className={`rounded-xl border ${diegeticMode ? 'p-3' : 'p-4'} transition-colors duration-500 ${
                 isSuccess 
                   ? 'bg-emerald-950/40 border-emerald-500/50' 
                   : 'bg-amber-950/30 border-amber-500/40'
               }`}>
                 {/* Status header */}
-                <div className="flex items-center gap-3 mb-3">
+                <div className={`flex items-center gap-3 ${diegeticMode ? 'mb-2' : 'mb-3'}`}>
                   {isSuccess ? (
                     <motion.div
                       initial={{ scale: 0, rotate: -180 }}
@@ -597,11 +622,55 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
                 );
               })}
             </div>
+
+            {diegeticMode && (
+              <div className="mt-auto pt-1">
+                {repairPhase === 'idle' ? (
+                  <StationCommandButton
+                    onClick={handleConfirm}
+                    tone="sky"
+                    disabled={!selectedSensor}
+                    isError={isErrorFlash}
+                    label={
+                      isErrorFlash
+                        ? 'FAUSSE PISTE · RÉANALYSEZ'
+                        : selectedSensorObj
+                        ? `ISOLER · ${selectedSensorObj.location}`
+                        : 'SÉLECTIONNER UN CAPTEUR'
+                    }
+                    metaBadge={selectedSensor ? `Capteur ${selectedSensor}` : undefined}
+                    showEnterKey={Boolean(selectedSensor)}
+                    hotkeyEnter
+                  />
+                ) : isActive ? (
+                  <StationCommandButton
+                    disabled
+                    tone="amber"
+                    label={
+                      repairPhase === 'detecting'
+                        ? 'ANALYSE DE LA FUITE…'
+                        : 'FERMETURE DES VANNES…'
+                    }
+                    metaBadge="En cours"
+                  />
+                ) : (
+                  <StationCommandButton
+                    onClick={onComplete}
+                    tone="emerald"
+                    label="OUVRIR LE SAS HYDRA"
+                    sublabel="3/3 systèmes stabilisés"
+                    icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+                    showEnterKey
+                    hotkeyEnter
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Confirm selected sensor button */}
-        {repairPhase === 'idle' && (
+        {/* Confirm selected sensor button (non-diegetic mode) */}
+        {!diegeticMode && repairPhase === 'idle' && (
           <div className="flex justify-center pt-1">
             <ActionButton
               onClick={handleConfirm}
@@ -620,7 +689,7 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
 
         {/* Success panel — inline, no modal */}
         <AnimatePresence>
-          {isSuccess && (
+          {!diegeticMode && isSuccess && (
             <LevelSuccessCard
               title="FUITE ISOLÉE AVEC SUCCÈS"
               description={
@@ -635,6 +704,8 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake }: { onCom
         </AnimatePresence>
       </div>
       </MissionWorkspace>
-    </LevelShell>
+    </>
   );
+
+  return diegeticMode ? <div className="space-y-3">{content}</div> : <LevelShell wide>{content}</LevelShell>;
 }

@@ -34,6 +34,8 @@ interface MissionWorkspaceProps {
   objective?: React.ReactNode;
   objectiveChips?: React.ReactNode;
   compact?: boolean;
+  minimal?: boolean;
+  solved?: boolean;
   className?: string;
   bodyClassName?: string;
 }
@@ -49,6 +51,8 @@ export default function MissionWorkspace({
   objective,
   objectiveChips,
   compact = false,
+  minimal = false,
+  solved = false,
   className = '',
   bodyClassName = '',
 }: MissionWorkspaceProps) {
@@ -73,6 +77,33 @@ export default function MissionWorkspace({
   }, [fullObjectiveText, setObjectiveText]);
 
   const hasMissionHeader = Boolean(hydra || objective);
+
+  if (minimal) {
+    return (
+      <section
+        aria-label="Poste de travail de la mission"
+        className={`w-full ${className}`.trim()}
+      >
+        {objective && !solved && (
+          <div className="pb-2.5 mb-3.5 border-b border-white/[0.08] flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-[13.5px] text-slate-100 font-medium leading-snug">
+              <Target
+                className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>{objective}</span>
+            </div>
+            {objectiveChips && (
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {objectiveChips}
+              </div>
+            )}
+          </div>
+        )}
+        <div className={bodyClassName}>{children}</div>
+      </section>
+    );
+  }
 
   return (
     <section

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useId, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Lightbulb, Target, AudioLines, Square, VolumeX } from 'lucide-react';
+import { Lightbulb, Target, AudioLines, Square, VolumeX, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { soundManager } from '../utils/soundManager';
 import { naiaSpeech, pickNaiaVoice } from '../utils/naiaSpeech';
@@ -9,7 +9,7 @@ import { useNaiaHints } from './NaiaContext';
 import HydraLog, { type HydraLogData } from './HydraLog';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
 
-export type NaiaEmotion = 'neutral' | 'alert' | 'happy' | 'thinking';
+export type NaiaEmotion = 'neutral' | 'alert' | 'happy' | 'thinking' | 'sad';
 
 function extractNodeText(node: React.ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node);
@@ -264,6 +264,21 @@ const AVATAR_PALETTE: Record<
     deckTopLine: 'via-indigo-400/60',
     deckDivider: 'border-indigo-400/20',
   },
+  sad: {
+    glow: 'bg-sky-400/28',
+    dropShadow: 'drop-shadow-[0_4px_12px_rgba(96,165,250,0.28)]',
+    focusDropShadow: 'group-focus-visible:drop-shadow-[0_0_10px_rgba(96,165,250,0.95)]',
+    stroke: '#60a5fa',
+    eye: '#93c5fd',
+    antenna: '#7dd3fc',
+    badge: 'text-sky-300 bg-sky-950/70 border-sky-500/40',
+    tooltipBorder: 'border-sky-500/40',
+    statusLabel: 'Inquiète',
+    statusNote: "Les réserves d'eau baissent : elle compte sur vous pour protéger le bassin.",
+    deckBorder: 'border-sky-400/30',
+    deckTopLine: 'via-sky-400/55',
+    deckDivider: 'border-sky-400/18',
+  },
 };
 
 /**
@@ -277,13 +292,23 @@ export function NaiaAvatar({
   isMuted = false,
   tooltipBoundaryRef,
   onToggleSpeech,
+  disableTooltip = false,
+  hasUnread = false,
+  onActivate,
+  ariaLabel,
+  ariaExpanded,
 }: {
   emotion?: NaiaEmotion;
-  size?: 'xs' | 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   isSpeaking?: boolean;
   isMuted?: boolean;
   tooltipBoundaryRef?: React.RefObject<HTMLElement | null>;
   onToggleSpeech?: (e: React.MouseEvent | React.KeyboardEvent) => void;
+  disableTooltip?: boolean;
+  hasUnread?: boolean;
+  onActivate?: (e: React.MouseEvent | React.KeyboardEvent) => void;
+  ariaLabel?: string;
+  ariaExpanded?: boolean;
 }) {
   const gradId = useId();
   const prefersReducedMotion = useReducedMotion();
@@ -293,12 +318,17 @@ export function NaiaAvatar({
       ? 'w-6 h-8'
       : size === 'sm'
       ? 'w-8 h-11'
+      : size === 'lg'
+      ? 'w-12 h-16 sm:w-14 sm:h-[74px]'
+      : size === 'xl'
+      ? 'w-16 h-[84px] sm:w-[74px] sm:h-[98px]'
       : 'w-9 h-12 sm:w-10 sm:h-13';
 
   const [isHovered, setIsHovered] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const isOpen = isHovered || isPinned;
-  const isActive = isOpen || isSpeaking;
+  const isTooltipOpen = !disableTooltip && isOpen;
+  const isActive = isOpen || isSpeaking || hasUnread;
 
   const avatarRef = useRef<HTMLButtonElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -338,7 +368,7 @@ export function NaiaAvatar({
   }, [tooltipBoundaryRef]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isTooltipOpen) return;
     updatePosition();
     window.addEventListener('scroll', updatePosition, { passive: true, capture: true });
     window.addEventListener('resize', updatePosition);
@@ -346,10 +376,10 @@ export function NaiaAvatar({
       window.removeEventListener('scroll', updatePosition, { capture: true });
       window.removeEventListener('resize', updatePosition);
     };
-  }, [isOpen, updatePosition]);
+  }, [isTooltipOpen, updatePosition]);
 
   useEffect(() => {
-    if (!isPinned) return;
+    if (disableTooltip || !isPinned) return;
     const handleOutside = (e: PointerEvent) => {
       const target = e.target as Node;
       if (avatarRef.current?.contains(target) || tooltipRef.current?.contains(target)) return;
@@ -368,14 +398,19 @@ export function NaiaAvatar({
       document.removeEventListener('pointerdown', handleOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isPinned]);
+  }, [disableTooltip, isPinned]);
 
   const handleActivate = (e: React.MouseEvent | React.KeyboardEvent) => {
     e.stopPropagation();
+    if (onActivate) {
+      onActivate(e);
+      return;
+    }
     if (onToggleSpeech) {
       onToggleSpeech(e);
       return;
     }
+    if (disableTooltip) return;
     setIsPinned((prev) => {
       const next = !prev;
       if (!next) setIsHovered(false);
@@ -388,16 +423,17 @@ export function NaiaAvatar({
       <button
         ref={avatarRef}
         type="button"
-        aria-expanded={isOpen}
+        aria-expanded={ariaExpanded ?? (disableTooltip ? undefined : isTooltipOpen)}
         aria-pressed={onToggleSpeech ? isSpeaking : undefined}
         aria-label={
-          onToggleSpeech
+          ariaLabel ??
+          (onToggleSpeech
             ? isMuted
               ? 'Son coupé : activez le son dans la barre du haut pour écouter NAÏA'
               : isSpeaking
               ? 'NAÏA — Arrêter la lecture vocale'
               : 'NAÏA — Cliquer pour écouter le message'
-            : `NAÏA — Votre alliée IA (${pal.statusLabel})`
+            : `NAÏA — Votre alliée IA (${pal.statusLabel})`)
         }
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -446,7 +482,13 @@ export function NaiaAvatar({
               />
               <svg
                 viewBox="10 0 44 59"
-                className={`w-full h-full relative z-10 overflow-visible transition-[filter] duration-300 ${pal.dropShadow} ${pal.focusDropShadow}`}
+                className={`w-full h-full relative z-10 overflow-visible transition-[filter] duration-300 ${
+                  size === 'xl'
+                    ? 'drop-shadow-[0_10px_26px_rgba(2,6,23,0.92)]'
+                    : size === 'lg'
+                    ? 'drop-shadow-[0_6px_18px_rgba(2,6,23,0.92)]'
+                    : pal.dropShadow
+                } ${pal.focusDropShadow}`}
               >
               <defs>
                 <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -555,11 +597,26 @@ export function NaiaAvatar({
                 </>
               ) : emotion === 'alert' ? (
                 <>
-                  <path d="M23 33.5 L29 35.5" stroke={pal.eye} strokeWidth="2" strokeLinecap="round" />
-                  <path d="M41 33.5 L35 35.5" stroke={pal.eye} strokeWidth="2" strokeLinecap="round" />
-                  <circle cx="26.5" cy="37.5" r={isOpen ? '2.4' : '2.1'} fill={pal.eye} />
-                  <circle cx="37.5" cy="37.5" r={isOpen ? '2.4' : '2.1'} fill={pal.eye} />
-                  <line x1="29" y1="41.8" x2="35" y2="41.8" stroke={pal.eye} strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+                  {/* Sourcils inquiets remontés au centre */}
+                  <path d="M22.5 34.8 Q25.8 33.0 29.2 33.4" fill="none" stroke={pal.eye} strokeWidth="1.7" strokeLinecap="round" />
+                  <path d="M41.5 34.8 Q38.2 33.0 34.8 33.4" fill="none" stroke={pal.eye} strokeWidth="1.7" strokeLinecap="round" />
+                  <ellipse cx="26.5" cy="37.4" rx="2.1" ry={isOpen ? 2.5 : 2.25} fill={pal.eye} />
+                  <circle cx="27.3" cy="36.6" r="0.6" fill="#ffffff" opacity="0.85" />
+                  <ellipse cx="37.5" cy="37.4" rx="2.1" ry={isOpen ? 2.5 : 2.25} fill={pal.eye} />
+                  <circle cx="38.3" cy="36.6" r="0.6" fill="#ffffff" opacity="0.85" />
+                  <path d="M29.2 42.1 Q32 40.3 34.8 42.1" fill="none" stroke={pal.eye} strokeWidth="1.6" strokeLinecap="round" opacity="0.88" />
+                </>
+              ) : emotion === 'sad' ? (
+                <>
+                  {/* Sourcils tombants doux + grands yeux abaissés + petite larme */}
+                  <path d="M22.2 35.6 Q25.5 34.2 28.8 32.8" fill="none" stroke={pal.eye} strokeWidth="1.65" strokeLinecap="round" />
+                  <path d="M41.8 35.6 Q38.5 34.2 35.2 32.8" fill="none" stroke={pal.eye} strokeWidth="1.65" strokeLinecap="round" />
+                  <ellipse cx="26.5" cy="38.1" rx="2.15" ry="2.4" fill={pal.eye} />
+                  <circle cx="27.3" cy="37.2" r="0.7" fill="#ffffff" opacity="0.9" />
+                  <ellipse cx="37.5" cy="38.1" rx="2.15" ry="2.4" fill={pal.eye} />
+                  <circle cx="38.3" cy="37.2" r="0.7" fill="#ffffff" opacity="0.9" />
+                  <circle cx="23.5" cy="40.6" r="0.95" fill="#7dd3fc" opacity="0.85" />
+                  <path d="M28.8 42.5 Q32 40.1 35.2 42.5" fill="none" stroke={pal.eye} strokeWidth="1.6" strokeLinecap="round" opacity="0.88" />
                 </>
               ) : emotion === 'thinking' ? (
                 <>
@@ -597,9 +654,10 @@ export function NaiaAvatar({
       </button>
 
       {typeof document !== 'undefined' &&
+        !disableTooltip &&
         createPortal(
           <AnimatePresence>
-            {isOpen && (
+            {isTooltipOpen && (
               <motion.div
                 ref={tooltipRef}
                 role="tooltip"
@@ -708,12 +766,13 @@ interface NaiaDialogueProps {
   objectiveChips?: React.ReactNode;
   hydra?: HydraLogData | null;
   reaction?: { message: React.ReactNode; emotion?: NaiaEmotion } | null;
+  successFeedback?: { title?: React.ReactNode; message: React.ReactNode } | null;
   /** @deprecated Conservé pour compatibilité ; la correction reste consultable sans bouton de fermeture destructif. */
   onDismissReaction?: () => void;
   hideHintButton?: boolean;
   hintStep?: number;
   typingDelayMs?: number;
-  variant?: 'default' | 'deck';
+  variant?: 'default' | 'deck' | 'minimal';
   deckActionSlot?: React.ReactNode;
   deckFooterSlot?: React.ReactNode;
 }
@@ -725,6 +784,7 @@ export default function NaiaDialogue({
   objectiveChips,
   hydra,
   reaction,
+  successFeedback = null,
   hideHintButton = false,
   hintStep,
   typingDelayMs = 0,
@@ -737,6 +797,14 @@ export default function NaiaDialogue({
   const prefersReducedMotion = useReducedMotion();
 
   const contentKey = useMemo(() => extractNodeText(message), [message]);
+  const successKey = useMemo(
+    () => (successFeedback ? extractNodeText(successFeedback.message) : ''),
+    [successFeedback]
+  );
+  const successTitleText = useMemo(
+    () => (successFeedback?.title ? extractNodeText(successFeedback.title) : ''),
+    [successFeedback?.title]
+  );
   const objectiveText = useMemo(() => {
     const obj = objective ? extractNodeText(objective).replace(/\s+/g, ' ').trim() : '';
     const chips = objectiveChips ? extractChipsText(objectiveChips) : '';
@@ -782,19 +850,23 @@ export default function NaiaDialogue({
   const levelHint = hintCtx ? getLevelHint(hintCtx.level, hintStep) : null;
   // L'indice de NAÏA ne se débloque qu'après une réponse erronée sur l'étape en cours.
   const canShowHintControl = Boolean(
-    hintCtx && levelHint && !hideHintButton && emotion !== 'happy' && effectiveReaction
+    hintCtx && levelHint && !hideHintButton && emotion !== 'happy' && effectiveReaction && !successFeedback
   );
   const isHintOpen = Boolean(hintCtx?.isHintOpen && canShowHintControl);
   const showUnreadHintCue = canShowHintControl && !hasReadHint && !isHintOpen;
 
-  const activeChannel: 'hint' | 'reaction' | 'briefing' = isHintOpen
+  const activeChannel: 'success' | 'hint' | 'reaction' | 'briefing' = successFeedback
+    ? 'success'
+    : isHintOpen
     ? 'hint'
     : effectiveReaction && !preferBriefing
     ? 'reaction'
     : 'briefing';
 
   const effectiveEmotion: NaiaEmotion =
-    activeChannel === 'reaction'
+    activeChannel === 'success'
+      ? 'happy'
+      : activeChannel === 'reaction'
       ? effectiveReaction?.emotion ?? 'alert'
       : emotion === 'happy'
       ? 'happy'
@@ -832,7 +904,7 @@ export default function NaiaDialogue({
   useEffect(() => {
     stopSpeech();
     return () => stopSpeech();
-  }, [activeChannel, contentKey, reactionKey, levelHint, stopSpeech]);
+  }, [activeChannel, contentKey, reactionKey, successKey, levelHint, stopSpeech]);
 
   useEffect(() => {
     const handleExternalStop = () => setIsSpeaking(false);
@@ -855,7 +927,9 @@ export default function NaiaDialogue({
     }
 
     let blocks: string[] = [];
-    if (activeChannel === 'reaction' && reactionKey) {
+    if (activeChannel === 'success' && successKey) {
+      blocks = [successTitleText, successKey].filter(Boolean);
+    } else if (activeChannel === 'reaction' && reactionKey) {
       blocks = [reactionKey];
     } else if (activeChannel === 'hint' && levelHint) {
       blocks = [`Indice : ${levelHint}`];
@@ -988,24 +1062,34 @@ export default function NaiaDialogue({
       tag: 'text-emerald-300',
       text: 'text-slate-100',
     },
+    sad: {
+      bubbleSurface:
+        'bg-gradient-to-br from-sky-950/65 via-slate-900/80 to-slate-950/85 border-sky-400/35 shadow-[inset_0_1px_0_rgba(96,165,250,0.14),0_10px_28px_rgba(0,0,0,0.3)]',
+      tag: 'text-sky-300',
+      text: 'text-slate-100',
+    },
   };
 
   const currentMood = moodStyles[effectiveEmotion];
   const currentPal = AVATAR_PALETTE[effectiveEmotion];
-  const hasSegmentedControl = Boolean(effectiveReaction);
+  const hasSegmentedControl = Boolean(effectiveReaction) && activeChannel !== 'success';
 
   const speakerLabel = hasSegmentedControl
     ? 'NAÏA'
-    : emotion === 'happy'
+    : emotion === 'happy' || activeChannel === 'success'
     ? objective
       ? 'NAÏA · Validé'
       : 'NAÏA'
     : emotion === 'alert'
     ? 'NAÏA · Alerte'
+    : emotion === 'sad'
+    ? 'NAÏA · Inquiète'
     : 'NAÏA';
 
   const speechMotionKey =
-    activeChannel === 'reaction'
+    activeChannel === 'success'
+      ? `success-${successKey}`
+      : activeChannel === 'reaction'
       ? `reaction-${reactionKey}`
       : activeChannel === 'hint'
       ? `hint-${hintStep ?? 0}`
@@ -1151,8 +1235,8 @@ export default function NaiaDialogue({
       className={`text-[13px] sm:text-sm leading-relaxed font-normal min-w-0 ${
         hasSegmentedControl ? 'sm:min-h-[2.2rem]' : ''
       } ${currentMood.text}`}
-      role={activeChannel === 'reaction' ? 'status' : undefined}
-      aria-live={activeChannel === 'reaction' ? 'polite' : undefined}
+      role={activeChannel === 'reaction' || activeChannel === 'success' ? 'status' : undefined}
+      aria-live={activeChannel === 'reaction' || activeChannel === 'success' ? 'polite' : undefined}
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -1161,7 +1245,9 @@ export default function NaiaDialogue({
           animate={{ opacity: 1, y: 0, transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
           exit={prefersReducedMotion ? undefined : { opacity: 0, y: -3, transition: { duration: 0.1 } }}
         >
-          {activeChannel === 'reaction' && effectiveReaction ? (
+          {activeChannel === 'success' && successFeedback ? (
+            <span>{successFeedback.message}</span>
+          ) : activeChannel === 'reaction' && effectiveReaction ? (
             <span>{effectiveReaction.message}</span>
           ) : activeChannel === 'hint' && levelHint && hintCtx ? (
             <span>{levelHint}</span>
@@ -1255,6 +1341,55 @@ export default function NaiaDialogue({
               {deckFooterSlot}
             </div>
           )}
+        </div>
+      </motion.div>
+    );
+  }
+
+  if (variant === 'minimal') {
+    const isHighlightedChannel =
+      activeChannel === 'reaction' || activeChannel === 'hint' || activeChannel === 'success';
+    return (
+      <motion.div
+        ref={rootRef}
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+        className="w-full font-sans"
+      >
+        <div
+          onClick={() => {
+            if (activeChannel === 'briefing' && isTyping) {
+              setSkipRequested(true);
+              setIsTyping(false);
+            }
+          }}
+          className={`flex items-center gap-2.5 sm:gap-3 rounded-xl transition-colors duration-200 ${
+            isHighlightedChannel
+              ? `px-3 py-2 border backdrop-blur-md ${currentMood.bubbleSurface}`
+              : 'px-1 py-0.5'
+          } ${activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''}`}
+        >
+          <NaiaAvatar
+            emotion={effectiveEmotion}
+            size="sm"
+            isSpeaking={isSpeaking}
+            isMuted={isAudioMuted}
+            tooltipBoundaryRef={rootRef}
+            onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
+          />
+          <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+            {hasSegmentedControl && speakerHeaderBar}
+            {activeChannel === 'success' && successFeedback?.title && (
+              <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                <span>{successFeedback.title}</span>
+              </div>
+            )}
+            <div className="text-xs sm:text-[13px] leading-snug">
+              {speechBody}
+            </div>
+          </div>
         </div>
       </motion.div>
     );

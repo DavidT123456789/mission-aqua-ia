@@ -20,6 +20,17 @@ class SoundManager {
   initialized: boolean = false;
   private lastClickAt: number = 0;
   private lastFeedbackAt: number = 0;
+  private ambienceNodes: {
+    mode: 'pumping' | 'calm';
+    gain: GainNode;
+    filter: BiquadFilterNode;
+    droneOsc: OscillatorNode;
+    subOsc: OscillatorNode;
+    lfoOsc: OscillatorNode;
+    noiseSource: AudioBufferSourceNode;
+  } | null = null;
+  private pendingAmbienceMode: 'pumping' | 'calm' | null = null;
+  private ambienceStabilization: number = 0;
 
   init() {
     if (this.initialized) {
@@ -58,6 +69,9 @@ class SoundManager {
     this.isMuted = muted;
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.34, this.ctx.currentTime, 0.015);
+    }
+    if (!muted && this.pendingAmbienceMode && !this.ambienceNodes) {
+      this.startAmbience(this.pendingAmbienceMode);
     }
   }
 
@@ -532,6 +546,175 @@ class SoundManager {
       duration: 0.45,
       vol: 0.18,
     });
+  }
+
+  /**
+   * Soft tactile chime when inspecting a Point & Click hotspot or collecting a clue.
+   */
+  playInspect() {
+    this.markFeedback();
+    if (!this.ensureReady(true)) return;
+    this.scheduleCrystalNote(659.25, 0, 0.14, 0.11, 0.15); // E5
+    this.scheduleCrystalNote(987.77, 0.055, 0.22, 0.1, 0.2); // B5
+  }
+
+  /**
+   * Hydraulic release + emerald chime when unlocking the blast door to the next act.
+   */
+  playDoorUnlock() {
+    this.markFeedback();
+    if (!this.ensureReady(true)) return;
+    this.scheduleVoice({
+      freq: 92.5,
+      endFreq: 138.59,
+      type: 'triangle',
+      delay: 0,
+      attack: 0.025,
+      duration: 0.42,
+      vol: 0.16,
+      filterFreq: 380,
+      filterEndFreq: 840,
+    });
+    this.scheduleCrystalNote(523.25, 0.08, 0.22, 0.13, 0.18);
+    this.scheduleCrystalNote(783.99, 0.18, 0.36, 0.15, 0.24);
+    this.scheduleCrystalNote(1046.5, 0.28, 0.52, 0.16, 0.26);
+  }
+
+  /**
+   * Subtle procedural Web Audio room ambience ('pumping' = industrial low hum + mist, 'calm' = soft water flow).
+   */
+  startAmbience(mode: 'pumping' | 'calm' = 'pumping') {
+    this.pendingAmbienceMode = mode;
+    if (this.isMuted) return;
+    if (!this.ensureReady(false) || !this.ctx || !this.masterGain) return;
+    if (this.ambienceNodes) {
+      this.setAmbienceStabilization(mode === 'calm' ? 1 : this.ambienceStabilization);
+      return;
+    }
+
+    try {
+      const now = this.ctx.currentTime;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.038, now + 1.2);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.setValueAtTime(0.9, now);
+      const baseCutoff = mode === 'calm' ? 360 : 210;
+      filter.frequency.setValueAtTime(baseCutoff, now);
+
+      // Soft pink-ish noise buffer (2 seconds loop)
+      const bufferSize = this.ctx.sampleRate * 2;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.950 * b2 + white * 0.048;
+        data[i] = (b0 + b1 + b2 + white * 0.08) * 0.35;
+      }
+      const noiseSource = this.ctx.createBufferSource();
+      noiseSource.buffer = buffer;
+      noiseSource.loop = true;
+
+      // Low industrial / aquatic hum oscillators
+      const droneOsc = this.ctx.createOscillator();
+      droneOsc.type = 'triangle';
+      droneOsc.frequency.setValueAtTime(mode === 'calm' ? 110 : 62, now);
+
+      const droneGain = this.ctx.createGain();
+      droneGain.gain.setValueAtTime(0.22, now);
+
+      const subOsc = this.ctx.createOscillator();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(mode === 'calm' ? 164.81 : 92.5, now);
+
+      const subGain = this.ctx.createGain();
+      subGain.gain.setValueAtTime(0.14, now);
+
+      // Slow breathing LFO on filter cutoff
+      const lfoOsc = this.ctx.createOscillator();
+      lfoOsc.type = 'sine';
+      lfoOsc.frequency.setValueAtTime(0.18, now);
+      const lfoGain = this.ctx.createGain();
+      lfoGain.gain.setValueAtTime(45, now);
+      lfoOsc.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+
+      noiseSource.connect(filter);
+      droneOsc.connect(droneGain);
+      droneGain.connect(filter);
+      subOsc.connect(subGain);
+      subGain.connect(filter);
+
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+
+      noiseSource.start(now);
+      droneOsc.start(now);
+      subOsc.start(now);
+      lfoOsc.start(now);
+
+      this.ambienceNodes = {
+        mode,
+        gain,
+        filter,
+        droneOsc,
+        subOsc,
+        lfoOsc,
+        noiseSource,
+      };
+      this.setAmbienceStabilization(mode === 'calm' ? 1 : this.ambienceStabilization);
+    } catch {
+      /* ignore audio context errors */
+    }
+  }
+
+  /**
+   * Smoothly shifts room ambience from tense industrial pumping (0) to calm stabilized water flow (1).
+   */
+  setAmbienceStabilization(ratio: number) {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    this.ambienceStabilization = clamped;
+    if (!this.ambienceNodes || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      this.ambienceNodes.filter.frequency.setTargetAtTime(210 + clamped * 190, now, 0.4);
+      this.ambienceNodes.droneOsc.frequency.setTargetAtTime(62 + clamped * 48, now, 0.5);
+      this.ambienceNodes.subOsc.frequency.setTargetAtTime(92.5 + clamped * 72.3, now, 0.5);
+      this.ambienceNodes.gain.gain.setTargetAtTime(0.042 - clamped * 0.01, now, 0.4);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  stopAmbience() {
+    this.pendingAmbienceMode = null;
+    const nodes = this.ambienceNodes;
+    this.ambienceNodes = null;
+    if (!nodes || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      nodes.gain.gain.setTargetAtTime(0.0001, now, 0.15);
+      setTimeout(() => {
+        try {
+          nodes.noiseSource.stop();
+          nodes.droneOsc.stop();
+          nodes.subOsc.stop();
+          nodes.lfoOsc.stop();
+          nodes.gain.disconnect();
+        } catch {
+          /* ignore cleanup errors */
+        }
+      }, 450);
+    } catch {
+      /* ignore */
+    }
   }
 
   /**
