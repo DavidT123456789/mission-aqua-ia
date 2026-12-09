@@ -4,7 +4,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Clock, Pause, Plus, Star, Heart, FastForward, Rewind, Menu, X, Volume2, VolumeX, BookOpen, Layers, ChevronDown, ChevronUp, Eye, EyeOff, FileText, Home, ArrowLeft, Check, Lock } from 'lucide-react';
 import {
   LEVEL_NAMES,
-  MISSION_ACTS,
   formatMissionClock,
   HEART_COST_POINTS,
   MISTAKE_SCORE_PENALTY,
@@ -12,10 +11,12 @@ import {
   getActForLevel,
 } from '../constants';
 import Collapsible from './Collapsible';
-import TeacherLevelSelect from './TeacherLevelSelect';
+import TeacherLevelSelect, { type CinematicPreviewId } from './TeacherLevelSelect';
 import { getLevelIcon } from './levelIcons';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
 import { computeViewportClampedTooltip } from '../v2/utils/tooltipPosition';
+import { ROOM_CONFIGS, ROOM_ORDER, getRoomForLevel } from '../v2/data/roomRegistry';
+import type { RoomId } from '../v2/types';
 
 interface HudTooltipProps {
   content: React.ReactNode;
@@ -156,7 +157,7 @@ interface HUDProps {
   setShowGlossary: (show: boolean) => void;
   setLevel: (level: number) => void;
   onPreloadLevel?: (targetLevel: number) => void;
-  onPreviewInterlude?: (targetLevel: 4 | 11) => void;
+  onPreviewInterlude?: (cinematicId: CinematicPreviewId) => void;
   prevLevelDev: () => void;
   skipLevelDev: () => void;
   buyHeart: () => void;
@@ -169,15 +170,15 @@ interface HUDProps {
   roomLabel?: string;
   roomProgressPct?: number;
   completedCountOverride?: number;
-  visitingRoom?: 'act1' | null;
-  onVisitAct1?: () => void;
+  visitingRoom?: RoomId | null;
+  onVisitRoom?: (roomId: RoomId) => void;
   onExitVisitMode?: () => void;
 }
 
 export default function HUD({
   level, elapsedSeconds, lives, score, isDevMode, devAnswers, isMuted,
   discoveredCount, totalTerms,
-  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, buyHeart, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false, immersiveRoom = false, roomLabel, roomProgressPct, completedCountOverride, visitingRoom = null, onVisitAct1, onExitVisitMode
+  setShowGlossary, setLevel, onPreloadLevel, onPreviewInterlude, prevLevelDev, skipLevelDev, buyHeart, onGoHome, onToggleMute, setIsDevMode, onOpenTeacherKit, hideHeader = false, immersiveRoom = false, roomLabel, completedCountOverride, visitingRoom = null, onVisitRoom, onExitVisitMode
 }: HUDProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfCollapsed, setIsProfCollapsed] = useState(false);
@@ -247,10 +248,8 @@ export default function HUD({
   const isInnovationLab = level === 13;
   const isTimerPaused = isInnovationLab || visitingRoom !== null;
   const currentAct = getActForLevel(level);
-  const displayedAct =
-    visitingRoom === 'act1'
-      ? MISSION_ACTS[0]
-      : currentAct;
+  const currentRoom = getRoomForLevel(level);
+  const displayedRoom = visitingRoom ? ROOM_CONFIGS[visitingRoom] : currentRoom;
   const LevelIcon = getLevelIcon(level);
 
   const isActiveMissionHud = level > 0 && level < 14 && lives > 0;
@@ -311,19 +310,19 @@ export default function HUD({
             )
           )}
 
-          {level > 0 && level < 14 && displayedAct && (
+          {level > 0 && level < 14 && displayedRoom && (
             <div ref={missionMapRef} className="hidden md:flex items-center gap-2 min-w-0 relative">
               <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
               <button
                 type="button"
                 onClick={() => setIsMissionMapOpen((prev) => !prev)}
                 aria-expanded={isMissionMapOpen}
-                aria-label="Ouvrir la Carte de Mission par Acte"
+                aria-label="Ouvrir la Carte de Mission par Salle"
                 className="flex items-center gap-2.5 h-8 px-2 -mx-1 rounded-lg hover:bg-white/[0.05] transition-colors cursor-pointer min-w-0"
               >
-                {immersiveRoom && roomLabel ? (
+                {immersiveRoom && (roomLabel || displayedRoom.hudLabel) ? (
                   <span className="font-sans font-semibold text-[13px] lg:text-sm text-slate-100 tracking-tight truncate">
-                    {roomLabel}
+                    {visitingRoom ? displayedRoom.hudLabel : roomLabel ?? displayedRoom.hudLabel}
                   </span>
                 ) : (
                   <span className="flex items-center gap-2 min-w-0">
@@ -334,7 +333,7 @@ export default function HUD({
                       aria-hidden="true"
                     />
                     <span className="text-xs font-mono text-cyan-300/90 shrink-0">
-                      {displayedAct.label}
+                      {displayedRoom.hudLabel}
                     </span>
                     <span className="text-slate-600 text-xs shrink-0" aria-hidden="true">·</span>
                     <span className="font-sans font-semibold text-[13px] lg:text-sm text-slate-100 tracking-tight truncate max-w-[190px] lg:max-w-[260px]">
@@ -343,16 +342,16 @@ export default function HUD({
                   </span>
                 )}
 
-                {/* Discreet per-Act step dots */}
+                {/* Discreet per-Room step dots */}
                 <span className="flex items-center gap-1 shrink-0">
                   {Array.from(
-                    { length: displayedAct.endLevel - displayedAct.startLevel + 1 },
+                    { length: displayedRoom.endLevel - displayedRoom.startLevel + 1 },
                     (_, idx) => {
-                      const stepLevel = displayedAct.startLevel + idx;
+                      const stepLevel = displayedRoom.startLevel + idx;
                       const isDone =
-                        visitingRoom === 'act1' || stepLevel <= completedCount;
+                        visitingRoom !== null || stepLevel <= completedCount;
                       const isActive =
-                        visitingRoom !== 'act1' &&
+                        visitingRoom === null &&
                         stepLevel === level &&
                         stepLevel > completedCount;
                       const dotTitle = isDone
@@ -384,18 +383,19 @@ export default function HUD({
                 />
               </button>
 
-              {visitingRoom === 'act1' && onExitVisitMode && (
+              {visitingRoom !== null && onExitVisitMode && (
                 <button
                   type="button"
                   onClick={onExitVisitMode}
-                  className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-[11px] font-mono font-semibold transition-colors shrink-0 cursor-pointer"
+                  aria-label={`Reprendre la mission (Niveau ${level})`}
+                  className="inline-flex items-center gap-1 h-7 px-2 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-[10.5px] font-mono font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer"
                 >
-                  <ArrowLeft className="w-3 h-3" />
-                  <span>Reprendre (Niv. {level})</span>
+                  <ArrowLeft className="w-3 h-3 shrink-0" />
+                  <span>Reprendre · N{level}</span>
                 </button>
               )}
 
-              {/* Mission Map Dropdown (Single Surface, Zero Box-in-Box) */}
+              {/* Mission Map Dropdown (4 Salles, Single Surface, Zero Box-in-Box) */}
               <AnimatePresence>
                 {isMissionMapOpen && (
                   <motion.div
@@ -403,7 +403,7 @@ export default function HUD({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 4, scale: 0.98 }}
                     transition={{ duration: 0.14 }}
-                    className="absolute top-full left-2 mt-2 w-80 sm:w-[340px] rounded-2xl bg-slate-950 border border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-4 z-[120]"
+                    className="absolute top-full left-2 mt-2 w-80 sm:w-[350px] rounded-2xl bg-slate-950 border border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-4 z-[120]"
                   >
                     <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
                       <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">
@@ -415,55 +415,60 @@ export default function HUD({
                     </div>
 
                     <div className="divide-y divide-white/[0.07]">
-                      {MISSION_ACTS.map((act) => {
-                        const actCount = act.endLevel - act.startLevel + 1;
-                        const actDone = Math.max(
+                      {ROOM_ORDER.map((rId, rIdx) => {
+                        const cfg = ROOM_CONFIGS[rId];
+                        const roomCount = cfg.endLevel - cfg.startLevel + 1;
+                        const roomDoneCount = Math.max(
                           0,
-                          Math.min(actCount, completedCount - act.startLevel + 1)
+                          Math.min(roomCount, completedCount - cfg.startLevel + 1)
                         );
-                        const isActUnlocked = level >= act.startLevel;
-                        const isActCompleted = completedCount >= act.endLevel;
-                        const isCurrentAct =
-                          visitingRoom === 'act1'
-                            ? act.id === 1
-                            : currentAct?.id === act.id;
+                        const isRoomUnlocked = level >= cfg.startLevel || isDevMode;
+                        const isRoomCompleted = completedCount >= cfg.endLevel;
+                        const isCurrentRoom =
+                          visitingRoom !== null
+                            ? visitingRoom === cfg.id
+                            : currentRoom?.id === cfg.id;
+                        const canVisit =
+                          Boolean(onVisitRoom) &&
+                          visitingRoom !== cfg.id &&
+                          (level > cfg.endLevel || (isDevMode && currentRoom?.id !== cfg.id));
 
                         return (
-                          <div key={act.id} className="py-3 first:pt-2.5 last:pb-1 space-y-1.5">
+                          <div key={cfg.id} className="py-2.5 first:pt-2.5 last:pb-1 space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <span
-                                    className={`text-[10px] font-mono font-bold uppercase tracking-wider ${
-                                      isActCompleted
+                                    className={`text-[10px] font-mono font-bold uppercase tracking-wider shrink-0 ${
+                                      isRoomCompleted
                                         ? 'text-emerald-300'
-                                        : isActUnlocked
+                                        : isRoomUnlocked
                                         ? 'text-cyan-300'
                                         : 'text-slate-500'
                                     }`}
                                   >
-                                    {act.label}
+                                    S{rIdx + 1} · ACTE {cfg.actId === 1 ? 'I' : cfg.actId === 2 ? 'II' : 'III'}
                                   </span>
                                   <span className="text-xs font-semibold text-white truncate">
-                                    {act.title}
+                                    {cfg.mapTitle}
                                   </span>
                                 </div>
                               </div>
 
                               <span className="text-[11px] font-mono text-slate-400 tabular-nums shrink-0 flex items-center gap-1">
-                                {isActCompleted ? (
+                                {isRoomCompleted ? (
                                   <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                ) : !isActUnlocked ? (
+                                ) : !isRoomUnlocked ? (
                                   <Lock className="w-3 h-3 text-slate-600" />
                                 ) : null}
-                                {actDone}/{actCount}
+                                {roomDoneCount}/{roomCount}
                               </span>
                             </div>
 
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1">
-                                {Array.from({ length: actCount }, (_, idx) => {
-                                  const stepLevel = act.startLevel + idx;
+                                {Array.from({ length: roomCount }, (_, idx) => {
+                                  const stepLevel = cfg.startLevel + idx;
                                   const done = stepLevel <= completedCount;
                                   const active =
                                     stepLevel === level && stepLevel > completedCount;
@@ -482,12 +487,12 @@ export default function HUD({
                                 })}
                               </div>
 
-                              {act.id === 1 && level >= 4 && onVisitAct1 && visitingRoom !== 'act1' && (
+                              {canVisit && onVisitRoom && (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setIsMissionMapOpen(false);
-                                    onVisitAct1();
+                                    onVisitRoom(cfg.id);
                                   }}
                                   className="text-[11px] font-mono font-semibold text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer"
                                 >
@@ -495,7 +500,7 @@ export default function HUD({
                                 </button>
                               )}
 
-                              {act.id === 1 && visitingRoom === 'act1' && onExitVisitMode && (
+                              {visitingRoom === cfg.id && onExitVisitMode && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -508,7 +513,7 @@ export default function HUD({
                                 </button>
                               )}
 
-                              {act.id !== 1 && isCurrentAct && (
+                              {visitingRoom === null && isCurrentRoom && (
                                 <span className="text-[10px] font-mono text-cyan-300/80">
                                   En cours
                                 </span>
@@ -880,9 +885,20 @@ export default function HUD({
         <div className="flex items-center justify-center gap-2 text-xs font-medium bg-slate-950/65 px-3 py-2 rounded-xl border border-white/10 w-full">
           <Layers className="w-3.5 h-3.5 text-cyan-300/85 shrink-0" />
           <span className="text-slate-300">
-            {currentAct ? `${currentAct.label} · ` : ''}Niveau {level}/13 : <span className="text-white">{LEVEL_NAMES[level]}</span>
+            {displayedRoom ? `${displayedRoom.hudLabel} · ` : ''}Niveau {level}/13 : <span className="text-white">{LEVEL_NAMES[level]}</span>
           </span>
         </div>
+
+        {visitingRoom !== null && onExitVisitMode && (
+          <button
+            type="button"
+            onClick={() => { setIsMobileMenuOpen(false); onExitVisitMode(); }}
+            className="flex items-center justify-center gap-2 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 px-3 py-2 rounded-xl border border-cyan-400/40 text-xs font-mono font-semibold transition-colors w-full"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Reprendre la mission (Niv. {level})</span>
+          </button>
+        )}
 
         <button
           type="button"

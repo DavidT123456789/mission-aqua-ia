@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Database, Filter, Trash2, Scale, ShieldAlert } from 'lucide-react';
+import { Database, Filter, Trash2, Scale, ShieldAlert, ArrowRight } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -8,6 +8,7 @@ import LevelShell from '../components/LevelShell';
 import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 import { STEP_PANEL_MOTION } from '../utils/motion';
@@ -39,7 +40,7 @@ const BIAS_OPTIONS: { id: BiasOptionId; label: string; tag: string; isCorrect: b
 
 const MAX_STORAGE_TB = 75;
 
-export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; key?: string }) {
+export default function Level9({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
   const [phase, setPhase] = useState<1 | 2>(1);
   const [datasets, setDatasets] = useState([
     { id: 1, text: 'Relevés pluviométriques d\'Australie (1995-2020)', size: 45, relevant: false, kept: true },
@@ -56,6 +57,10 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
   const [hasScored, setHasScored] = useState(false);
 
   const isSuccess = hasScored;
+
+  useEffect(() => {
+    onSolvedStateChange?.(isSuccess);
+  }, [isSuccess, onSolvedStateChange]);
 
   const toggleDataset = (id: number) => {
     if (isSuccess || phase !== 1) return;
@@ -121,20 +126,23 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
     }
   };
 
-  return (
-    <LevelShell>
-      <LevelHeader
-        level={9}
-        icon={Filter}
-        rightSlot={
-          <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-slate-950 border border-cyan-500/30 text-cyan-300 shrink-0">
-            Étape {phase} / 2
-          </span>
-        }
-      />
+  const content = (
+    <>
+      {!diegeticMode && (
+        <LevelHeader
+          level={9}
+          icon={Filter}
+          rightSlot={
+            <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-slate-950 border border-cyan-500/30 text-cyan-300 shrink-0">
+              Étape {phase} / 2
+            </span>
+          }
+        />
+      )}
 
-      <div className="mb-3.5 sm:mb-4">
+      <div className={diegeticMode ? '' : 'mb-3.5 sm:mb-4'}>
         <NaiaDialogue
+          variant={diegeticMode ? 'minimal' : 'default'}
           message={
             phase === 1 ? (
               <>
@@ -147,6 +155,18 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
             )
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
+          successFeedback={
+            diegeticMode && isSuccess
+              ? {
+                  title: 'DONNÉES OPTIMISÉES & ÉQUILIBRÉES',
+                  message: (
+                    <>
+                      En supprimant 160 To superflus (70 To propres) ET en corrigeant ce <TechTerm term="Biais">biais</TechTerm> avec les relevés du Quartier Nord, vous obtenez une <TechTerm term="IA" /> sobre et juste !
+                    </>
+                  ),
+                }
+              : null
+          }
           onDismissReaction={clearError}
           emotion={isSuccess ? 'happy' : phase === 2 ? 'alert' : 'neutral'}
           hintStep={phase}
@@ -154,13 +174,20 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
       </div>
 
       <MissionWorkspace
-        hydra={{
-          status: 'warning',
-          message:
-            phase === 1
-              ? "Indexation automatique de 230 To d'archives brutes en cours pour l'entraînement..."
-              : "Pré-test sécheresse : baisse automatique de pression programmée sur le secteur Quartier Nord.",
-        }}
+        compact={diegeticMode}
+        minimal={diegeticMode}
+        solved={diegeticMode && isSuccess}
+        hydra={
+          diegeticMode
+            ? null
+            : {
+                status: 'warning',
+                message:
+                  phase === 1
+                    ? "Indexation automatique de 230 To d'archives brutes en cours pour l'entraînement..."
+                    : "Pré-test sécheresse : baisse automatique de pression programmée sur le secteur Quartier Nord.",
+              }
+        }
         objective={
           phase === 1
             ? `Supprimez les jeux superflus ou hors zone pour passer sous ${MAX_STORAGE_TB} To en gardant les données scientifiques locales.`
@@ -171,11 +198,11 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
             )
         }
       >
-      <div className="space-y-4 text-slate-300">
+      <div className={`${diegeticMode ? 'space-y-2.5' : 'space-y-4'} text-slate-300`}>
         <AnimatePresence mode="wait" initial={false}>
         {phase === 1 && (
-          <motion.div key="l9-phase-1" {...STEP_PANEL_MOTION} className="space-y-4">
-            <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <motion.div key="l9-phase-1" {...STEP_PANEL_MOTION} className={diegeticMode ? 'space-y-2.5' : 'space-y-4'}>
+            <div className={`bg-slate-950/70 border border-slate-800 rounded-xl ${diegeticMode ? 'p-2.5 sm:p-3 space-y-1.5' : 'p-3.5 space-y-2'}`}>
               <div className="flex flex-wrap justify-between items-center gap-2">
                 <p className="text-xs sm:text-sm">
                   Cliquez sur les jeux de données à <strong className="text-red-400">supprimer</strong> de l'entraînement :
@@ -200,7 +227,7 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={`grid grid-cols-1 sm:grid-cols-2 ${diegeticMode ? 'gap-2.5' : 'gap-3'}`}>
               {datasets.map((dataset) => (
                 <div
                   key={dataset.id}
@@ -214,7 +241,7 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
                       toggleDataset(dataset.id);
                     }
                   }}
-                  className={`p-3.5 rounded-xl border-2 flex justify-between items-center gap-2 transition-all text-left cursor-pointer active:scale-[0.985] focus:outline-none focus:ring-2 focus:ring-emerald-400/70 ${
+                  className={`${diegeticMode ? 'p-2.5 sm:p-3' : 'p-3.5'} rounded-xl border-2 flex justify-between items-center gap-2 transition-all text-left cursor-pointer active:scale-[0.985] focus:outline-none focus:ring-2 focus:ring-emerald-400/70 ${
                     !dataset.kept
                       ? 'bg-red-950/20 border-red-500/30 opacity-60'
                       : 'bg-slate-800 border-slate-600 hover:border-emerald-500/50'
@@ -239,14 +266,26 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
               ))}
             </div>
 
-            <div className="flex justify-center mt-4">
-              <ActionButton
+            {diegeticMode ? (
+              <StationCommandButton
                 onClick={checkPhase1}
+                tone="cyan"
                 isError={isErrorFlash}
-              >
-                VÉRIFIER LE JEU DE DONNÉES
-              </ActionButton>
-            </div>
+                label={isErrorFlash ? 'TRI INCOMPLET' : 'VÉRIFIER LE JEU DE DONNÉES'}
+                metaBadge={`${totalDataKept} / ${MAX_STORAGE_TB} To`}
+                showEnterKey
+                hotkeyEnter
+              />
+            ) : (
+              <div className="flex justify-center mt-4">
+                <ActionButton
+                  onClick={checkPhase1}
+                  isError={isErrorFlash}
+                >
+                  VÉRIFIER LE JEU DE DONNÉES
+                </ActionButton>
+              </div>
+            )}
           </motion.div>
         )}
 
@@ -254,9 +293,9 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
           <motion.div
             key="l9-phase-2"
             {...STEP_PANEL_MOTION}
-            className="space-y-4"
+            className={diegeticMode ? 'space-y-2.5' : 'space-y-4'}
           >
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+            <div className={`bg-slate-950 border border-slate-800 rounded-xl ${diegeticMode ? 'p-3 space-y-2' : 'p-4 space-y-3'}`}>
               <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-amber-300">
                 <ShieldAlert className="w-4 h-4 text-amber-400" />
                 Audit de représentativité des capteurs municipaux
@@ -277,7 +316,7 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
               </div>
             </div>
 
-            <div className="space-y-2.5">
+            <div className={diegeticMode ? 'space-y-2' : 'space-y-2.5'}>
               {BIAS_OPTIONS.map((opt) => {
                 const isSelected = selectedBiasOption === opt.id;
                 return (
@@ -290,7 +329,7 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
                       setSelectedBiasOption(opt.id);
                       clearError();
                     }}
-                    className={`w-full p-3.5 rounded-xl border-2 text-left transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 active:scale-[0.99] ${
+                    className={`w-full ${diegeticMode ? 'p-2.5 sm:p-3' : 'p-3.5'} rounded-xl border-2 text-left transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 active:scale-[0.99] ${
                       isSelected
                         ? isSuccess && opt.isCorrect
                           ? 'bg-emerald-950/40 border-emerald-400 text-emerald-100'
@@ -313,23 +352,51 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
               })}
             </div>
 
-            {!isSuccess && (
-              <div className="flex justify-center mt-4">
-                <ActionButton
+            {diegeticMode ? (
+              !isSuccess ? (
+                <StationCommandButton
                   onClick={checkPhase2}
+                  tone="cyan"
                   disabled={!selectedBiasOption}
                   isError={isErrorFlash}
-                >
-                  LANCER L'ENTRAÎNEMENT ÉQUITABLE
-                </ActionButton>
-              </div>
+                  label={
+                    isErrorFlash
+                      ? 'BIAIS NON CORRIGÉ'
+                      : "LANCER L'ENTRAÎNEMENT ÉQUITABLE"
+                  }
+                  showEnterKey={Boolean(selectedBiasOption)}
+                  hotkeyEnter
+                />
+              ) : (
+                <StationCommandButton
+                  onClick={onComplete}
+                  tone="emerald"
+                  label="ARCHIVER & QUITTER"
+                  sublabel="Pupitre de la Charte débloqué"
+                  icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+                  showEnterKey
+                  hotkeyEnter
+                />
+              )
+            ) : (
+              !isSuccess && (
+                <div className="flex justify-center mt-4">
+                  <ActionButton
+                    onClick={checkPhase2}
+                    disabled={!selectedBiasOption}
+                    isError={isErrorFlash}
+                  >
+                    LANCER L'ENTRAÎNEMENT ÉQUITABLE
+                  </ActionButton>
+                </div>
+              )
             )}
           </motion.div>
         )}
         </AnimatePresence>
 
         <AnimatePresence>
-          {isSuccess && (
+          {!diegeticMode && isSuccess && (
             <LevelSuccessCard
               title="DONNÉES OPTIMISÉES & ÉQUILIBRÉES"
               description={
@@ -343,6 +410,8 @@ export default function Level9({ onComplete, onScoreUpdate, onMistake }: { onCom
         </AnimatePresence>
       </div>
       </MissionWorkspace>
-    </LevelShell>
+    </>
   );
+
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell>{content}</LevelShell>;
 }

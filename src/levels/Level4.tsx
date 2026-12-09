@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Map, Snowflake, Sun, Building2, Wind, Fan, Droplets, Gauge, AlertTriangle } from 'lucide-react';
+import { Map, Snowflake, Sun, Building2, Wind, Fan, Droplets, Gauge, AlertTriangle, ArrowRight } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -8,6 +8,7 @@ import LevelShell from '../components/LevelShell';
 import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 
@@ -105,12 +106,16 @@ const COOLING_MODES: { id: CoolingMode; label: string; detail: string }[] = [
   { id: 'free_cooling', label: 'Free Cooling (Air extérieur)', detail: 'Ventilation directe sans évaporation (efficace uniquement en climat froid < 5 °C)' }
 ];
 
-export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; key?: string }) {
+export default function Level4({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
   const [selectedSite, setSelectedSite] = useState<SiteOption['id'] | null>(null);
   const [selectedCooling, setSelectedCooling] = useState<CoolingMode>('evaporative');
   const { errorMsg, isErrorFlash, triggerError, clearError } = useErrorFeedback();
   const [hasScored, setHasScored] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    onSolvedStateChange?.(isSuccess);
+  }, [isSuccess, onSolvedStateChange]);
 
   const selectSite = (id: SiteOption['id']) => {
     if (isSuccess) return;
@@ -155,18 +160,31 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onCom
     onMistake?.();
   };
 
-  return (
-    <LevelShell compact wide>
-      <LevelHeader level={4} icon={Map} compact />
+  const content = (
+    <>
+      {!diegeticMode && <LevelHeader level={4} icon={Map} compact />}
 
-      <div className="mb-3 sm:mb-3.5">
+      <div className={diegeticMode ? '' : 'mb-3 sm:mb-3.5'}>
         <NaiaDialogue
+          variant={diegeticMode ? 'minimal' : 'default'}
           message={
             <>
               HYDRA construit un nouveau <TechTerm term="Datacenter">datacenter</TechTerm> d'entraînement (<TechTerm term="Latence">latence</TechTerm> depuis l'Europe tolérée jusqu'à 40 ms). Testez les systèmes de <TechTerm term="Refroidissement" /> pour simuler l'eau et le <TechTerm term="PUE" /> des 4 sites.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
+          successFeedback={
+            diegeticMode && isSuccess
+              ? {
+                  title: 'IMPLANTATION OPTIMALE VALIDÉE',
+                  message: (
+                    <>
+                      À Luleå (climat froid à 2 °C et latence de 28 ms ≤ 40 ms), le Free Cooling refroidit les <TechTerm term="Serveur">serveurs</TechTerm> sans évaporation massive : PUE à 1,08 et 97 % d'eau en moins par rapport au désert !
+                    </>
+                  ),
+                }
+              : null
+          }
           onDismissReaction={clearError}
           emotion={isSuccess ? 'happy' : 'neutral'}
         />
@@ -174,10 +192,16 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onCom
 
       <MissionWorkspace
         compact
-        hydra={{
-          status: 'hostile',
-          message: "Implantation prioritaire pré-sélectionnée en désert chaud (foncier faible coût, tours évaporatives).",
-        }}
+        minimal={diegeticMode}
+        solved={diegeticMode && isSuccess}
+        hydra={
+          diegeticMode
+            ? null
+            : {
+                status: 'hostile',
+                message: "Implantation prioritaire pré-sélectionnée en désert chaud (foncier faible coût, tours évaporatives).",
+              }
+        }
         objective="Sélectionnez le site et le refroidissement qui respectent les 3 seuils :"
         objectiveChips={
           <>
@@ -193,10 +217,10 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onCom
           </>
         }
       >
-      <div className="space-y-3 text-slate-300">
+      <div className={`${diegeticMode ? 'space-y-2.5' : 'space-y-3'} text-slate-300`}>
         {/* Step 1: Cooling System Selection (de-boxed section header above the 3 cards) */}
         <div>
-          <div className="flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-slate-300 mb-2 px-0.5">
+          <div className={`flex items-center justify-between gap-2 text-xs font-semibold tracking-wide text-slate-300 ${diegeticMode ? 'mb-1.5' : 'mb-2'} px-0.5`}>
             <div className="flex items-center gap-2">
               <Fan className="w-3.5 h-3.5 text-cyan-300/90" />
               <span className="uppercase text-[11px] font-mono tracking-[0.12em]">1. Système de refroidissement à simuler</span>
@@ -214,7 +238,7 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onCom
                   type="button"
                   disabled={isSuccess}
                   onClick={() => selectCooling(mode.id)}
-                  className={`p-3 rounded-xl border text-left transition-all active:scale-[0.985] cursor-pointer ${
+                  className={`${diegeticMode ? 'p-2.5' : 'p-3'} rounded-xl border text-left transition-all active:scale-[0.985] cursor-pointer ${
                     isSelected
                       ? 'bg-emerald-400/[0.08] border-emerald-400/50 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
                       : 'bg-white/[0.025] border-white/[0.07] text-slate-300 hover:bg-white/[0.05] hover:border-white/[0.15]'
@@ -235,9 +259,9 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onCom
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-3.5">
+        <div className={`flex flex-col lg:flex-row ${diegeticMode ? 'gap-3' : 'gap-3.5'}`}>
           {/* Interactive Map Area with Explicit Climate Bands (desktop only to keep mobile compact) */}
-          <div className="hidden lg:flex lg:w-2/5 relative bg-slate-950/65 rounded-2xl border border-white/[0.08] min-h-[225px] items-center justify-center overflow-hidden">
+          <div className={`hidden lg:flex lg:w-2/5 relative bg-slate-950/65 rounded-2xl border border-white/[0.08] ${diegeticMode ? 'min-h-[200px]' : 'min-h-[225px]'} items-center justify-center overflow-hidden`}>
             {/* Explicit Climate Bands */}
             <div className="absolute inset-0 pointer-events-none">
               <div
@@ -334,13 +358,13 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onCom
                   type="button"
                   disabled={isSuccess}
                   onClick={() => selectSite(loc.id)}
-                  className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between active:scale-[0.985] ${
+                  className={`${diegeticMode ? 'p-2.5 sm:p-3' : 'p-3.5'} rounded-xl border text-left transition-all flex flex-col justify-between active:scale-[0.985] ${
                     isSelected
                       ? 'bg-cyan-400/[0.08] border-cyan-400/60 ring-1 ring-cyan-400/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
                       : 'bg-white/[0.025] border-white/[0.08] hover:bg-white/[0.045] hover:border-white/[0.16]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <div className={`flex items-center justify-between gap-2 ${diegeticMode ? 'mb-1.5' : 'mb-2.5'}`}>
                     <div className="flex items-center gap-2 min-w-0">
                       <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-cyan-300' : 'text-slate-400'}`} />
                       <div className="min-w-0">
@@ -354,7 +378,7 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onCom
                   </div>
 
                   {isInoperable ? (
-                    <div className="grid grid-cols-3 gap-2 text-center pt-2.5 border-t border-white/[0.06] text-[11px] items-center">
+                    <div className={`grid grid-cols-3 gap-2 text-center ${diegeticMode ? 'pt-2' : 'pt-2.5'} border-t border-white/[0.06] text-[11px] items-center`}>
                       <div className="col-span-2 bg-rose-500/10 border border-rose-400/25 rounded-lg py-1.5 px-2 flex items-center justify-center gap-1 text-rose-200 font-medium text-[11px]">
                         <AlertTriangle className="w-3 h-3 shrink-0 text-rose-400" />
                         <span>{metrics?.inoperableReason}</span>
@@ -365,7 +389,7 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onCom
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-3 divide-x divide-white/[0.06] text-center pt-2.5 border-t border-white/[0.06] text-[11px]">
+                    <div className={`grid grid-cols-3 divide-x divide-white/[0.06] text-center ${diegeticMode ? 'pt-2' : 'pt-2.5'} border-t border-white/[0.06] text-[11px]`}>
                       <div className="px-1">
                         <div className="text-[10px] text-slate-400 uppercase tracking-wider flex items-center justify-center gap-1 mb-0.5">
                           <Droplets className="w-2.5 h-2.5 text-cyan-400/80" /> Eau
@@ -400,35 +424,69 @@ export default function Level4({ onComplete, onScoreUpdate, onMistake }: { onCom
           </div>
         </div>
 
-        {!isSuccess && (
-          <div className="flex justify-center">
-            <ActionButton
+        {diegeticMode ? (
+          !isSuccess ? (
+            <StationCommandButton
               onClick={checkAnswer}
+              tone="cyan"
               disabled={!selectedSite || !selectedCooling}
               isError={isErrorFlash}
-              size="md"
-            >
-              VALIDER L'IMPLANTATION
-            </ActionButton>
-          </div>
-        )}
-
-        <AnimatePresence>
-          {isSuccess && (
-            <LevelSuccessCard
-              title="IMPLANTATION OPTIMALE VALIDÉE"
-              description={
-                <>
-                  À Luleå (climat froid à 2 °C et latence de 28 ms ≤ 40 ms), le Free Cooling utilise directement l'air extérieur pour refroidir les <TechTerm term="Serveur">serveurs</TechTerm> presque toute l'année. Combiné à l'hydroélectricité, le PUE tombe à 1,08 avec 97 % d'eau en moins par rapport au désert !
-                </>
+              label={
+                isErrorFlash
+                  ? 'CRITÈRES NON RESPECTÉS'
+                  : selectedSite
+                  ? "VALIDER L'IMPLANTATION"
+                  : 'SÉLECTIONNER UN SITE'
               }
-              buttonLabel="CONTINUER LE DÉPLOIEMENT"
-              onContinue={onComplete}
+              showEnterKey={Boolean(selectedSite && selectedCooling)}
+              hotkeyEnter
             />
-          )}
-        </AnimatePresence>
+          ) : (
+            <StationCommandButton
+              onClick={onComplete}
+              tone="emerald"
+              label="ARCHIVER & QUITTER"
+              sublabel="Télémétrie temporelle débloquée"
+              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+              showEnterKey
+              hotkeyEnter
+            />
+          )
+        ) : (
+          <>
+            {!isSuccess && (
+              <div className="flex justify-center">
+                <ActionButton
+                  onClick={checkAnswer}
+                  disabled={!selectedSite || !selectedCooling}
+                  isError={isErrorFlash}
+                  size="md"
+                >
+                  VALIDER L'IMPLANTATION
+                </ActionButton>
+              </div>
+            )}
+
+            <AnimatePresence>
+              {isSuccess && (
+                <LevelSuccessCard
+                  title="IMPLANTATION OPTIMALE VALIDÉE"
+                  description={
+                    <>
+                      À Luleå (climat froid à 2 °C et latence de 28 ms ≤ 40 ms), le Free Cooling utilise directement l'air extérieur pour refroidir les <TechTerm term="Serveur">serveurs</TechTerm> presque toute l'année. Combiné à l'hydroélectricité, le PUE tombe à 1,08 avec 97 % d'eau en moins par rapport au désert !
+                    </>
+                  }
+                  buttonLabel="CONTINUER LE DÉPLOIEMENT"
+                  onContinue={onComplete}
+                />
+              )}
+            </AnimatePresence>
+          </>
+        )}
       </div>
       </MissionWorkspace>
-    </LevelShell>
+    </>
   );
+
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell compact wide>{content}</LevelShell>;
 }

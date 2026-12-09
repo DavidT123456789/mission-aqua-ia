@@ -26,52 +26,29 @@ import {
   type LifeRestoreKind,
 } from './utils/checkpointRules';
 import Intro from './levels/Intro';
-import Act1PumpingRoom from './v2/rooms/Act1PumpingRoom';
+import MissionRoom25D, { preloadRoomLevel } from './v2/rooms/MissionRoom25D';
 import CinematicPlayer from './v2/components/CinematicPlayer';
 import { ACT1_TO_ACT2_CINEMATIC } from './v2/data/act1Data';
+import { ACT2A_TO_2B_CINEMATIC } from './v2/data/act2CoreData';
+import { ACT2_TO_3_CINEMATIC } from './v2/data/act2GovData';
+import { ROOM_CONFIGS, getRoomForLevel } from './v2/data/roomRegistry';
+import type { PlayableLevel, RoomId } from './v2/types';
+import type { CinematicPreviewId } from './components/TeacherLevelSelect';
 import { TERMS_DICTIONARY } from './components/TechTerm';
 import type { BonusMissionId } from './components/BonusMissions';
 
-const LEVEL_LOADERS = {
-  1: () => import('./levels/Level1'),
-  2: () => import('./levels/Level2'),
-  3: () => import('./levels/Level3'),
-  4: () => import('./levels/Level4'),
-  5: () => import('./levels/Level5'),
-  6: () => import('./levels/Level6'),
-  7: () => import('./levels/Level7'),
-  8: () => import('./levels/Level8'),
-  9: () => import('./levels/Level9'),
-  10: () => import('./levels/Level10'),
-  11: () => import('./levels/Level11'),
-  12: () => import('./levels/Level12'),
-  13: () => import('./levels/Level13'),
-  14: () => import('./levels/Outro'),
-} as const;
-
-const Level1 = lazy(LEVEL_LOADERS[1]);
-const Level2 = lazy(LEVEL_LOADERS[2]);
-const Level3 = lazy(LEVEL_LOADERS[3]);
-const Level4 = lazy(LEVEL_LOADERS[4]);
-const Level5 = lazy(LEVEL_LOADERS[5]);
-const Level6 = lazy(LEVEL_LOADERS[6]);
-const Level7 = lazy(LEVEL_LOADERS[7]);
-const Level8 = lazy(LEVEL_LOADERS[8]);
-const Level9 = lazy(LEVEL_LOADERS[9]);
-const Level10 = lazy(LEVEL_LOADERS[10]);
-const Level11 = lazy(LEVEL_LOADERS[11]);
-const Level12 = lazy(LEVEL_LOADERS[12]);
-const Level13 = lazy(LEVEL_LOADERS[13]);
-const Outro = lazy(LEVEL_LOADERS[14]);
+const preloadOutro = () => import('./levels/Outro');
+const Outro = lazy(preloadOutro);
 const preloadGameOver = () => import('./levels/GameOver');
 const GameOver = lazy(preloadGameOver);
 const TeacherKitModal = lazy(() => import('./components/TeacherKitModal'));
 
 function preloadLevel(target: number) {
-  const loader = LEVEL_LOADERS[target as keyof typeof LEVEL_LOADERS];
-  if (loader) {
-    loader().catch(() => {});
+  if (target === 14) {
+    preloadOutro().catch(() => {});
+    return;
   }
+  preloadRoomLevel(target);
 }
 
 function LevelLoadingFallback() {
@@ -252,11 +229,12 @@ export default function App() {
   const [showGlossary, setShowGlossary] = useState(false);
   const [discoveredTerms, setDiscoveredTerms] = useState<string[]>([]);
 
-  // V2 Point & Click State (Acte I)
+  // V2 Point & Click State (Salles 1..4)
   const [collectedItems, setCollectedItems] = useState<string[]>([]);
-  const [act1ReadyToExit, setAct1ReadyToExit] = useState(false);
-  const [activeCinematic, setActiveCinematic] = useState<'act1-to-2' | null>(null);
-  const [visitingRoom, setVisitingRoom] = useState<'act1' | null>(null);
+  const [roomReadyToExit, setRoomReadyToExit] = useState<RoomId | null>(null);
+  const [activeCinematic, setActiveCinematic] = useState<CinematicPreviewId | null>(null);
+  const [visitingRoom, setVisitingRoom] = useState<RoomId | null>(null);
+  const [midActHealCueKey, setMidActHealCueKey] = useState(0);
 
   // Persistence & Sound State
   const [isMuted, setIsMuted] = useState(() => safeGetItem('hydrosave_muted') === 'true');
@@ -504,7 +482,7 @@ export default function App() {
     nickname,
     discoveredTerms,
     collectedItems,
-    act1ReadyToExit,
+    roomReadyToExit,
     finalEvaluation,
     finalLabWaterMl,
     completedBonus,
@@ -529,7 +507,7 @@ export default function App() {
       nickname,
       discoveredTerms,
       collectedItems,
-      act1ReadyToExit,
+      roomReadyToExit,
       finalEvaluation,
       finalLabWaterMl,
       completedBonus,
@@ -549,7 +527,7 @@ export default function App() {
     nickname,
     discoveredTerms,
     collectedItems,
-    act1ReadyToExit,
+    roomReadyToExit,
     finalEvaluation,
     finalLabWaterMl,
     completedBonus,
@@ -608,7 +586,7 @@ export default function App() {
     nickname,
     discoveredTerms,
     collectedItems,
-    act1ReadyToExit,
+    roomReadyToExit,
     finalEvaluation,
     finalLabWaterMl,
     completedBonus,
@@ -683,9 +661,10 @@ export default function App() {
     setFinalLabWaterMl(null);
     setDiscoveredTerms([]);
     setCollectedItems([]);
-    setAct1ReadyToExit(false);
+    setRoomReadyToExit(null);
     setActiveCinematic(null);
     setVisitingRoom(null);
+    setMidActHealCueKey(0);
     discoveredTermsRef.current = [];
     window.dispatchEvent(new CustomEvent('resetDiscoveredTerms'));
   };
@@ -723,7 +702,18 @@ export default function App() {
         (item: unknown): item is string => typeof item === 'string'
       );
       setCollectedItems(loadedItems);
-      setAct1ReadyToExit(Boolean(state.act1ReadyToExit) && loadedLevel === 3);
+      const savedReadyRoom: RoomId | null =
+        state.roomReadyToExit && state.roomReadyToExit in ROOM_CONFIGS
+          ? (state.roomReadyToExit as RoomId)
+          : state.act1ReadyToExit && loadedLevel === 3
+          ? 'salle1'
+          : null;
+      const expectedReadyCfg = savedReadyRoom ? ROOM_CONFIGS[savedReadyRoom] : null;
+      setRoomReadyToExit(
+        expectedReadyCfg && loadedLevel === expectedReadyCfg.endLevel
+          ? savedReadyRoom
+          : null
+      );
       setActiveCinematic(null);
       setVisitingRoom(null);
       setFinalEvaluation(state.finalEvaluation ?? null);
@@ -896,7 +886,7 @@ export default function App() {
       setElapsedSeconds(elapsedSecondsRef.current + 1);
     }, 1000);
     return () => clearInterval(interval);
-  }, [isActive, isTabHidden, showHomeConfirm, showTeacherKit, isTransitioning, pendingLevel, visitingRoom, hasLives, level]);
+  }, [isActive, isTabHidden, showHomeConfirm, showTeacherKit, isTransitioning, pendingLevel, activeCinematic, visitingRoom, hasLives, level]);
 
   // Close modals on Escape key
   useEffect(() => {
@@ -965,9 +955,10 @@ export default function App() {
     setFinalLabWaterMl(null);
     setCompletedBonus([]);
     setCollectedItems([]);
-    setAct1ReadyToExit(false);
+    setRoomReadyToExit(null);
     setActiveCinematic(null);
     setVisitingRoom(null);
+    setMidActHealCueKey(0);
     soundManager.playStart();
   };
 
@@ -1116,74 +1107,128 @@ export default function App() {
     setCollectedItems((prev) => (prev.includes(itemId) ? prev : [...prev, itemId]));
   }, []);
 
-  const handleAct1PuzzleComplete = useCallback((solvedLevel: 1 | 2 | 3) => {
-    if (solvedLevel === 1 || solvedLevel === 2) {
-      const next = (solvedLevel + 1) as 2 | 3;
+  const handleRoomPuzzleComplete = useCallback(
+    (roomId: RoomId, solvedLevel: PlayableLevel) => {
+      const room = ROOM_CONFIGS[roomId];
+      if (solvedLevel < room.endLevel) {
+        const next = (solvedLevel + 1) as PlayableLevel;
+        const { nextLives, restoreKind } = getLevelTransitionLifeRecovery(next, lives);
+        if (nextLives !== lives) {
+          setLives(nextLives);
+        }
+        if (restoreKind === 'plus_one') {
+          soundManager.playHeartRestore();
+          setMidActHealCueKey((k) => k + 1);
+        }
+        setLevelBonusScore(0);
+        progressSnapshotRef.current = {
+          ...progressSnapshotRef.current,
+          level: next,
+          lives: nextLives,
+          roomReadyToExit: null,
+        };
+        persistProgress();
+        setLevel(next);
+        return;
+      }
+
+      setRoomReadyToExit(roomId);
+      progressSnapshotRef.current = {
+        ...progressSnapshotRef.current,
+        level: solvedLevel,
+        roomReadyToExit: roomId,
+      };
+      persistProgress();
+    },
+    [lives, persistProgress]
+  );
+
+  const handleRoomExit = useCallback(
+    (roomId: RoomId) => {
+      if (roomId === 'salle1') {
+        setActiveCinematic('act1-to-2');
+        return;
+      }
+      if (roomId === 'salle2') {
+        setActiveCinematic('act2a-to-2b');
+        return;
+      }
+      if (roomId === 'salle3') {
+        setActiveCinematic('act2-to-3');
+        return;
+      }
+
+      // Salle 4 exit -> Mission Finale (level 14)
+      soundManager.playVictory();
+      triggerCelebration(140);
+      isTransitionPendingRef.current = false;
+      setLastLifeRestoreKind('none');
+      setRoomReadyToExit(null);
+      setActiveCinematic(null);
+      setVisitingRoom(null);
+      progressSnapshotRef.current = {
+        ...progressSnapshotRef.current,
+        level: 14,
+        score: scoreRef.current,
+        baseNetworkWater: baseNetworkWaterRef.current,
+        elapsedSeconds: elapsedSecondsRef.current,
+        roomReadyToExit: null,
+      };
+      persistProgress();
+      setLevel(14);
+    },
+    [persistProgress, triggerCelebration]
+  );
+
+  const handleCompleteCinematic = useCallback(
+    (cinematicId: CinematicPreviewId) => {
+      const next: PlayableLevel =
+        cinematicId === 'act1-to-2' ? 4 : cinematicId === 'act2a-to-2b' ? 9 : 11;
+      const latestScore = scoreRef.current;
+      const latestBaseWater = baseNetworkWaterRef.current;
+      const latestElapsed = elapsedSecondsRef.current;
+      const { nextLives } = getLevelTransitionLifeRecovery(next, lives);
+      const enteredAct = getActForLevel(next);
+      const nextActCheckpoint: ActCheckpoint | null =
+        enteredAct && isActCheckpointEntry(next)
+          ? {
+              actId: enteredAct.id,
+              level: next,
+              score: latestScore,
+              baseNetworkWater: latestBaseWater,
+              elapsedSeconds: latestElapsed,
+            }
+          : actCheckpoint;
+
+      if (nextLives !== lives) {
+        setLives(nextLives);
+      }
+      if (nextActCheckpoint) {
+        setActCheckpoint(nextActCheckpoint);
+      }
+      setRoomReadyToExit(null);
+      setActiveCinematic(null);
+      setVisitingRoom(null);
+      setLastLifeRestoreKind('none');
       setLevelBonusScore(0);
+      setIsActive(true);
+
       progressSnapshotRef.current = {
         ...progressSnapshotRef.current,
         level: next,
-        act1ReadyToExit: false,
+        score: latestScore,
+        baseNetworkWater: latestBaseWater,
+        lives: nextLives,
+        actCheckpoint: nextActCheckpoint,
+        roomReadyToExit: null,
+        elapsedSeconds: latestElapsed,
       };
       persistProgress();
       setLevel(next);
-      return;
-    }
-    setAct1ReadyToExit(true);
-    progressSnapshotRef.current = {
-      ...progressSnapshotRef.current,
-      level: 3,
-      act1ReadyToExit: true,
-    };
-    persistProgress();
-  }, [persistProgress]);
-
-  const handleExitAct1ToAct2 = useCallback(() => {
-    setActiveCinematic('act1-to-2');
-  }, []);
-
-  const handleCompleteAct1ToAct2Cinematic = useCallback(() => {
-    const next = 4;
-    const latestScore = scoreRef.current;
-    const latestBaseWater = baseNetworkWaterRef.current;
-    const latestElapsed = elapsedSecondsRef.current;
-    const { nextLives } = getLevelTransitionLifeRecovery(next, lives);
-    const enteredAct = getActForLevel(next);
-    const nextActCheckpoint: ActCheckpoint | null = enteredAct
-      ? {
-          actId: enteredAct.id,
-          level: next,
-          score: latestScore,
-          baseNetworkWater: latestBaseWater,
-          elapsedSeconds: latestElapsed,
-        }
-      : actCheckpoint;
-
-    if (nextLives !== lives) {
-      setLives(nextLives);
-    }
-    if (nextActCheckpoint) {
-      setActCheckpoint(nextActCheckpoint);
-    }
-    setAct1ReadyToExit(false);
-    setActiveCinematic(null);
-    setLastLifeRestoreKind('none');
-    setLevelBonusScore(0);
-
-    progressSnapshotRef.current = {
-      ...progressSnapshotRef.current,
-      level: next,
-      score: latestScore,
-      baseNetworkWater: latestBaseWater,
-      lives: nextLives,
-      actCheckpoint: nextActCheckpoint,
-      act1ReadyToExit: false,
-      elapsedSeconds: latestElapsed,
-    };
-    persistProgress();
-    setLevel(next);
-    soundManager.playStart();
-  }, [actCheckpoint, lives, persistProgress]);
+      soundManager.playStart();
+    },
+    [actCheckpoint, lives, persistProgress]
+  );
 
   const handleTransitionComplete = () => {
     isTransitionPendingRef.current = false;
@@ -1300,7 +1345,7 @@ export default function App() {
 
   const jumpToLevelDev = (targetLevel: number) => {
     restoreIfGameOverDev();
-    setAct1ReadyToExit(false);
+    setRoomReadyToExit(null);
     setActiveCinematic(null);
     setVisitingRoom(null);
     if (targetLevel <= 2) {
@@ -1343,24 +1388,22 @@ export default function App() {
     jumpToLevelDev(Math.max(0, level - 1));
   };
 
-  const previewInterludeDev = (targetLevel: 4 | 11) => {
+  const previewInterludeDev = (cinematicId: CinematicPreviewId) => {
     restoreIfGameOverDev();
+    const targetLevel =
+      cinematicId === 'act1-to-2' ? 4 : cinematicId === 'act2a-to-2b' ? 9 : 11;
     const targetWater = NETWORK_WATER_BY_LEVEL[targetLevel - 1] ?? 0;
     setBaseNetworkWater(targetWater);
     setDevWaterBonus(false);
-    setIsActive(true);
-    setLastPointsGained(0);
-    setLastElapsedSnapshot(elapsedSecondsRef.current);
-    setLastLifeRestoreKind('none');
-    isTransitionPendingRef.current = true;
-    setPendingLevel(targetLevel);
-    setIsTransitioning(true);
+    setVisitingRoom(null);
+    setRoomReadyToExit(null);
+    setActiveCinematic(cinematicId);
   };
 
   const skipLevelDev = () => {
     if (level >= 14) return;
     restoreIfGameOverDev();
-    setAct1ReadyToExit(false);
+    setRoomReadyToExit(null);
     setActiveCinematic(null);
     setVisitingRoom(null);
     if (level === 0) {
@@ -1372,7 +1415,13 @@ export default function App() {
       setDevWaterBonus(true);
     }
     handleScoreUpdate(200, NETWORK_WATER_BY_LEVEL[level] ?? 0, false);
-    nextLevel();
+    if (level === 13) {
+      soundManager.playVictory();
+      triggerCelebration(140);
+      jumpToLevelDev(14);
+      return;
+    }
+    jumpToLevelDev(level + 1);
   };
 
   const buyHeart = useCallback(() => {
@@ -1402,18 +1451,49 @@ export default function App() {
     [level, showHint, activeObjectiveText, setObjectiveText, isMuted]
   );
 
-  const isAct1Room = level >= 1 && level <= 3 && lives > 0 && !isTransitioning && activeCinematic === null;
-  const isVisitingAct1 = visitingRoom === 'act1' && level >= 4 && level < 14 && lives > 0 && !isTransitioning && activeCinematic === null;
-  const isViewingAct1Room = isAct1Room || isVisitingAct1;
-  const act1ProgressPct =
-    isVisitingAct1 || act1ReadyToExit ? 100 : level === 3 ? 68 : level === 2 ? 34 : 0;
+  const activeRoom = useMemo(() => getRoomForLevel(level), [level]);
+  const isActiveRoom25D = Boolean(
+    activeRoom && lives > 0 && !isTransitioning && activeCinematic === null
+  );
+  const isVisitingRoom25D = Boolean(
+    visitingRoom && level >= 1 && level < 14 && lives > 0 && !isTransitioning && activeCinematic === null
+  );
+  const isViewingRoom25D = isActiveRoom25D || isVisitingRoom25D;
+  const displayedRoomConfig = visitingRoom
+    ? ROOM_CONFIGS[visitingRoom]
+    : activeRoom;
+
+  // Preload current & next room artwork + next cinematic frame silently
+  useEffect(() => {
+    if (!activeRoom) return;
+    const urlsToPreload = [
+      activeRoom.alertImageUrl,
+      activeRoom.stabilizedImageUrl,
+    ];
+    if (activeRoom.id === 'salle1') {
+      urlsToPreload.push('/v2/cinematics/act1-to-2-1.jpg', ROOM_CONFIGS.salle2.alertImageUrl);
+    } else if (activeRoom.id === 'salle2') {
+      urlsToPreload.push('/v2/cinematics/act2a-to-2b-1.jpg', ROOM_CONFIGS.salle3.alertImageUrl);
+    } else if (activeRoom.id === 'salle3') {
+      urlsToPreload.push('/v2/cinematics/act2-to-3-1.jpg', ROOM_CONFIGS.salle4.alertImageUrl);
+    }
+    for (const src of urlsToPreload) {
+      const img = new Image();
+      img.src = src;
+    }
+  }, [activeRoom]);
+
+  const completedCountOverride =
+    isActiveRoom25D && activeRoom && roomReadyToExit === activeRoom.id
+      ? activeRoom.endLevel
+      : undefined;
 
   return (
     <MotionConfig reducedMotion="user">
     <NaiaHintContext.Provider value={naiaHintContextValue}>
     <div className="min-h-screen bg-slate-950 text-slate-200 font-sans flex flex-col items-center p-4 pb-2 overflow-hidden relative">
-      {/* Decorative background elements (mounted ONLY during active gameplay levels 4..13; Intro/Briefing/Act1 Room/Transitions/GameOver/Outro have dedicated backdrops) */}
-      {level > 0 && level < 14 && lives > 0 && !(isTransitioning && pendingLevel !== null) && !isViewingAct1Room && activeCinematic === null && <Background level={level} />}
+      {/* Decorative background elements (skipped for Intro/Briefing/2.5D Rooms/Transitions/GameOver/Outro which have dedicated backdrops) */}
+      {level > 0 && level < 14 && lives > 0 && !(isTransitioning && pendingLevel !== null) && !isViewingRoom25D && activeCinematic === null && <Background level={level} />}
       {/* Success Flash Overlay */}
       <AnimatePresence>
         {isSuccessFlash && !prefersReducedMotion && (
@@ -1479,15 +1559,12 @@ export default function App() {
         }}
         onToggleMute={() => setIsMuted(m => !m)}
         hideHeader={level === 0 && isBriefingOpen}
-        immersiveRoom={isViewingAct1Room}
-        roomLabel={isViewingAct1Room ? 'Acte I · Station de Pompage' : undefined}
-        roomProgressPct={isViewingAct1Room ? act1ProgressPct : undefined}
-        completedCountOverride={
-          isAct1Room && act1ReadyToExit ? 3 : undefined
-        }
+        immersiveRoom={isViewingRoom25D}
+        roomLabel={displayedRoomConfig?.hudLabel}
+        completedCountOverride={completedCountOverride}
         visitingRoom={visitingRoom}
-        onVisitAct1={() => {
-          if (level >= 4 && level < 14) setVisitingRoom('act1');
+        onVisitRoom={(targetRoomId) => {
+          if (level >= 1 && level < 14) setVisitingRoom(targetRoomId);
         }}
         onExitVisitMode={() => setVisitingRoom(null)}
       />
@@ -1743,7 +1820,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Act I -> Act II Storyboard Cinematic */}
+      {/* V2 Transition Cinematics */}
       <AnimatePresence>
         {activeCinematic === 'act1-to-2' && (
           <CinematicPlayer
@@ -1754,7 +1831,31 @@ export default function App() {
             finalCtaLabel="ENTRER DANS L'ACTE II"
             isMuted={isMuted}
             onToggleMute={() => setIsMuted((m) => !m)}
-            onComplete={handleCompleteAct1ToAct2Cinematic}
+            onComplete={() => handleCompleteCinematic('act1-to-2')}
+          />
+        )}
+        {activeCinematic === 'act2a-to-2b' && (
+          <CinematicPlayer
+            key="act2a-to-2b-cinematic"
+            title="Transition · Vers la Gouvernance"
+            subtitle="Cœur HYDRA assaini · Salle d'Audit & Charte"
+            slides={ACT2A_TO_2B_CINEMATIC}
+            finalCtaLabel="ENTRER EN GOUVERNANCE"
+            isMuted={isMuted}
+            onToggleMute={() => setIsMuted((m) => !m)}
+            onComplete={() => handleCompleteCinematic('act2a-to-2b')}
+          />
+        )}
+        {activeCinematic === 'act2-to-3' && (
+          <CinematicPlayer
+            key="act2-to-3-cinematic"
+            title="Transition · Vers le Mode Symbiose"
+            subtitle="Acte II terminé · Entrée dans l'Acte III"
+            slides={ACT2_TO_3_CINEMATIC}
+            finalCtaLabel="ENTRER DANS L'ACTE III"
+            isMuted={isMuted}
+            onToggleMute={() => setIsMuted((m) => !m)}
+            onComplete={() => handleCompleteCinematic('act2-to-3')}
           />
         )}
       </AnimatePresence>
@@ -1781,7 +1882,7 @@ export default function App() {
       <motion.main 
         className={`w-full relative ${
           level > 0 && level < 14 && lives > 0
-            ? isViewingAct1Room
+            ? isViewingRoom25D
               ? 'flex-1 pt-14 md:pt-[64px] pb-1'
               : 'flex-1 pt-14 md:pt-[68px] pb-6'
             : 'pt-14 md:pt-16 pb-2 my-auto'
@@ -1837,11 +1938,12 @@ export default function App() {
               onToggleMute={() => setIsMuted(m => !m)}
               onBriefingOpenChange={setIsBriefingOpen}
             />
-          ) : isVisitingAct1 ? (
-            <Act1PumpingRoom
-              key="act1-visit-room"
-              currentLevel={3}
-              act1Done={true}
+          ) : visitingRoom !== null ? (
+            <MissionRoom25D
+              key={`visit-${visitingRoom}`}
+              roomId={visitingRoom}
+              currentLevel={ROOM_CONFIGS[visitingRoom].endLevel}
+              roomDone={true}
               visitMode={true}
               levelAttemptKey={levelAttemptKey}
               collectedItems={collectedItems}
@@ -1849,56 +1951,16 @@ export default function App() {
               onPuzzleScore={handleScoreUpdate}
               onPuzzleMistake={handleMistake}
               onPuzzleComplete={() => {}}
-              onExitRoomToAct2={() => setVisitingRoom(null)}
+              onExitRoom={() => setVisitingRoom(null)}
               onReturnToActiveMission={() => setVisitingRoom(null)}
               isDevMode={isDevMode}
               isMuted={isMuted}
               isTabHidden={isTabHidden}
-            />
-          ) : level >= 1 && level <= 3 ? (
-            <Act1PumpingRoom
-              key="act1-pumping-room"
-              currentLevel={level as 1 | 2 | 3}
-              act1Done={act1ReadyToExit}
-              levelAttemptKey={levelAttemptKey}
-              collectedItems={collectedItems}
-              onCollectItem={handleCollectItem}
-              onPuzzleScore={handleScoreUpdate}
-              onPuzzleMistake={handleMistake}
-              onPuzzleComplete={handleAct1PuzzleComplete}
-              onExitRoomToAct2={handleExitAct1ToAct2}
-              isDevMode={isDevMode}
-              isMuted={isMuted}
-              isTabHidden={isTabHidden}
-            />
-          ) : level === 4 ? (
-            <Level4 key={`level4-${levelAttemptKey}`} onComplete={nextLevel} onScoreUpdate={handleScoreUpdate} onMistake={handleMistake} />
-          ) : level === 5 ? (
-            <Level5 key={`level5-${levelAttemptKey}`} onComplete={nextLevel} onScoreUpdate={handleScoreUpdate} onMistake={handleMistake} />
-          ) : level === 6 ? (
-            <Level6 key={`level6-${levelAttemptKey}`} onComplete={nextLevel} onScoreUpdate={handleScoreUpdate} onMistake={handleMistake} />
-          ) : level === 7 ? (
-            <Level7 key={`level7-${levelAttemptKey}`} onComplete={nextLevel} onScoreUpdate={handleScoreUpdate} onMistake={handleMistake} />
-          ) : level === 8 ? (
-            <Level8 key={`level8-${levelAttemptKey}`} onComplete={nextLevel} onScoreUpdate={handleScoreUpdate} onMistake={handleMistake} />
-          ) : level === 9 ? (
-            <Level9 key={`level9-${levelAttemptKey}`} onComplete={nextLevel} onScoreUpdate={handleScoreUpdate} onMistake={handleMistake} />
-          ) : level === 10 ? (
-            <Level10 key={`level10-${levelAttemptKey}`} onComplete={nextLevel} onScoreUpdate={handleScoreUpdate} onMistake={handleMistake} />
-          ) : level === 11 ? (
-            <Level11 key={`level11-${levelAttemptKey}`} onComplete={nextLevel} onScoreUpdate={handleScoreUpdate} onMistake={handleMistake} />
-          ) : level === 12 ? (
-            <Level12 key={`level12-${levelAttemptKey}`} onComplete={nextLevel} onScoreUpdate={handleScoreUpdate} onMistake={handleMistake} />
-          ) : level === 13 ? (
-            <Level13 
-              key="level13" 
-              onComplete={nextLevel} 
-              onScoreUpdate={handleScoreUpdate} 
               nickname={nickname}
-              initialEvaluation={finalEvaluation}
-              initialImageUrl={finalImageUrl}
-              initialLabWaterMl={finalLabWaterMl}
-              onFinalize={(evalData, imgUrl, labWaterMl) => {
+              finalEvaluation={finalEvaluation}
+              finalImageUrl={finalImageUrl}
+              finalLabWaterMl={finalLabWaterMl}
+              onFinalizeLab={(evalData, imgUrl, labWaterMl) => {
                 setFinalEvaluation(evalData);
                 setFinalImageUrl(imgUrl);
                 setFinalLabWaterMl(typeof labWaterMl === 'number' ? labWaterMl : null);
@@ -1907,7 +1969,37 @@ export default function App() {
                 }
                 saveFinalImageSafely(imgUrl);
               }}
+            />
+          ) : activeRoom && level >= 1 && level <= 13 ? (
+            <MissionRoom25D
+              key={`room-${activeRoom.id}`}
+              roomId={activeRoom.id}
+              currentLevel={level as PlayableLevel}
+              roomDone={roomReadyToExit === activeRoom.id}
+              levelAttemptKey={levelAttemptKey}
+              collectedItems={collectedItems}
+              midActHealCueKey={midActHealCueKey}
+              onCollectItem={handleCollectItem}
+              onPuzzleScore={handleScoreUpdate}
+              onPuzzleMistake={handleMistake}
+              onPuzzleComplete={(solved) => handleRoomPuzzleComplete(activeRoom.id, solved)}
+              onExitRoom={() => handleRoomExit(activeRoom.id)}
               isDevMode={isDevMode}
+              isMuted={isMuted}
+              isTabHidden={isTabHidden}
+              nickname={nickname}
+              finalEvaluation={finalEvaluation}
+              finalImageUrl={finalImageUrl}
+              finalLabWaterMl={finalLabWaterMl}
+              onFinalizeLab={(evalData, imgUrl, labWaterMl) => {
+                setFinalEvaluation(evalData);
+                setFinalImageUrl(imgUrl);
+                setFinalLabWaterMl(typeof labWaterMl === 'number' ? labWaterMl : null);
+                if (!evalData) {
+                  setDevWaterBonus(false);
+                }
+                saveFinalImageSafely(imgUrl);
+              }}
             />
           ) : level === 14 ? (
             <Outro 

@@ -1,8 +1,11 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ChevronDown, Check, Film, Home, Flag } from 'lucide-react';
-import { LEVEL_NAMES, MISSION_ACTS } from '../constants';
+import { LEVEL_NAMES } from '../constants';
+import { ROOM_CONFIGS, ROOM_ORDER } from '../v2/data/roomRegistry';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
+
+export type CinematicPreviewId = 'act1-to-2' | 'act2a-to-2b' | 'act2-to-3';
 
 interface SelectOption {
   value: string;
@@ -10,14 +13,23 @@ interface SelectOption {
   group?: string;
   kind?: 'home' | 'interlude' | 'level' | 'outro';
   targetLevel?: number;
+  cinematicId?: CinematicPreviewId;
 }
 
 interface TeacherLevelSelectProps {
   level: number;
   onSelectLevel: (level: number) => void;
-  onPreviewInterlude?: (targetLevel: 4 | 11) => void;
+  onPreviewInterlude?: (cinematicId: CinematicPreviewId) => void;
   onHoverLevel?: (targetLevel: number) => void;
 }
+
+const CINEMATIC_BY_ROOM: Partial<
+  Record<string, { id: CinematicPreviewId; label: string }>
+> = {
+  salle2: { id: 'act1-to-2', label: 'Cinématique Acte I → II' },
+  salle3: { id: 'act2a-to-2b', label: 'Transition Cœur → Gouvernance' },
+  salle4: { id: 'act2-to-3', label: 'Cinématique Acte II → III' },
+};
 
 export default function TeacherLevelSelect({
   level,
@@ -36,18 +48,21 @@ export default function TeacherLevelSelect({
     const items: SelectOption[] = [
       { value: '0', label: 'Accueil (Intro & Briefing)', kind: 'home', targetLevel: 0 },
     ];
-    for (const act of MISSION_ACTS) {
-      const group = `${act.label} · ${act.title}`;
-      if ((act.id === 2 || act.id === 3) && hasInterludePreview) {
+    for (const roomId of ROOM_ORDER) {
+      const room = ROOM_CONFIGS[roomId];
+      const group = room.hudLabel;
+      const cin = CINEMATIC_BY_ROOM[roomId];
+      if (cin && hasInterludePreview) {
         items.push({
-          value: `interlude-${act.startLevel}`,
-          label: `Interlude ${act.label}`,
+          value: `cinematic-${cin.id}`,
+          label: cin.label,
           group,
           kind: 'interlude',
-          targetLevel: act.startLevel,
+          targetLevel: room.startLevel,
+          cinematicId: cin.id,
         });
       }
-      for (let lvl = act.startLevel; lvl <= act.endLevel; lvl++) {
+      for (let lvl = room.startLevel; lvl <= room.endLevel; lvl++) {
         items.push({
           value: String(lvl),
           label: `${lvl}. ${LEVEL_NAMES[lvl] || `Niveau ${lvl}`}`,
@@ -127,12 +142,9 @@ export default function TeacherLevelSelect({
 
   const handleChoose = (opt: SelectOption) => {
     setIsOpen(false);
-    if (opt.value.startsWith('interlude-') && onPreviewInterlude) {
-      const target = parseInt(opt.value.replace('interlude-', ''), 10);
-      if (target === 4 || target === 11) {
-        onPreviewInterlude(target);
-        return;
-      }
+    if (opt.cinematicId && onPreviewInterlude) {
+      onPreviewInterlude(opt.cinematicId);
+      return;
     }
     onSelectLevel(parseInt(opt.value, 10));
   };
@@ -158,7 +170,6 @@ export default function TeacherLevelSelect({
     }
   };
 
-  // Group options for rendering with section headers
   let lastGroup: string | undefined;
 
   return (

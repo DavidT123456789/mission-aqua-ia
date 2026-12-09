@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, Send, CheckCircle2, Lightbulb, Droplets, RotateCcw, Lock, Gauge, Loader2, MessageSquareText, ShieldCheck, AlertTriangle, ChevronRight, Wrench } from 'lucide-react';
+import { Sparkles, Send, CheckCircle2, Lightbulb, Droplets, RotateCcw, Lock, Gauge, Loader2, MessageSquareText, ShieldCheck, AlertTriangle, ChevronRight, Wrench, ArrowRight } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -8,6 +8,7 @@ import LevelShell from '../components/LevelShell';
 import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import Collapsible from '../components/Collapsible';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { safeGetItem, safeRemoveItem, safeSetItem } from '../utils/safeStorage';
 import { LAB_REOPEN_PENALTY_POINTS, type Evaluation } from '../constants';
@@ -116,6 +117,8 @@ export default function Level13({
   initialEvaluation = null,
   initialImageUrl = null,
   initialLabWaterMl = null,
+  diegeticMode = false,
+  onSolvedStateChange,
 }: {
   onComplete: () => void;
   onScoreUpdate: (points: number, water: number) => void;
@@ -125,6 +128,8 @@ export default function Level13({
   initialEvaluation?: Evaluation | null;
   initialImageUrl?: string | null;
   initialLabWaterMl?: number | null;
+  diegeticMode?: boolean;
+  onSolvedStateChange?: (solved: boolean) => void;
   key?: string;
 }) {
   const hasRestoredEval = Boolean(initialEvaluation);
@@ -210,6 +215,11 @@ export default function Level13({
   const isIdeaValid = trimmedIdeaLen >= MIN_IDEA_LENGTH && trimmedIdeaLen <= MAX_IDEA_LENGTH;
   const labWaterMl = Math.round((labDraftCount * DRAFT_WATER_ML + labImageCount * IMAGE_WATER_ML) * 10) / 10;
   const formatWaterMl = (ml: number) => `${ml.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} mL`;
+  const isSolved = status === 'final' && Boolean(evaluation && evaluation.score >= 50);
+
+  useEffect(() => {
+    onSolvedStateChange?.(isSolved);
+  }, [isSolved, onSolvedStateChange]);
 
   const handleDevAutoFill = () => {
     setEvalError(null);
@@ -421,56 +431,76 @@ export default function Level13({
     }
   };
 
-  return (
-    <LevelShell>
-      <LevelHeader
-        level={13}
-        icon={Sparkles}
-        rightSlot={
-          status !== 'calibration' ? (
-            <span
-              className={`font-mono text-xs font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 shrink-0 transition-colors ${
-                labWaterMl >= 20
-                  ? 'bg-amber-950/60 border-amber-500/45 text-amber-300'
-                  : labWaterMl > 0
-                  ? 'bg-cyan-950/60 border-cyan-500/40 text-cyan-300'
-                  : 'bg-emerald-950/50 border-emerald-500/35 text-emerald-300'
-              }`}
-              title={`Compteur hydrique du Labo : ${labDraftCount} analyse(s) texte (× 2,5 mL) + ${labImageCount} image(s) IA (× 12 mL)`}
-            >
-              <Droplets className="w-3.5 h-3.5 shrink-0" />
-              <span>Labo : {formatWaterMl(labWaterMl)}</span>
-            </span>
-          ) : undefined
-        }
-      />
+  const content = (
+    <>
+      {!diegeticMode && (
+        <LevelHeader
+          level={13}
+          icon={Sparkles}
+          rightSlot={
+            status !== 'calibration' ? (
+              <span
+                className={`font-mono text-xs font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 shrink-0 transition-colors ${
+                  labWaterMl >= 20
+                    ? 'bg-amber-950/60 border-amber-500/45 text-amber-300'
+                    : labWaterMl > 0
+                    ? 'bg-cyan-950/60 border-cyan-500/40 text-cyan-300'
+                    : 'bg-emerald-950/50 border-emerald-500/35 text-emerald-300'
+                }`}
+                title={`Compteur hydrique du Labo : ${labDraftCount} analyse(s) texte (× 2,5 mL) + ${labImageCount} image(s) IA (× 12 mL)`}
+              >
+                <Droplets className="w-3.5 h-3.5 shrink-0" />
+                <span>Labo : {formatWaterMl(labWaterMl)}</span>
+              </span>
+            ) : undefined
+          }
+        />
+      )}
 
       {/* Compact 3-Step Lab Progress Strip */}
-      <div className="mb-4 grid grid-cols-3 gap-2 font-mono text-[11px]">
-        {[
-          { id: 1, label: '1. Réflexes', active: status === 'calibration', done: status !== 'calibration' },
-          { id: 2, label: '2. Conception', active: status === 'input' || status === 'draft', done: status === 'final' },
-          { id: 3, label: '3. Brevet', active: status === 'final', done: false },
-        ].map((step) => (
-          <div
-            key={step.id}
-            className={`px-2.5 py-1.5 rounded-lg border text-center font-bold uppercase tracking-wider transition-colors ${
-              step.active
-                ? 'bg-cyan-950/50 border-cyan-400/50 text-cyan-300'
-                : step.done
-                ? 'bg-emerald-950/35 border-emerald-500/30 text-emerald-400'
-                : 'bg-slate-950/50 border-white/[0.06] text-slate-500'
+      <div className={`${diegeticMode ? 'mb-2' : 'mb-4'} flex flex-wrap items-center gap-2 font-mono text-[11px]`}>
+        <div className="flex-1 grid grid-cols-3 gap-2 min-w-[240px]">
+          {[
+            { id: 1, label: '1. Réflexes', active: status === 'calibration', done: status !== 'calibration' },
+            { id: 2, label: '2. Conception', active: status === 'input' || status === 'draft', done: status === 'final' },
+            { id: 3, label: '3. Brevet', active: status === 'final', done: false },
+          ].map((step) => (
+            <div
+              key={step.id}
+              className={`px-2.5 ${diegeticMode ? 'py-1' : 'py-1.5'} rounded-lg border text-center font-bold uppercase tracking-wider transition-colors ${
+                step.active
+                  ? 'bg-cyan-950/50 border-cyan-400/50 text-cyan-300'
+                  : step.done
+                  ? 'bg-emerald-950/35 border-emerald-500/30 text-emerald-400'
+                  : 'bg-slate-950/50 border-white/[0.06] text-slate-500'
+              }`}
+            >
+              {step.label}
+            </div>
+          ))}
+        </div>
+        {diegeticMode && status !== 'calibration' && (
+          <span
+            className={`font-mono text-xs font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1.5 shrink-0 transition-colors ${
+              labWaterMl >= 20
+                ? 'bg-amber-950/60 border-amber-500/45 text-amber-300'
+                : labWaterMl > 0
+                ? 'bg-cyan-950/60 border-cyan-500/40 text-cyan-300'
+                : 'bg-emerald-950/50 border-emerald-500/35 text-emerald-300'
             }`}
+            title={`Compteur hydrique du Labo : ${labDraftCount} analyse(s) texte (× 2,5 mL) + ${labImageCount} image(s) IA (× 12 mL)`}
           >
-            {step.label}
-          </div>
-        ))}
+            <Droplets className="w-3.5 h-3.5 shrink-0" />
+            <span>Labo : {formatWaterMl(labWaterMl)}</span>
+          </span>
+        )}
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
       {status === 'calibration' && currentCalib && (
-        <motion.div key="l13-calibration" {...TAB_PANEL_MOTION} className="space-y-3.5 sm:space-y-4">
+        <motion.div key="l13-calibration" {...TAB_PANEL_MOTION} className={diegeticMode ? 'space-y-2.5' : 'space-y-3.5 sm:space-y-4'}>
           <NaiaDialogue
+            variant={diegeticMode ? 'minimal' : 'default'}
             message={
               <>
                 Dernière ligne droite ! Avant d'ouvrir la console de l'Innovation Lab (où l'<TechTerm term="IA Générative">IA générative</TechTerm> consomme ~2–3 mL par relance texte et ~12 mL par image prototype), validez ces 2 réflexes pour réussir votre <TechTerm term="Prompt">prompt</TechTerm> du premier coup.
@@ -480,15 +510,21 @@ export default function Level13({
           />
 
           <MissionWorkspace
-            hydra={{
-              status: 'synced',
-              message: "Mode Symbiose activé. Accréditation « Prompt Sobre » requise avant d'ouvrir le générateur.",
-            }}
+            compact={diegeticMode}
+            minimal={diegeticMode}
+            hydra={
+              diegeticMode
+                ? null
+                : {
+                    status: 'synced',
+                    message: "Mode Symbiose activé. Accréditation « Prompt Sobre » requise avant d'ouvrir le générateur.",
+                  }
+            }
             objective="Complétez la calibration « L'Art du Prompt Sobre » pour déverrouiller l'atelier de conception."
           >
           <div className="font-sans overflow-hidden">
             <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={`calib-${calibStep}`} {...STEP_PANEL_MOTION} className="space-y-3.5">
+              <motion.div key={`calib-${calibStep}`} {...STEP_PANEL_MOTION} className={diegeticMode ? 'space-y-2.5' : 'space-y-3.5'}>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                   <span className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
                     <MessageSquareText className="w-4 h-4 text-emerald-400" />
@@ -518,7 +554,7 @@ export default function Level13({
                         key={opt.id}
                         type="button"
                         onClick={() => handleSelectCalib(opt)}
-                        className={`w-full p-3 rounded-xl border text-left transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 active:scale-[0.99] ${
+                        className={`w-full ${diegeticMode ? 'p-2.5' : 'p-3'} rounded-xl border text-left transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2 active:scale-[0.99] ${
                           showGood
                             ? 'bg-emerald-950/50 border-emerald-400 text-emerald-100'
                             : showBad
@@ -581,8 +617,9 @@ export default function Level13({
       )}
 
       {status === 'input' && !isAnalyzing && (
-        <motion.div key="l13-input" {...TAB_PANEL_MOTION} className="space-y-3.5 sm:space-y-4">
+        <motion.div key="l13-input" {...TAB_PANEL_MOTION} className={diegeticMode ? 'space-y-2.5' : 'space-y-3.5 sm:space-y-4'}>
           <NaiaDialogue
+            variant={diegeticMode ? 'minimal' : 'default'}
             message={
               <>
                 Vous avez repris le contrôle d'HYDRA. Utilisez maintenant l'IA générative de façon ciblée et sobre (~2–3 mL par analyse texte, ~12 mL par prototype 3D) pour déposer votre brevet.
@@ -594,16 +631,22 @@ export default function Level13({
           />
 
           <MissionWorkspace
-            hydra={{
-              status: 'synced',
-              message: "Mode Symbiose activé. Noyau ouvert à l'éco-innovation.",
-            }}
+            compact={diegeticMode}
+            minimal={diegeticMode}
+            hydra={
+              diegeticMode
+                ? null
+                : {
+                    status: 'synced',
+                    message: "Mode Symbiose activé. Noyau ouvert à l'éco-innovation.",
+                  }
+            }
             objective={
               <>
                 Rédigez un <TechTerm term="Prompt">prompt</TechTerm> précis dès le premier essai en couvrant les 4 piliers ci-dessous.
               </>
             }
-            bodyClassName="space-y-3.5"
+            bodyClassName={diegeticMode ? 'space-y-2.5' : 'space-y-3.5'}
           >
 
           {isDevMode && (
@@ -648,7 +691,7 @@ export default function Level13({
               }}
               maxLength={MAX_IDEA_LENGTH}
               placeholder="Décrivez votre invention : problème d'eau ciblé, capteurs/IA sobre utilisés, mécanisme concret et économie attendue (20 à 1 500 caractères)…"
-              className="block w-full h-44 bg-slate-950/85 border border-white/15 rounded-xl p-4 text-sm sm:text-base text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/15 transition-all resize-y font-sans leading-relaxed"
+              className={`block w-full ${diegeticMode ? 'h-32 sm:h-36 p-3' : 'h-44 p-4'} bg-slate-950/85 border border-white/15 rounded-xl text-sm sm:text-base text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/15 transition-all resize-y font-sans leading-relaxed`}
             />
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <span className="text-[11px] font-mono text-emerald-400/75">
@@ -672,7 +715,7 @@ export default function Level13({
             <ActionButton
               onClick={analyzeDraft}
               disabled={!isIdeaValid}
-              size="lg"
+              size={diegeticMode ? 'md' : 'lg'}
             >
               <Send className="w-4 h-4" />
               <span>ANALYSER MON CONCEPT</span>
@@ -684,7 +727,7 @@ export default function Level13({
 
       {isAnalyzing && (
         <motion.div key="l13-analyzing" {...TAB_PANEL_MOTION}>
-          <MissionWorkspace bodyClassName="flex flex-col items-center justify-center py-12 space-y-6">
+          <MissionWorkspace compact={diegeticMode} minimal={diegeticMode} bodyClassName="flex flex-col items-center justify-center py-12 space-y-6">
           <div className="relative flex items-center justify-center w-28 h-28">
             <div className="absolute inset-0 bg-emerald-500/20 rounded-full blur-2xl animate-pulse"></div>
             <div className="absolute inset-0 border-t-4 border-b-4 border-emerald-500 rounded-full animate-[spin_2s_linear_infinite]"></div>
@@ -709,19 +752,20 @@ export default function Level13({
         <motion.div
           key="l13-draft"
           {...TAB_PANEL_MOTION}
-          className="space-y-3.5 sm:space-y-4"
+          className={diegeticMode ? 'space-y-2.5' : 'space-y-3.5 sm:space-y-4'}
         >
           <NaiaDialogue
+            variant={diegeticMode ? 'minimal' : 'default'}
             hideHintButton
             message={`Analyse terminée pour « ${evaluation.title} » (${evaluation.score} %). ${evaluation.score >= 80 ? "Excellent concept : niveau Légendaire atteint !" : evaluation.score >= 50 ? "Bon concept : le prototype est débloqué." : "Il manque encore un peu de précision technique pour débloquer le prototype."}`}
             emotion={evaluation.score >= 50 ? 'happy' : 'neutral'}
           />
 
-          <MissionWorkspace bodyClassName="space-y-4">
+          <MissionWorkspace compact={diegeticMode} minimal={diegeticMode} bodyClassName={diegeticMode ? 'space-y-2.5' : 'space-y-4'}>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className={`bg-slate-950 border-2 ${scoreStyle.border} rounded-2xl p-5 transition-all duration-500`}>
-              <div className="flex flex-wrap justify-between items-start gap-2 mb-3">
+          <div className={`grid grid-cols-1 md:grid-cols-2 ${diegeticMode ? 'gap-3' : 'gap-4'}`}>
+            <div className={`bg-slate-950 border-2 ${scoreStyle.border} rounded-2xl ${diegeticMode ? 'p-3.5' : 'p-5'} transition-all duration-500`}>
+              <div className={`flex flex-wrap justify-between items-start gap-2 ${diegeticMode ? 'mb-2' : 'mb-3'}`}>
                 <h3 className={`${scoreStyle.text} font-bold text-sm flex items-center gap-2`}>
                   <Gauge className="w-4 h-4 shrink-0" />
                   <span>POTENTIEL D'INNOVATION</span>
@@ -730,8 +774,8 @@ export default function Level13({
                   RANG : {scoreStyle.label}
                 </span>
               </div>
-              <div className="flex items-center justify-center py-4">
-                <div className="relative w-36 h-36 flex items-center justify-center">
+              <div className={`flex items-center justify-center ${diegeticMode ? 'py-1.5' : 'py-4'}`}>
+                <div className={`relative ${diegeticMode ? 'w-28 h-28' : 'w-36 h-36'} flex items-center justify-center`}>
                   <svg className="w-full h-full transform -rotate-90" viewBox="0 0 160 160">
                     <circle cx="80" cy="80" r="68" stroke="currentColor" strokeWidth="11" fill="transparent" className="text-slate-900" />
                     <motion.circle
@@ -744,7 +788,7 @@ export default function Level13({
                     />
                   </svg>
                   <div className="absolute flex flex-col items-center">
-                    <span className={`text-3xl font-black font-mono ${scoreStyle.text}`}>{evaluation.score} %</span>
+                    <span className={`${diegeticMode ? 'text-2xl' : 'text-3xl'} font-black font-mono ${scoreStyle.text}`}>{evaluation.score} %</span>
                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Score global</span>
                   </div>
                 </div>
@@ -769,13 +813,13 @@ export default function Level13({
               </div>
             </div>
 
-            <div className="bg-slate-950 border border-cyan-500/20 p-5 rounded-2xl flex flex-col justify-between gap-4">
-              <div className="space-y-3">
+            <div className={`bg-slate-950 border border-cyan-500/20 ${diegeticMode ? 'p-3.5 gap-2.5' : 'p-5 gap-4'} rounded-2xl flex flex-col justify-between`}>
+              <div className={diegeticMode ? 'space-y-2' : 'space-y-3'}>
                 <h3 className="font-mono text-xs text-emerald-400 font-bold uppercase tracking-wider flex items-center gap-2">
                   <Sparkles className="w-4 h-4 shrink-0" />
                   <span>Pistes d'amélioration</span>
                 </h3>
-                <div className="bg-emerald-950/20 p-3.5 rounded-xl border border-emerald-500/15 text-sm text-emerald-100 leading-relaxed">
+                <div className={`bg-emerald-950/20 ${diegeticMode ? 'p-2.5 text-xs sm:text-sm' : 'p-3.5 text-sm'} rounded-xl border border-emerald-500/15 text-emerald-100 leading-relaxed`}>
                   {evaluation.feedback}
                 </div>
               </div>
@@ -795,7 +839,7 @@ export default function Level13({
           </div>
 
           {evaluation.score >= 50 && (
-            <div className="bg-slate-950/85 border border-cyan-500/25 rounded-2xl p-4 space-y-2.5">
+            <div className={`bg-slate-950/85 border border-cyan-500/25 rounded-2xl ${diegeticMode ? 'p-3 space-y-2' : 'p-4 space-y-2.5'}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
                   <Droplets className="w-4 h-4 text-cyan-400" />
@@ -810,7 +854,7 @@ export default function Level13({
                   type="button"
                   aria-pressed={visualMode === 'ai_3d'}
                   onClick={() => { soundManager.playClick(); setVisualMode('ai_3d'); }}
-                  className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                  className={`${diegeticMode ? 'p-2.5' : 'p-3'} rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
                     visualMode === 'ai_3d'
                       ? 'bg-cyan-950/45 border-cyan-400 text-white'
                       : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:border-slate-600'
@@ -828,7 +872,7 @@ export default function Level13({
                   type="button"
                   aria-pressed={visualMode === 'sober_svg'}
                   onClick={() => { soundManager.playClick(); setVisualMode('sober_svg'); }}
-                  className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                  className={`${diegeticMode ? 'p-2.5' : 'p-3'} rounded-xl border text-left transition-all flex items-center justify-between gap-3 cursor-pointer ${
                     visualMode === 'sober_svg'
                       ? 'bg-emerald-950/45 border-emerald-400 text-white'
                       : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:border-slate-600'
@@ -892,10 +936,11 @@ export default function Level13({
           initial={{ opacity: 0, scale: 0.97, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: 0.3, ease: EASE_OUT_EXPO } }}
           exit={{ opacity: 0, y: -8, transition: { duration: 0.16 } }}
-          className="space-y-3.5 sm:space-y-4"
+          className={diegeticMode ? 'space-y-2.5' : 'space-y-3.5 sm:space-y-4'}
         >
           {/* Bilan hydrique assumé du Labo */}
           <NaiaDialogue
+            variant={diegeticMode ? 'minimal' : 'default'}
             hideHintButton
             emotion={labDraftCount >= 3 ? 'neutral' : 'happy'}
             message={
@@ -919,11 +964,11 @@ export default function Level13({
             }
           />
 
-          <MissionWorkspace bodyClassName="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <MissionWorkspace compact={diegeticMode} minimal={diegeticMode} solved={diegeticMode && isSolved} bodyClassName={diegeticMode ? 'space-y-2.5' : 'space-y-4'}>
+          <div className={`grid grid-cols-1 md:grid-cols-2 ${diegeticMode ? 'gap-3' : 'gap-4'}`}>
             {/* Patent Card */}
-            <div className="bg-slate-950 border-2 border-emerald-500/30 rounded-2xl p-5">
-              <div className="flex flex-wrap justify-between items-start gap-2 mb-3">
+            <div className={`bg-slate-950 border-2 border-emerald-500/30 rounded-2xl ${diegeticMode ? 'p-3.5 sm:p-4' : 'p-5'}`}>
+              <div className={`flex flex-wrap justify-between items-start gap-2 ${diegeticMode ? 'mb-2' : 'mb-3'}`}>
                 <div className="min-w-0">
                   <div className="text-[10px] text-emerald-500/75 uppercase tracking-widest font-mono">Inventeur</div>
                   <div className="text-white font-bold tracking-tight break-words">
@@ -935,36 +980,36 @@ export default function Level13({
                 </div>
               </div>
 
-              <h3 className="text-xl font-bold text-emerald-400 mb-3 flex items-center gap-2">
+              <h3 className={`${diegeticMode ? 'text-lg mb-2' : 'text-xl mb-3'} font-bold text-emerald-400 flex items-center gap-2`}>
                 <Lightbulb className="w-5 h-5 shrink-0" />
                 <span>{evaluation.title}</span>
               </h3>
 
-              <p className="text-slate-300 text-sm mb-5 leading-relaxed">
+              <p className={`text-slate-300 ${diegeticMode ? 'text-xs sm:text-sm mb-3' : 'text-sm mb-5'} leading-relaxed`}>
                 {evaluation.description}
               </p>
 
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+              <div className={diegeticMode ? 'space-y-2' : 'space-y-3'}>
+                <div className={`grid grid-cols-2 ${diegeticMode ? 'gap-2' : 'gap-2.5'}`}>
+                  <div className={`bg-slate-900/60 ${diegeticMode ? 'p-2' : 'p-2.5'} rounded-xl border border-slate-800`}>
                     <div className="text-[10px] text-slate-400 uppercase font-mono">Impact</div>
                     <div className="font-bold font-mono text-emerald-400 text-sm">{evaluation.impact}/10</div>
                   </div>
-                  <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+                  <div className={`bg-slate-900/60 ${diegeticMode ? 'p-2' : 'p-2.5'} rounded-xl border border-slate-800`}>
                     <div className="text-[10px] text-slate-400 uppercase font-mono">Faisabilité</div>
                     <div className="font-bold font-mono text-blue-400 text-sm">{evaluation.feasibility}/10</div>
                   </div>
-                  <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+                  <div className={`bg-slate-900/60 ${diegeticMode ? 'p-2' : 'p-2.5'} rounded-xl border border-slate-800`}>
                     <div className="text-[10px] text-slate-400 uppercase font-mono">Rigueur</div>
                     <div className="font-bold font-mono text-purple-400 text-sm">{evaluation.precision}/10</div>
                   </div>
-                  <div className="bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+                  <div className={`bg-slate-900/60 ${diegeticMode ? 'p-2' : 'p-2.5'} rounded-xl border border-slate-800`}>
                     <div className="text-[10px] text-slate-400 uppercase font-mono">Originalité</div>
                     <div className="font-bold font-mono text-yellow-400 text-sm">{evaluation.originality}/10</div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between bg-emerald-950/30 p-3.5 rounded-xl border border-emerald-500/20">
+                <div className={`flex items-center justify-between bg-emerald-950/30 ${diegeticMode ? 'p-2.5' : 'p-3.5'} rounded-xl border border-emerald-500/20`}>
                   <div className="flex items-center gap-2 text-xs text-emerald-400 font-mono font-bold tracking-wider">
                     <Droplets className="w-4 h-4 shrink-0" />
                     EAU ÉCONOMISÉE
@@ -973,20 +1018,20 @@ export default function Level13({
                 </div>
               </div>
 
-              <div className="mt-5 pt-4 border-t border-emerald-900/50 flex items-center justify-between">
+              <div className={`${diegeticMode ? 'mt-3 pt-2.5' : 'mt-5 pt-4'} border-t border-emerald-900/50 flex items-center justify-between`}>
                 <div className="text-xs text-slate-400 uppercase tracking-widest flex items-center gap-1.5 font-mono">
                   <Sparkles className="w-4 h-4 text-yellow-400/80" />
                   Score Innovation
                 </div>
                 <div className="flex items-baseline gap-1 font-mono">
-                  <span className="text-3xl font-black text-yellow-400">{evaluation.score}</span>{' '}
+                  <span className={`${diegeticMode ? 'text-2xl' : 'text-3xl'} font-black text-yellow-400`}>{evaluation.score}</span>{' '}
                   <span className="text-yellow-400/60 text-sm">%</span>
                 </div>
               </div>
             </div>
 
             {/* Image Card (Reward) */}
-            <div className="bg-slate-950 border-2 border-emerald-500/20 rounded-2xl p-2.5 flex flex-col items-center justify-between min-h-[300px] relative overflow-hidden group">
+            <div className={`bg-slate-950 border-2 border-emerald-500/20 rounded-2xl p-2.5 flex flex-col items-center justify-between ${diegeticMode ? 'min-h-[240px]' : 'min-h-[300px]'} relative overflow-hidden group`}>
               {evaluation.score >= 50 ? (
                 <>
                   <div className="w-full flex-1 flex items-center justify-center overflow-hidden rounded-xl relative z-10">
@@ -999,7 +1044,7 @@ export default function Level13({
                         alt={evaluation.title}
                         className={
                           generatedImageUrl.startsWith('data:image/svg+xml')
-                            ? 'w-full h-full max-h-[420px] object-contain rounded-xl'
+                            ? `w-full h-full ${diegeticMode ? 'max-h-[300px]' : 'max-h-[420px]'} object-contain rounded-xl`
                             : 'w-full h-full object-cover rounded-xl'
                         }
                         referrerPolicy="no-referrer"
@@ -1038,58 +1083,118 @@ export default function Level13({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row justify-center gap-3">
-            <ActionButton
-              variant="secondary"
-              size="md"
-              onClick={() => {
-                soundManager.playClick();
-                genRequestIdRef.current += 1;
-                genAbortRef.current?.abort();
-                isFinalizingRef.current = false;
-                setIsGeneratingImage(false);
-                // Retire le gain du brevet précédent + pénalité modérée (empêche le farm infini sans sanctionner excessivement une correction)
-                onScoreUpdate(-(awardedLabPoints + LAB_REOPEN_PENALTY_POINTS), 0);
-                onFinalize?.(null, null, null);
-                setAwardedLabPoints(0);
-                setVisualMode(null);
-                setUsedSoberVisual(false);
-                setUsedFallbackVisual(false);
-                setEvalError(null);
-                setStatus('input');
-                setEvaluation(null);
-                setGeneratedImageUrl(null);
-              }}
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>RÉOUVRIR (-{LAB_REOPEN_PENALTY_POINTS} PTS)</span>
-            </ActionButton>
-            <ActionButton
-              variant="primary"
-              size="md"
-              onClick={() => {
-                safeRemoveItem(LAB_DRAFT_STORAGE_KEY);
-                onComplete();
-              }}
-              disabled={evaluation.score >= 50 && isGeneratingImage}
-            >
-              {evaluation.score >= 50 && isGeneratingImage ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>MATÉRIALISATION DU PROTOTYPE…</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>TERMINER LA MISSION</span>
-                </>
-              )}
-            </ActionButton>
-          </div>
+          {diegeticMode ? (
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playClick();
+                  genRequestIdRef.current += 1;
+                  genAbortRef.current?.abort();
+                  isFinalizingRef.current = false;
+                  setIsGeneratingImage(false);
+                  onScoreUpdate(-(awardedLabPoints + LAB_REOPEN_PENALTY_POINTS), 0);
+                  onFinalize?.(null, null, null);
+                  setAwardedLabPoints(0);
+                  setVisualMode(null);
+                  setUsedSoberVisual(false);
+                  setUsedFallbackVisual(false);
+                  setEvalError(null);
+                  setStatus('input');
+                  setEvaluation(null);
+                  setGeneratedImageUrl(null);
+                }}
+                className="sm:w-auto px-4 py-2.5 rounded-xl border border-white/12 bg-slate-900/75 hover:bg-slate-800 text-slate-300 hover:text-white font-mono text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>RÉOUVRIR (-{LAB_REOPEN_PENALTY_POINTS} PTS)</span>
+              </button>
+              <div className="flex-1">
+                <StationCommandButton
+                  tone="emerald"
+                  disabled={evaluation.score >= 50 && isGeneratingImage}
+                  onClick={() => {
+                    safeRemoveItem(LAB_DRAFT_STORAGE_KEY);
+                    onComplete();
+                  }}
+                  label={
+                    evaluation.score >= 50 && isGeneratingImage
+                      ? 'MATÉRIALISATION DU PROTOTYPE…'
+                      : 'OUVRIR LA TERRASSE SYMBIOSE'
+                  }
+                  sublabel={
+                    evaluation.score >= 50 && isGeneratingImage
+                      ? undefined
+                      : 'Observatoire 100 % stabilisé · Dossier final'
+                  }
+                  icon={
+                    evaluation.score >= 50 && isGeneratingImage ? (
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    ) : (
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    )
+                  }
+                  showEnterKey={!(evaluation.score >= 50 && isGeneratingImage)}
+                  hotkeyEnter={!(evaluation.score >= 50 && isGeneratingImage)}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row justify-center gap-3">
+              <ActionButton
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  soundManager.playClick();
+                  genRequestIdRef.current += 1;
+                  genAbortRef.current?.abort();
+                  isFinalizingRef.current = false;
+                  setIsGeneratingImage(false);
+                  // Retire le gain du brevet précédent + pénalité modérée (empêche le farm infini sans sanctionner excessivement une correction)
+                  onScoreUpdate(-(awardedLabPoints + LAB_REOPEN_PENALTY_POINTS), 0);
+                  onFinalize?.(null, null, null);
+                  setAwardedLabPoints(0);
+                  setVisualMode(null);
+                  setUsedSoberVisual(false);
+                  setUsedFallbackVisual(false);
+                  setEvalError(null);
+                  setStatus('input');
+                  setEvaluation(null);
+                  setGeneratedImageUrl(null);
+                }}
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>RÉOUVRIR (-{LAB_REOPEN_PENALTY_POINTS} PTS)</span>
+              </ActionButton>
+              <ActionButton
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  safeRemoveItem(LAB_DRAFT_STORAGE_KEY);
+                  onComplete();
+                }}
+                disabled={evaluation.score >= 50 && isGeneratingImage}
+              >
+                {evaluation.score >= 50 && isGeneratingImage ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>MATÉRIALISATION DU PROTOTYPE…</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-5 h-5" />
+                    <span>TERMINER LA MISSION</span>
+                  </>
+                )}
+              </ActionButton>
+            </div>
+          )}
           </MissionWorkspace>
         </motion.div>
       )}
       </AnimatePresence>
-    </LevelShell>
+    </>
   );
+
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell>{content}</LevelShell>;
 }

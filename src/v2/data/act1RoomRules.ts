@@ -1,4 +1,8 @@
 import type { Act1RoomState, HotspotStatus, RoomHotspot } from '../types';
+import {
+  getRoomHotspotStatus,
+  getRoomStabilizationRatio,
+} from './roomRules';
 
 /**
  * Retourne le ratio de stabilisation visuelle et sonore de la Salle 1 (0 -> 1).
@@ -10,7 +14,8 @@ export function getAct1StabilizationRatio(
   if (act1Completed) return 1;
   if (currentLevel === 1) return 0;
   if (currentLevel === 2) return 0.34;
-  return 0.68;
+  if (currentLevel === 3) return 0.68;
+  return getRoomStabilizationRatio(currentLevel, 1, 3, act1Completed);
 }
 
 /**
@@ -21,54 +26,18 @@ export function getHotspotStatus(
   hotspot: RoomHotspot,
   state: Act1RoomState
 ): HotspotStatus {
-  const { currentLevel, act1Completed, collectedItems, isDevMode } = state;
-
-  if (hotspot.kind === 'item') {
-    if (hotspot.itemId && collectedItems.includes(hotspot.itemId)) {
-      return 'collected';
+  return getRoomHotspotStatus(
+    hotspot,
+    {
+      currentLevel: state.currentLevel,
+      roomCompleted: state.act1Completed,
+      collectedItems: state.collectedItems,
+      isDevMode: state.isDevMode,
+    },
+    {
+      keyItemForLevel: { 1: 'badge-clara' },
     }
-    if (
-      hotspot.itemId === 'badge-clara' &&
-      currentLevel === 1 &&
-      !act1Completed &&
-      !isDevMode
-    ) {
-      return 'active-objective';
-    }
-    return 'available';
-  }
-
-  if (hotspot.kind === 'exit') {
-    if (act1Completed || isDevMode) {
-      return act1Completed ? 'active-objective' : 'available';
-    }
-    return 'locked';
-  }
-
-  // hotspot.kind === 'puzzle'
-  const targetLevel = hotspot.puzzleLevel;
-  if (!targetLevel) return 'available';
-
-  if (act1Completed || targetLevel < currentLevel) {
-    return 'completed';
-  }
-
-  if (targetLevel === currentLevel) {
-    if (
-      hotspot.requiresItemId &&
-      !collectedItems.includes(hotspot.requiresItemId) &&
-      !isDevMode
-    ) {
-      return 'locked';
-    }
-    return 'active-objective';
-  }
-
-  if (isDevMode) {
-    return 'available';
-  }
-
-  return 'locked';
+  );
 }
 
 /**

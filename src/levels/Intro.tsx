@@ -3,9 +3,16 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Play, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import CinematicPlayer from '../v2/components/CinematicPlayer';
+import ParallaxBackdrop25D from '../v2/components/ParallaxBackdrop25D';
+import type { ParallaxLayer } from '../v2/types';
 import { PROLOGUE_CINEMATIC } from '../v2/data/act1Data';
 import { LEVEL_NAMES } from '../constants';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
+
+const TITLE_PARALLAX_LAYERS: ParallaxLayer[] = [
+  { id: 'title-far', src: '/v2/title/title-far.webp', depth: 0.35, scale: 1.05 },
+  { id: 'title-mid', src: '/v2/title/title-mid.webp', depth: 1.25, scale: 1.08 },
+];
 
 let hasPlayedAppIntro = false;
 
@@ -97,19 +104,35 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
           exit={{ opacity: 0, transition: { duration: 0.16, ease: EASE_IN_OUT } }}
           className="w-full"
         >
-          {/* Full-Bleed Scenic Command-Room Backdrop (0 backdrop-blur, light center scrim so skyline & HYDRA shine) */}
-          <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
-            <img
-              src={heroFallback ? '/chapters/intro.jpg' : '/v2/title-hero.jpg'}
-              alt=""
-              aria-hidden="true"
-              onError={() => setHeroFallback(true)}
-              className="w-full h-full object-cover object-center"
-            />
-            <div className="absolute inset-0 bg-slate-950/28" />
+          {/* Full-Bleed Multi-Plane 2.5D Command-Room Backdrop (0 backdrop-blur, light center scrim so skyline & HYDRA shine) */}
+          <ParallaxBackdrop25D
+            layers={TITLE_PARALLAX_LAYERS}
+            fallbackSrc={heroFallback ? '/chapters/intro.jpg' : '/v2/title-hero.jpg'}
+            onFallbackError={() => setHeroFallback(true)}
+            maxShiftX={18}
+            maxShiftY={10}
+            betweenLayerIndex={0}
+            betweenLayersSlot={
+              !prefersReducedMotion ? (
+                <div aria-hidden="true" className="absolute inset-0 pointer-events-none">
+                  <div className="absolute right-[16%] top-[43%] w-56 h-36 rounded-full bg-rose-500/20 blur-3xl animate-pulse" />
+                  <div
+                    style={{ animationDelay: '0s', animationDuration: '4.6s' }}
+                    className="absolute right-[29%] top-[24%] w-24 h-24 rounded-full bg-[radial-gradient(circle,rgba(241,245,249,0.22)_0%,transparent_72%)] blur-xl animate-steam-rise"
+                  />
+                  <div
+                    style={{ animationDelay: '1.8s', animationDuration: '5.2s' }}
+                    className="absolute right-[18%] top-[21%] w-28 h-28 rounded-full bg-[radial-gradient(circle,rgba(241,245,249,0.2)_0%,transparent_72%)] blur-xl animate-steam-rise"
+                  />
+                </div>
+              ) : null
+            }
+            className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden"
+          >
+            <div className="absolute inset-0 bg-slate-950/24" />
             <div className="absolute inset-x-0 top-0 h-36 bg-gradient-to-b from-slate-950/80 via-slate-950/35 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 h-[34%] bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent" />
-          </div>
+          </ParallaxBackdrop25D>
 
           {/* Open 3-Band Cinematic Title Screen (Zero Box-in-Box, Matching Actes I-III) */}
           <div className="relative z-10 min-h-[calc(100dvh-8.75rem)] flex flex-col justify-between max-w-5xl w-full mx-auto px-1 sm:px-4 font-sans">

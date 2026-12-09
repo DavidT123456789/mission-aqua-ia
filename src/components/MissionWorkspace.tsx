@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { Target } from 'lucide-react';
+import { CheckCircle2, Target } from 'lucide-react';
 import HydraLog, { type HydraLogData } from './HydraLog';
 import { useNaiaHints } from './NaiaContext';
 
@@ -84,17 +84,32 @@ export default function MissionWorkspace({
         aria-label="Poste de travail de la mission"
         className={`w-full ${className}`.trim()}
       >
-        {objective && !solved && (
-          <div className="pb-2.5 mb-3.5 border-b border-white/[0.08] flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div className="flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-[13.5px] text-slate-100 font-medium leading-snug">
-              <Target
-                className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"
-                aria-hidden="true"
-              />
+        {objective && (
+          <div className="pb-2 mb-2.5 border-b border-white/[0.08] flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div
+              className={`flex items-start gap-2 min-w-0 flex-1 text-xs sm:text-[13.5px] font-medium leading-snug transition-colors duration-200 ${
+                solved ? 'text-emerald-200/80' : 'text-slate-100'
+              }`}
+            >
+              {solved ? (
+                <CheckCircle2
+                  className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Target
+                  className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+              )}
               <span>{objective}</span>
             </div>
             {objectiveChips && (
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <div
+                className={`flex flex-wrap items-center gap-1.5 shrink-0 transition-opacity duration-200 ${
+                  solved ? 'opacity-65' : ''
+                }`}
+              >
                 {objectiveChips}
               </div>
             )}

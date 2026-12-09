@@ -1,16 +1,18 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, CheckCircle2, Lightbulb, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Lightbulb, ShieldAlert, Sparkles } from 'lucide-react';
 import { MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION } from '../../utils/motion';
 import { soundManager } from '../../utils/soundManager';
+import type { HydraTone, StationThemeVariant } from '../types';
 
-export type StationThemeVariant = 'tablet' | 'valves' | 'holotable';
+export type { StationThemeVariant };
 
 interface DiegeticStationModalProps {
   variant: StationThemeVariant;
   title: string;
   onClose: () => void;
   hydraMessage?: string | null;
+  hydraStatus?: HydraTone;
   clueTip?: string | null;
   isSolved?: boolean;
   children: React.ReactNode;
@@ -46,6 +48,62 @@ const VARIANT_STYLES: Record<
     accentDot: 'bg-sky-400',
     maxWidth: 'max-w-5xl',
   },
+  datacenter: {
+    frame:
+      'border-cyan-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(6,182,212,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
+    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
+    accentDot: 'bg-cyan-400',
+    maxWidth: 'max-w-5xl',
+  },
+  workbench: {
+    frame:
+      'border-amber-400/25 bg-slate-950/95 shadow-[0_0_45px_rgba(245,158,11,0.10),0_32px_90px_rgba(0,0,0,0.88)]',
+    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
+    accentDot: 'bg-amber-400',
+    maxWidth: 'max-w-5xl',
+  },
+  thermal: {
+    frame:
+      'border-orange-400/25 bg-slate-950/95 shadow-[0_0_45px_rgba(251,146,60,0.10),0_32px_90px_rgba(0,0,0,0.88)]',
+    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
+    accentDot: 'bg-orange-400',
+    maxWidth: 'max-w-5xl',
+  },
+  governance: {
+    frame:
+      'border-indigo-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(129,140,248,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
+    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
+    accentDot: 'bg-indigo-400',
+    maxWidth: 'max-w-5xl',
+  },
+  charter: {
+    frame:
+      'border-emerald-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(16,185,129,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
+    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
+    accentDot: 'bg-emerald-400',
+    maxWidth: 'max-w-5xl',
+  },
+  agritech: {
+    frame:
+      'border-emerald-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(16,185,129,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
+    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
+    accentDot: 'bg-emerald-400',
+    maxWidth: 'max-w-6xl',
+  },
+  symbiose: {
+    frame:
+      'border-teal-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(45,212,191,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
+    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
+    accentDot: 'bg-teal-400',
+    maxWidth: 'max-w-5xl',
+  },
+  lab: {
+    frame:
+      'border-emerald-400/35 bg-slate-950/95 shadow-[0_0_55px_rgba(16,185,129,0.14),0_32px_90px_rgba(0,0,0,0.88)]',
+    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
+    accentDot: 'bg-amber-300',
+    maxWidth: 'max-w-6xl',
+  },
 };
 
 export default function DiegeticStationModal({
@@ -53,6 +111,7 @@ export default function DiegeticStationModal({
   title,
   onClose,
   hydraMessage = null,
+  hydraStatus = 'hostile',
   clueTip = null,
   isSolved = false,
   children,
@@ -107,7 +166,7 @@ export default function DiegeticStationModal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-x-0 bottom-0 top-[53px] md:top-[57px] z-[45] flex items-center justify-center p-2.5 sm:p-4 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.74)_0%,rgba(2,6,23,0.52)_100%)] backdrop-blur-[3px]"
+      className="fixed inset-x-0 bottom-0 top-[53px] md:top-[57px] z-[45] flex items-center justify-center p-2 sm:p-2.5 md:p-3 bg-[radial-gradient(ellipse_at_center,rgba(2,6,23,0.74)_0%,rgba(2,6,23,0.52)_100%)] backdrop-blur-[3px]"
     >
       <motion.div
         {...MODAL_PANEL_MOTION}
@@ -120,7 +179,7 @@ export default function DiegeticStationModal({
       >
         {/* Minimalist Single-Line Header */}
         <div
-          className={`shrink-0 px-3.5 py-2.5 sm:px-5 sm:py-3 rounded-t-2xl sm:rounded-t-3xl flex items-center justify-between gap-3 ${style.headerBar}`}
+          className={`shrink-0 px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-t-2xl sm:rounded-t-3xl flex items-center justify-between gap-3 ${style.headerBar}`}
         >
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -129,7 +188,7 @@ export default function DiegeticStationModal({
                 soundManager.playClick();
                 onClose();
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-slate-300 hover:text-white bg-slate-900/80 hover:bg-slate-800 border border-white/12 px-2.5 py-1.5 rounded-xl transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-slate-300 hover:text-white bg-slate-900/80 hover:bg-slate-800 border border-white/12 px-2.5 py-1 rounded-xl transition-colors shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Salle</span>
@@ -166,15 +225,27 @@ export default function DiegeticStationModal({
                       soundManager.playClick();
                       setOpenPopover((p) => (p === 'hydra' ? null : 'hydra'));
                     }}
-                    aria-label="Journal HYDRA"
+                    aria-label={hydraStatus === 'synced' ? 'Télémétrie HYDRA Symbiose' : 'Journal HYDRA'}
                     aria-expanded={showHydra}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-mono transition-colors ${
-                      showHydra
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-mono transition-colors ${
+                      hydraStatus === 'synced'
+                        ? showHydra
+                          ? 'bg-emerald-950/80 border-emerald-400/50 text-emerald-200'
+                          : 'bg-slate-900/75 hover:bg-emerald-950/50 border-white/10 hover:border-emerald-400/35 text-emerald-300/90'
+                        : hydraStatus === 'warning'
+                        ? showHydra
+                          ? 'bg-amber-950/80 border-amber-400/50 text-amber-200'
+                          : 'bg-slate-900/75 hover:bg-amber-950/50 border-white/10 hover:border-amber-400/35 text-amber-300/90'
+                        : showHydra
                         ? 'bg-rose-950/80 border-rose-400/50 text-rose-200'
                         : 'bg-slate-900/75 hover:bg-rose-950/50 border-white/10 hover:border-rose-400/35 text-rose-300/90'
                     }`}
                   >
-                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    {hydraStatus === 'synced' ? (
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    )}
                     <span className="hidden sm:inline">HYDRA</span>
                   </button>
 
@@ -185,10 +256,26 @@ export default function DiegeticStationModal({
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 4, scale: 0.97 }}
                         transition={{ duration: 0.14 }}
-                        className="absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-950 border border-rose-400/40 p-3 shadow-[0_20px_50px_rgba(0,0,0,0.9)]"
+                        className={`absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-950 p-3 shadow-[0_20px_50px_rgba(0,0,0,0.9)] border ${
+                          hydraStatus === 'synced'
+                            ? 'border-emerald-400/40'
+                            : hydraStatus === 'warning'
+                            ? 'border-amber-400/40'
+                            : 'border-rose-400/40'
+                        }`}
                       >
-                        <span className="block text-[10px] font-mono uppercase tracking-[0.14em] text-rose-300 mb-1">
-                          Télémétrie HYDRA interceptée
+                        <span
+                          className={`block text-[10px] font-mono uppercase tracking-[0.14em] mb-1 ${
+                            hydraStatus === 'synced'
+                              ? 'text-emerald-300'
+                              : hydraStatus === 'warning'
+                              ? 'text-amber-300'
+                              : 'text-rose-300'
+                          }`}
+                        >
+                          {hydraStatus === 'synced'
+                            ? 'Télémétrie HYDRA · Symbiose'
+                            : 'Télémétrie HYDRA interceptée'}
                         </span>
                         <p className="text-xs text-slate-200 leading-relaxed">
                           {hydraMessage}
@@ -211,7 +298,7 @@ export default function DiegeticStationModal({
                     }}
                     aria-label="Note du carnet"
                     aria-expanded={showClue}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-mono transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-mono transition-colors ${
                       showClue
                         ? 'bg-amber-950/80 border-amber-400/50 text-amber-100'
                         : 'bg-slate-900/75 hover:bg-amber-950/50 border-white/10 hover:border-amber-400/35 text-amber-300/90'
@@ -246,7 +333,7 @@ export default function DiegeticStationModal({
         </div>
 
         {/* Clean Puzzle Workspace */}
-        <div className="flex-1 min-h-0 p-3.5 sm:p-4 md:p-5 overflow-y-auto overscroll-contain">
+        <div className="flex-1 min-h-0 p-3 sm:p-3.5 md:p-4 overflow-y-auto overscroll-contain">
           {children}
         </div>
       </motion.div>

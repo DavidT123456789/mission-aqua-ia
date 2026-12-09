@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { CheckCircle2, Scale, Stamp, FileSignature } from 'lucide-react';
+import { CheckCircle2, Scale, Stamp, FileSignature, ArrowRight } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -8,6 +8,7 @@ import LevelShell from '../components/LevelShell';
 import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 
@@ -20,7 +21,7 @@ const shuffleFisherYates = <T,>(items: T[]): T[] => {
   return copy;
 };
 
-export default function Level10({ onComplete, onScoreUpdate, onMistake }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; key?: string }) {
+export default function Level10({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
   const [selectedClauses, setSelectedClauses] = useState<number[]>([]);
   const { errorMsg, isErrorFlash, triggerError, clearError } = useErrorFeedback();
   const [hasScored, setHasScored] = useState(false);
@@ -40,6 +41,10 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake }: { onCo
 
   const isSuccess = hasScored;
   const correctClauses = shuffledClauses.filter(c => c.good).map(c => c.id);
+
+  useEffect(() => {
+    onSolvedStateChange?.(isSuccess);
+  }, [isSuccess, onSolvedStateChange]);
 
   const toggleClause = (id: number) => {
     if (isSuccess) return;
@@ -78,57 +83,78 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake }: { onCo
     }
   };
 
-  return (
-    <LevelShell>
-      
-      <LevelHeader level={10} icon={Scale} />
+  const content = (
+    <>
+      {!diegeticMode && <LevelHeader level={10} icon={Scale} />}
 
-      <div className="mb-3.5 sm:mb-4">
+      <div className={diegeticMode ? '' : 'mb-3.5 sm:mb-4'}>
         <NaiaDialogue
+          variant={diegeticMode ? 'minimal' : 'default'}
           message={
             <>
               La technique ne suffit pas : pour éviter qu'une telle crise se reproduise, la ville exige un arrêté municipal portant « Charte de l'<TechTerm term="IA" /> Responsable » avant de redémarrer HYDRA.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
+          successFeedback={
+            diegeticMode && isSuccess
+              ? {
+                  title: 'CHARTE ADOPTÉE',
+                  message: (
+                    <>
+                      Vous avez déjoué les faux-semblants du <strong>greenwashing</strong> pour imposer des règles locales réelles et mesurables. Place à l'<strong>Acte III : le mode Symbiose</strong> !
+                    </>
+                  ),
+                }
+              : null
+          }
           onDismissReaction={clearError}
           emotion={isSuccess ? 'happy' : 'neutral'}
         />
       </div>
 
       <MissionWorkspace
-        hydra={{
-          status: 'warning',
-          label: 'HYDRA · GOUVERNANCE',
-          message: "Verrouillage éthique activé. En attente de signature de la Charte municipale pour autoriser le redémarrage.",
-        }}
+        compact={diegeticMode}
+        minimal={diegeticMode}
+        solved={diegeticMode && isSuccess}
+        hydra={
+          diegeticMode
+            ? null
+            : {
+                status: 'warning',
+                label: 'HYDRA · GOUVERNANCE',
+                message: "Verrouillage éthique activé. En attente de signature de la Charte municipale pour autoriser le redémarrage.",
+              }
+        }
         objective="Cochez uniquement les articles réellement contraignants pour l'environnement, puis tamponnez l'arrêté municipal."
       >
-      <div className="space-y-4 text-slate-300">
+      <div className={`${diegeticMode ? 'space-y-2.5' : 'space-y-4'} text-slate-300`}>
         {/* Arrêté municipal officiel */}
         <div className="relative bg-slate-950 rounded-xl border-2 border-slate-700/80 overflow-hidden shadow-xl">
           {/* Bandeau officiel supérieur */}
           <div className="h-1.5 w-full bg-gradient-to-r from-cyan-500 via-emerald-400 to-cyan-500 opacity-80" />
-          <div className="p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 mb-5 border-b border-slate-800">
-              <div className="space-y-1">
+          <div className={diegeticMode ? 'p-3.5 sm:p-4' : 'p-5 sm:p-6'}>
+            <div className={`flex flex-wrap items-start justify-between gap-3 ${diegeticMode ? 'pb-2.5 mb-3' : 'pb-4 mb-5'} border-b border-slate-800`}>
+              <div className="space-y-0.5">
                 <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.2em] text-cyan-400">
                   <FileSignature className="w-3.5 h-3.5" />
                   <span>Municipalité · Arrêté N°{new Date().getFullYear()}-IA-01</span>
                 </div>
-                <h3 className="font-bold text-base sm:text-lg uppercase tracking-wider text-white">
+                <h3 className={`font-bold ${diegeticMode ? 'text-sm sm:text-base' : 'text-base sm:text-lg'} uppercase tracking-wider text-white`}>
                   Charte Municipale de l'IA Responsable
                 </h3>
-                <p className="text-[11px] text-slate-400">
-                  Sélectionnez les articles à inscrire définitivement dans le décret exécutoire.
-                </p>
+                {!diegeticMode && (
+                  <p className="text-[11px] text-slate-400">
+                    Sélectionnez les articles à inscrire définitivement dans le décret exécutoire.
+                  </p>
+                )}
               </div>
-              <span className="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-400 font-bold shrink-0">
+              <span className={`text-xs font-mono ${diegeticMode ? 'px-2.5 py-0.5' : 'px-3 py-1'} rounded-full bg-slate-900 border border-slate-700 text-emerald-400 font-bold shrink-0`}>
                 {selectedClauses.length} article{selectedClauses.length > 1 ? 's' : ''} retenu{selectedClauses.length > 1 ? 's' : ''}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={`grid grid-cols-1 sm:grid-cols-2 ${diegeticMode ? 'gap-2' : 'gap-3'}`}>
               {shuffledClauses.map((clause, idx) => {
                 const isSelected = selectedClauses.includes(clause.id);
                 return (
@@ -145,22 +171,22 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake }: { onCo
                         toggleClause(clause.id);
                       }
                     }}
-                    className={`w-full text-left p-4 rounded-xl border transition-all flex items-start gap-3.5 focus:outline-none focus:ring-2 focus:ring-emerald-400/70 ${
+                    className={`w-full text-left ${diegeticMode ? 'px-3 py-2.5 gap-2.5' : 'p-4 gap-3.5'} rounded-xl border transition-all flex items-start focus:outline-none focus:ring-2 focus:ring-emerald-400/70 ${
                       isSelected
                         ? 'bg-emerald-900/25 border-emerald-500 text-emerald-100'
                         : 'bg-slate-900/80 border-slate-700/80 text-slate-300 hover:border-slate-500'
                     } ${isSuccess ? 'cursor-default opacity-85' : 'cursor-pointer active:scale-[0.985]'}`}
                   >
-                    <div className={`w-6 h-6 rounded border flex items-center justify-center shrink-0 mt-0.5 ${
+                    <div className={`${diegeticMode ? 'w-5 h-5' : 'w-6 h-6'} rounded border flex items-center justify-center shrink-0 mt-0.5 ${
                       isSelected ? 'bg-emerald-500 border-emerald-500' : 'border-slate-600'
                     }`}>
-                      {isSelected && <CheckCircle2 className="w-4 h-4 text-slate-900" />}
+                      {isSelected && <CheckCircle2 className={`${diegeticMode ? 'w-3.5 h-3.5' : 'w-4 h-4'} text-slate-900`} />}
                     </div>
                     <div className="space-y-0.5">
                       <span className="block text-[10px] font-mono uppercase tracking-wider text-slate-500">
                         Art. 1.{idx + 1}
                       </span>
-                      <span className="text-sm leading-snug block">{clause.text}</span>
+                      <span className={`${diegeticMode ? 'text-xs sm:text-[13px]' : 'text-sm'} leading-snug block`}>{clause.text}</span>
                     </div>
                   </div>
                 );
@@ -168,7 +194,7 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake }: { onCo
             </div>
 
             {/* Pied de décret : bloc signature & tampon animé */}
-            <div className="mt-5 pt-4 border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+            <div className={`${diegeticMode ? 'mt-3 pt-2.5' : 'mt-5 pt-4'} border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-3 text-xs font-mono`}>
               <div className="text-slate-500">
                 Visa technique : <span className="text-slate-300">Agent de liaison · Supervision NAÏA</span>
               </div>
@@ -189,36 +215,69 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake }: { onCo
           </div>
         </div>
 
-        {!isSuccess && (
-          <div className="flex justify-center mt-5">
-            <ActionButton
+        {diegeticMode ? (
+          !isSuccess ? (
+            <StationCommandButton
               onClick={checkAnswer}
+              tone="cyan"
               disabled={selectedClauses.length === 0}
               isError={isErrorFlash}
-            >
-              <Stamp className="w-4 h-4" />
-              SIGNER ET TAMPONNER L'ARRÊTÉ
-            </ActionButton>
-          </div>
-        )}
-
-        <AnimatePresence>
-          {isSuccess && (
-            <LevelSuccessCard
-              icon={Scale}
-              title="CHARTE ADOPTÉE"
-              description={
-                <>
-                  La charte est adoptée ! Vous avez su déjouer les faux-semblants du <strong>greenwashing</strong> (compensation à l'étranger, labels auto-déclarés) pour imposer des règles locales réelles et mesurables. Place maintenant à l'<strong>Acte III : le mode Symbiose</strong> pour mettre l'IA au service de la planète !
-                </>
+              label={
+                isErrorFlash
+                  ? 'ARRÊTÉ NON CONFORME'
+                  : "SIGNER ET TAMPONNER L'ARRÊTÉ"
               }
-              buttonLabel="PASSER EN MODE SYMBIOSE"
-              onContinue={onComplete}
+              metaBadge={`${selectedClauses.length} article${selectedClauses.length > 1 ? 's' : ''}`}
+              showEnterKey={selectedClauses.length > 0}
+              hotkeyEnter
             />
-          )}
-        </AnimatePresence>
+          ) : (
+            <StationCommandButton
+              onClick={onComplete}
+              tone="emerald"
+              label="OUVRIR LE PONT SYMBIOSE"
+              sublabel="Charte adoptée — Acte III prêt"
+              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+              showEnterKey
+              hotkeyEnter
+            />
+          )
+        ) : (
+          <>
+            {!isSuccess && (
+              <div className="flex justify-center mt-5">
+                <ActionButton
+                  onClick={checkAnswer}
+                  disabled={selectedClauses.length === 0}
+                  isError={isErrorFlash}
+                >
+                  <Stamp className="w-4 h-4" />
+                  SIGNER ET TAMPONNER L'ARRÊTÉ
+                </ActionButton>
+              </div>
+            )}
+
+            <AnimatePresence>
+              {isSuccess && (
+                <LevelSuccessCard
+                  icon={Scale}
+                  title="CHARTE ADOPTÉE"
+                  description={
+                    <>
+                      La charte est adoptée ! Vous avez su déjouer les faux-semblants du <strong>greenwashing</strong> (compensation à l'étranger, labels auto-déclarés) pour imposer des règles locales réelles et mesurables. Place maintenant à l'<strong>Acte III : le mode Symbiose</strong> pour mettre l'IA au service de la planète !
+                    </>
+                  }
+                  buttonLabel="PASSER EN MODE SYMBIOSE"
+                  onContinue={onComplete}
+                />
+              )}
+            </AnimatePresence>
+          </>
+        )}
       </div>
       </MissionWorkspace>
-    </LevelShell>
+    </>
   );
+
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell>{content}</LevelShell>;
 }

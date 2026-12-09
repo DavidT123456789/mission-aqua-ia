@@ -9,6 +9,7 @@ import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
 import StationCommandButton from '../v2/components/StationCommandButton';
+import HydraulicLever from '../v2/components/HydraulicLever';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 
@@ -35,11 +36,23 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
   const [measuredFlow, setMeasuredFlow] = useState<number | null>(null);
   const { errorMsg, isErrorFlash: showError, triggerError, clearError } = useErrorFeedback();
   const [isSuccess, setIsSuccess] = useState(false);
+  const [showExitCta, setShowExitCta] = useState(false);
   const [hasScored, setHasScored] = useState(false);
 
   useEffect(() => {
     onSolvedStateChange?.(isSuccess);
   }, [isSuccess, onSolvedStateChange]);
+
+  useEffect(() => {
+    if (!diegeticMode || !isSuccess) {
+      setShowExitCta(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setShowExitCta(true);
+    }, 520);
+    return () => clearTimeout(timer);
+  }, [diegeticMode, isSuccess]);
 
   const currentFlow = activeValves.reduce((acc, id) => {
     const valve = VALVES.find(v => v.id === id);
@@ -101,7 +114,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
     <>
       {!diegeticMode && <LevelHeader level={2} icon={Gauge} />}
 
-      <div className={diegeticMode ? 'mb-2.5 sm:mb-3' : 'mb-3.5 sm:mb-4'}>
+      <div className={diegeticMode ? '' : 'mb-3.5 sm:mb-4'}>
         <NaiaDialogue
           variant={diegeticMode ? 'minimal' : 'default'}
           message={
@@ -148,8 +161,8 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
       <div className="space-y-4 text-slate-300">
         <div className={`grid grid-cols-1 lg:grid-cols-12 ${diegeticMode ? 'gap-4' : 'gap-5'} items-stretch`}>
           {/* Valve Manifold Controls */}
-          <div className={`lg:col-span-7 relative ${diegeticMode ? 'p-3 sm:p-5 gap-4' : 'p-3 sm:p-6 gap-5'} bg-slate-950/90 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between`}>
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
+          <div className={`lg:col-span-7 relative ${diegeticMode ? 'p-3 sm:p-4 gap-3' : 'p-3 sm:p-6 gap-5'} bg-slate-950/90 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between`}>
+            <div className={`flex flex-wrap items-center justify-between gap-2 ${diegeticMode ? 'pb-2' : 'pb-3'} border-b border-white/[0.06]`}>
               <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
                 Circuit de refroidissement
               </h3>
@@ -272,7 +285,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
                       </button>
 
                       {/* Downstream Pipe (Valve -> Collector) */}
-                      <div className={`${diegeticMode ? 'h-14 sm:h-20' : 'h-16 sm:h-24'} ${valve.pipeClass} bg-slate-900/95 border-x border-slate-700/80 relative overflow-hidden shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)]`}>
+                      <div className={`${diegeticMode ? 'h-12 sm:h-14' : 'h-16 sm:h-24'} ${valve.pipeClass} bg-slate-900/95 border-x border-slate-700/80 relative overflow-hidden shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)]`}>
                         <AnimatePresence>
                           {isActive && (
                             <motion.div
@@ -341,7 +354,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
             </div>
 
             {/* Clean Single-Line Manifold Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 pt-3 border-t border-white/[0.06] text-[11px]">
+            <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 ${diegeticMode ? 'pt-2' : 'pt-3'} border-t border-white/[0.06] text-[11px]`}>
               <span className="font-mono text-slate-400 flex items-center gap-2 whitespace-nowrap">
                 <span
                   aria-hidden="true"
@@ -368,7 +381,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
           </div>
 
           {/* Flow Meter */}
-          <div className={`lg:col-span-5 ${diegeticMode ? 'p-4 sm:p-5' : 'p-5 sm:p-6'} bg-slate-900/75 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden`}>
+          <div className={`lg:col-span-5 ${diegeticMode ? 'p-3.5 sm:p-4' : 'p-5 sm:p-6'} bg-slate-900/75 rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_12px_32px_rgba(0,0,0,0.35)] flex flex-col justify-between relative overflow-hidden`}>
             <motion.div
               className={`absolute bottom-0 left-0 right-0 opacity-10 transition-colors duration-500 pointer-events-none ${
                 meterState === 'over' ? 'bg-red-500' : meterState === 'ok' ? 'bg-emerald-500' : meterState === 'under' ? 'bg-blue-500' : 'bg-slate-500'
@@ -379,7 +392,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
             />
 
             {/* Meter Header */}
-            <div className="relative z-10 flex items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
+            <div className={`relative z-10 flex items-center justify-between gap-2 ${diegeticMode ? 'pb-2' : 'pb-3'} border-b border-white/[0.06]`}>
               <div className="flex items-center gap-2.5">
                 <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors duration-300 ${
                   meterState === 'over'
@@ -416,8 +429,8 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
             </div>
 
             {/* Digital Readout */}
-            <div className={`relative z-10 flex flex-col items-center justify-center ${diegeticMode ? 'my-3 py-3 px-4' : 'my-5 py-4 px-4'} rounded-xl bg-slate-950/65 border border-white/[0.07] shadow-[inset_0_2px_10px_rgba(0,0,0,0.45)]`}>
-              <div className="h-16 sm:h-[74px] flex items-center justify-center">
+            <div className={`relative z-10 flex flex-col items-center justify-center ${diegeticMode ? 'my-2 py-2 px-3' : 'my-5 py-4 px-4'} rounded-xl bg-slate-950/65 border border-white/[0.07] shadow-[inset_0_2px_10px_rgba(0,0,0,0.45)]`}>
+              <div className={`${diegeticMode ? 'h-12 sm:h-14' : 'h-16 sm:h-[74px]'} flex items-center justify-center`}>
                 <motion.span
                   key={measuredFlow ?? 'pending'}
                   initial={{ scale: 1.08, opacity: 0.7 }}
@@ -425,8 +438,8 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
                   transition={{ duration: 0.22 }}
                   className={`font-mono tabular-nums leading-none transition-colors duration-300 ${
                     measuredFlow === null
-                      ? 'text-5xl sm:text-6xl font-bold tracking-[0.16em] text-slate-600/85'
-                      : `text-6xl sm:text-7xl font-black tracking-tight ${
+                      ? `${diegeticMode ? 'text-4xl sm:text-5xl' : 'text-5xl sm:text-6xl'} font-bold tracking-[0.16em] text-slate-600/85`
+                      : `${diegeticMode ? 'text-5xl sm:text-6xl' : 'text-6xl sm:text-7xl'} font-black tracking-tight ${
                           meterState === 'over'
                             ? 'text-red-500'
                             : meterState === 'ok'
@@ -438,7 +451,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
                   {measuredFlow === null ? '---' : measuredFlow}
                 </motion.span>
               </div>
-              <span className="mt-2 text-xs font-mono font-bold uppercase tracking-[0.2em] text-slate-400">
+              <span className={`${diegeticMode ? 'mt-1' : 'mt-2'} text-xs font-mono font-bold uppercase tracking-[0.2em] text-slate-400`}>
                 Litres / seconde (L/s)
               </span>
             </div>
@@ -484,7 +497,7 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
             </div>
 
             {/* Meter Telemetry Readout Footer (non-redundant with NAÏA dialogue banner) */}
-            <div className={`relative z-10 min-h-[44px] ${diegeticMode ? 'mt-3 pt-2.5' : 'mt-4 pt-3'} border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs font-mono`}>
+            <div className={`relative z-10 ${diegeticMode ? 'min-h-0 mt-2 pt-2' : 'min-h-[44px] mt-4 pt-3'} border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs font-mono`}>
               <span className="text-slate-400">
                 État circuit : <strong className="text-slate-200">{openValvesLabel.replace(/\.$/, '')}</strong>
               </span>
@@ -506,39 +519,52 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
             </div>
 
             {diegeticMode && (
-              <div className="relative z-10 mt-3 pt-3 border-t border-white/[0.06]">
-                {!isSuccess ? (
-                  <StationCommandButton
-                    onClick={handleValidate}
-                    tone="amber"
-                    disabled={activeValves.length === 0 || activeValves.length === VALVES.length}
-                    isError={showError}
-                    label={
-                      activeValves.length === VALVES.length
-                        ? 'FERMEZ DES VANNES'
-                        : showError
-                        ? 'PRESSION INCORRECTE'
-                        : 'TESTER LE CIRCUIT'
-                    }
-                    metaBadge={
-                      activeValves.length > 0 && activeValves.length < VALVES.length
-                        ? `${activeValves.length} vanne${activeValves.length > 1 ? 's' : ''}`
-                        : undefined
-                    }
-                    showEnterKey={activeValves.length > 0 && activeValves.length < VALVES.length}
-                    hotkeyEnter
-                  />
-                ) : (
-                  <StationCommandButton
-                    onClick={onComplete}
-                    tone="emerald"
-                    label="VERROUILLER LE DÉBIT"
-                    sublabel="Table holographique débloquée"
-                    icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-                    showEnterKey
-                    hotkeyEnter
-                  />
-                )}
+              <div className="relative z-10 mt-2.5 pt-2.5 border-t border-white/[0.06]">
+                <AnimatePresence mode="wait" initial={false}>
+                  {!showExitCta ? (
+                    <motion.div
+                      key="hydraulic-lever"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0, transition: { duration: 0.16 } }}
+                    >
+                      <HydraulicLever
+                        disabled={
+                          !isSuccess &&
+                          (activeValves.length === 0 || activeValves.length === VALVES.length)
+                        }
+                        isError={showError}
+                        isLocked={isSuccess}
+                        label={
+                          isSuccess
+                            ? 'Pression verrouillée'
+                            : activeValves.length === VALVES.length
+                            ? "Fermez d'abord des vannes"
+                            : showError
+                            ? 'Pression incorrecte'
+                            : 'Mettre sous pression'
+                        }
+                        onTrigger={isSuccess ? onComplete : handleValidate}
+                        hotkeyEnter={!isSuccess}
+                      />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="exit-room-cta"
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0, transition: { duration: 0.2 } }}
+                    >
+                      <StationCommandButton
+                        onClick={onComplete}
+                        tone="emerald"
+                        label="Revenir dans la salle"
+                        icon={<ArrowRight className="w-4 h-4" />}
+                        iconPosition="right"
+                        hotkeyEnter
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )}
           </div>
@@ -579,5 +605,5 @@ export default function Level2({ onComplete, onScoreUpdate, onMistake, diegeticM
     </>
   );
 
-  return diegeticMode ? <div className="space-y-3">{content}</div> : <LevelShell wide>{content}</LevelShell>;
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell wide>{content}</LevelShell>;
 }

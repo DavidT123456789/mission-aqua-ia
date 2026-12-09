@@ -1,0 +1,485 @@
+import type {
+  CinematicSlide,
+  HydraTone,
+  InventoryItem,
+  NaiaPortraitEmotion,
+  RoomHotspot,
+  RoomState,
+  StabilizationReport,
+  StageVisualConfig,
+} from '../types';
+
+export const ACT2A_TO_2B_CINEMATIC: CinematicSlide[] = [
+  {
+    id: 'act2a-to-2b-1',
+    imageUrl: '/v2/cinematics/act2a-to-2b-1.jpg',
+    fallbackImageUrl: '/chapters/acte-2.jpg',
+    speaker: 'naia',
+    emotion: 'happy',
+    speakerLabel: 'NAÏA · Cœur HYDRA Assaini',
+    text: "L'infrastructure technique d'HYDRA respire enfin : les calculs lourds migrent vers le froid nordique et la chaleur urbaine est récupérée en boucle fermée.",
+    camera: 'zoom-in',
+  },
+  {
+    id: 'act2a-to-2b-2',
+    imageUrl: '/v2/rooms/salle3-alert.jpg',
+    fallbackImageUrl: '/chapters/acte-2.jpg',
+    speaker: 'hydra',
+    hydraTone: 'hostile',
+    speakerLabel: 'HYDRA · Gouvernance',
+    text: "Redémarrage demandé. Mais 230 To d'archives brutes et l'absence de charte municipale bloquent encore la mise en conformité.",
+    camera: 'pan-left',
+  },
+];
+
+export const SALLE2_ITEMS: InventoryItem[] = [
+  {
+    id: 'dossier-climat',
+    name: 'Tube des Plans Climatiques',
+    shortLabel: 'Climat',
+    kind: 'clue',
+    spriteUrl: '/v2/items/dossier-climat.webp',
+    emptyPatch: {
+      left: 15.6,
+      top: 85.6,
+      width: 16.4,
+      height: 13.2,
+      alertSrc: '/v2/rooms/patches/dossier-climat-alert.webp',
+      stabilizedSrc: '/v2/rooms/patches/dossier-climat-stabilized.webp',
+    },
+    searchClue: 'Un tube de plans bleus roulé sous la console cartographique…',
+    summary: "Étude d'implantation et de latence réseau européenne.",
+    detail:
+      "Le cahier des charges impose simultanément trois critères stricts : moins de 100 L/MWh d'eau, un PUE inférieur à 1,15 et une latence réseau maximale de 40 ms depuis l'Europe.",
+    relatedLevel: 4,
+    hintTip:
+      'Éliminez d’abord les sites dont la latence dépasse 40 ms, puis testez les 3 modes de refroidissement sur les candidats restants.',
+    glossaryTerms: ['Latence', 'PUE', 'Refroidissement'],
+  },
+  {
+    id: 'rapport-mix-electrique',
+    name: 'Carte du Mix Électrique',
+    shortLabel: 'Mix 24h',
+    kind: 'clue',
+    spriteUrl: '/v2/items/rapport-mix-electrique.webp',
+    emptyPatch: {
+      left: 17.0,
+      top: 58.0,
+      width: 5.6,
+      height: 6.8,
+      alertSrc: '/v2/rooms/patches/rapport-mix-electrique-alert.webp',
+      stabilizedSrc: '/v2/rooms/patches/rapport-mix-electrique-stabilized.webp',
+    },
+    searchClue: 'Une carte lumineuse posée sur le rebord de la console gauche…',
+    summary: 'Relevé horaire des moyens de production électrique.',
+    detail:
+      "Un entraînement de 6 heures d'affilée doit maintenir sa moyenne sous 55 gCO₂eq/kWh : un bref creux solaire à midi ne suffit pas s'il remonte avant la fin de la fenêtre.",
+    relatedLevel: 5,
+    hintTip:
+      "Cherchez le plateau bas continu d'au moins 6 heures sous la ligne pointillée avant le pic du matin.",
+    glossaryTerms: ['Cloud', 'Machine Learning'],
+  },
+  {
+    id: 'journal-baie',
+    name: 'Rapport de Baie · Nœud Local',
+    shortLabel: 'Journaux',
+    kind: 'clue',
+    spriteUrl: '/v2/items/journal-baie.webp',
+    emptyPatch: {
+      left: 71.4,
+      top: 83.4,
+      width: 12.6,
+      height: 13.0,
+      alertSrc: '/v2/rooms/patches/journal-baie-alert.webp',
+      stabilizedSrc: '/v2/rooms/patches/journal-baie-stabilized.webp',
+    },
+    searchClue: "Un presse-papiers posé à droite sur l'établi de maintenance…",
+    summary: 'Guide de lecture des journaux matériels (EDAC / SMART).',
+    detail:
+      "Un processeur graphique en plein calcul atteint normalement plus de 80 °C sans être en panne. Ce sont les compteurs d'erreurs non corrigibles qui trahissent une défaillance réelle.",
+    relatedLevel: 7,
+    hintTip:
+      "Ne confondez pas température de calcul et erreur matérielle : privilégiez la réparation ciblée puis une filière de recyclage dédiée.",
+    glossaryTerms: ['CPU', 'GPU', 'RAM', 'DEEE'],
+  },
+  {
+    id: 'schema-chaleur',
+    name: 'Schéma de Boucle Thermique',
+    shortLabel: 'Thermique',
+    kind: 'lore',
+    spriteUrl: '/v2/items/schema-chaleur.webp',
+    emptyPatch: {
+      left: 74.8,
+      top: 50.6,
+      width: 5.2,
+      height: 10.8,
+      alertSrc: '/v2/rooms/patches/schema-chaleur-alert.webp',
+      stabilizedSrc: '/v2/rooms/patches/schema-chaleur-stabilized.webp',
+    },
+    searchClue: "Un schéma accroché sur le pilier près de l'échangeur…",
+    summary: 'Principe de récupération de la chaleur fatale en circuit étanche.',
+    detail:
+      "Une boucle thermique efficace évite toute évaporation à l'air libre en transférant les calories des serveurs vers un réseau voisin via des échangeurs successifs.",
+    relatedLevel: 8,
+    hintTip:
+      'Suivez le fluide étape par étape en alternant toujours un échangeur et une conduite jusqu’au retour refroidi.',
+    glossaryTerms: ['Serveur', 'Eau virtuelle'],
+  },
+];
+
+export const SALLE2_HOTSPOTS: RoomHotspot[] = [
+  {
+    id: 'station-n4',
+    label: 'Console Géostratégique',
+    subtitle: "Énigme 4 · Stratégie d'Implantation",
+    kind: 'puzzle',
+    x: 20,
+    y: 77,
+    width: 24,
+    height: 18,
+    puzzleLevel: 4,
+    stationVariant: 'datacenter',
+    unlockAtLevel: 4,
+  },
+  {
+    id: 'dossier-climat',
+    label: 'Tube des plans climatiques',
+    subtitle: 'Critères eau, PUE & latence',
+    kind: 'item',
+    x: 23.5,
+    y: 91.5,
+    width: 14,
+    height: 8,
+    itemId: 'dossier-climat',
+  },
+  {
+    id: 'station-n5',
+    label: 'Mur de Télémétrie Réseau',
+    subtitle: 'Énigme 5 · Optimisation Temporelle',
+    kind: 'puzzle',
+    x: 18,
+    y: 51,
+    width: 25,
+    height: 22,
+    puzzleLevel: 5,
+    stationVariant: 'datacenter',
+    unlockAtLevel: 5,
+  },
+  {
+    id: 'rapport-mix-electrique',
+    label: 'Carte du mix électrique',
+    subtitle: 'Note sur les créneaux 6h',
+    kind: 'item',
+    x: 19.5,
+    y: 61,
+    width: 6,
+    height: 7,
+    itemId: 'rapport-mix-electrique',
+  },
+  {
+    id: 'station-n6',
+    label: 'Cœur de Routage IA',
+    subtitle: 'Énigme 6 · Sobriété Algorithmique',
+    kind: 'puzzle',
+    x: 50,
+    y: 46,
+    width: 16,
+    height: 50,
+    puzzleLevel: 6,
+    stationVariant: 'datacenter',
+    unlockAtLevel: 6,
+  },
+  {
+    id: 'station-n7',
+    label: 'Établi Matériel',
+    subtitle: 'Énigme 7 · Cycle de Vie',
+    kind: 'puzzle',
+    x: 63,
+    y: 85,
+    width: 19,
+    height: 18,
+    puzzleLevel: 7,
+    stationVariant: 'workbench',
+    unlockAtLevel: 7,
+  },
+  {
+    id: 'journal-baie',
+    label: 'Rapport de baie serveur',
+    subtitle: 'Note diagnostic & DEEE',
+    kind: 'item',
+    x: 78,
+    y: 83.5,
+    width: 10,
+    height: 11,
+    itemId: 'journal-baie',
+  },
+  {
+    id: 'station-n8',
+    label: 'Échangeur Thermique',
+    subtitle: 'Énigme 8 · Valorisation Thermique',
+    kind: 'puzzle',
+    x: 68.5,
+    y: 54,
+    width: 14,
+    height: 30,
+    puzzleLevel: 8,
+    stationVariant: 'thermal',
+    unlockAtLevel: 8,
+  },
+  {
+    id: 'schema-chaleur',
+    label: 'Schéma de boucle fermée',
+    subtitle: 'Archive échangeur',
+    kind: 'item',
+    x: 77.3,
+    y: 56,
+    width: 5.5,
+    height: 10,
+    itemId: 'schema-chaleur',
+  },
+  {
+    id: 'exit-governance-hall',
+    label: 'Ascenseur vers Gouvernance',
+    subtitle: 'Rejoindre la Salle 3',
+    kind: 'exit',
+    x: 89.5,
+    y: 57,
+    width: 15,
+    height: 35,
+  },
+];
+
+export const SALLE2_HYDRA_MESSAGES: Record<
+  4 | 5 | 6 | 7 | 8,
+  { tone: HydraTone; message: string }
+> = {
+  4: {
+    tone: 'hostile',
+    message:
+      'Implantation prioritaire pré-sélectionnée en désert chaud (foncier faible coût, tours évaporatives).',
+  },
+  5: {
+    tone: 'hostile',
+    message:
+      "Entraînement de 500 kWh programmé à 12h00 sans prise en compte de l'intensité carbone du réseau électrique.",
+  },
+  6: {
+    tone: 'hostile',
+    message:
+      'Routage par défaut actif : 100 % des requêtes dirigées vers le modèle généraliste 175B.',
+  },
+  7: {
+    tone: 'warning',
+    message:
+      "Erreur matérielle sur nœud local. Commande automatique d'un serveur neuf initiée…",
+  },
+  8: {
+    tone: 'warning',
+    message:
+      'Dissipation thermique urbaine à 65 °C : rejet direct par évaporation actif en attente de raccordement.',
+  },
+};
+
+export const SALLE2_STABILIZATION_REPORTS: Record<
+  4 | 5 | 6 | 7 | 8,
+  StabilizationReport
+> = {
+  4: {
+    level: 4,
+    title: "Stratégie d'Implantation",
+    stationLabel: 'Console Géostratégique',
+    summary:
+      "Le choix d'implantation croise climat naturel, mix électrique bas-carbone et contrainte de latence afin de refroidir les baies sans évaporation d'eau potable.",
+    glossaryTerms: ['Datacenter', 'Refroidissement', 'PUE', 'Latence'],
+  },
+  5: {
+    level: 5,
+    title: 'Optimisation Temporelle',
+    stationLabel: 'Mur de Télémétrie Réseau',
+    summary:
+      "Décaler les entraînements énergivores vers une plage horaire durablement peu carbonée réduit fortement les émissions de CO₂ pour un même calcul.",
+    glossaryTerms: ['Cloud', 'Machine Learning'],
+  },
+  6: {
+    level: 6,
+    title: 'Sobriété Algorithmique',
+    stationLabel: 'Cœur de Routage IA',
+    summary:
+      "Adapter l'outil à chaque tâche (règles simples, modèle spécialisé ou grand modèle réservé aux synthèses complexes) divise la facture énergétique sans sacrifier la précision.",
+    glossaryTerms: ['LLM', 'Algorithme', 'IA'],
+  },
+  7: {
+    level: 7,
+    title: 'Cycle de Vie du Matériel',
+    stationLabel: 'Établi Matériel',
+    summary:
+      "Identifier le composant réellement en panne via les journaux d'erreurs et recycler la pièce hors service évite la fabrication inutile d'un serveur neuf et économise l'eau virtuelle.",
+    glossaryTerms: ['CPU', 'GPU', 'RAM', 'Eau virtuelle', 'DEEE'],
+  },
+  8: {
+    level: 8,
+    title: 'Valorisation Thermique',
+    stationLabel: 'Échangeur Thermique',
+    summary:
+      "Un circuit hydraulique étanche en boucle fermée supprime l'évaporation tout en valorisant la chaleur fatale des serveurs vers les besoins de chauffage urbains.",
+    glossaryTerms: ['Serveur', 'Refroidissement', 'Datacenter'],
+  },
+};
+
+export const SALLE2_STAGE_VISUALS: StageVisualConfig = {
+  altText: 'Cœur du Datacenter HYDRA',
+  maxStage: 5,
+  globalCrossfadeByStage: [0, 0.14, 0.3, 0.5, 0.72, 1],
+  revealMasks: [
+    {
+      minStage: 1,
+      maskImage:
+        'radial-gradient(ellipse 30% 34% at 20% 78%, black 42%, transparent 82%)',
+    },
+    {
+      minStage: 2,
+      maskImage:
+        'linear-gradient(to right, black 0%, black 34%, transparent 46%)',
+    },
+    {
+      minStage: 3,
+      maskImage:
+        'radial-gradient(ellipse 26% 52% at 50% 46%, black 45%, transparent 82%)',
+    },
+    {
+      minStage: 4,
+      maskImage:
+        'radial-gradient(ellipse 32% 34% at 64% 84%, black 44%, transparent 82%)',
+    },
+  ],
+  ambientEffects: [
+    {
+      left: '64.5%',
+      top: '44%',
+      sizeClass: 'w-14 h-14',
+      delay: '0s',
+      duration: '3.2s',
+      kind: 'steam',
+      fadeOutAtStage: 5,
+    },
+    {
+      left: '69%',
+      top: '39%',
+      sizeClass: 'w-16 h-16',
+      delay: '0.8s',
+      duration: '3.6s',
+      kind: 'steam',
+      fadeOutAtStage: 5,
+    },
+    {
+      left: '73%',
+      top: '52%',
+      sizeClass: 'w-14 h-14',
+      delay: '1.5s',
+      duration: '3.1s',
+      kind: 'steam',
+      fadeOutAtStage: 5,
+    },
+  ],
+  beacons: [
+    {
+      left: '20%',
+      top: '77%',
+      sizeClass: 'w-32 h-20',
+      resolveAtStage: 1,
+      alertClass: 'bg-rose-500/20',
+      resolvedClass: 'bg-cyan-400/25',
+      pulseOnAlert: false,
+    },
+    {
+      left: '18%',
+      top: '51%',
+      sizeClass: 'w-32 h-20',
+      resolveAtStage: 2,
+      alertClass: 'bg-amber-500/20',
+      resolvedClass: 'bg-cyan-400/20',
+      pulseOnAlert: false,
+    },
+    {
+      left: '50%',
+      top: '46%',
+      sizeClass: 'w-24 h-44',
+      resolveAtStage: 3,
+      alertClass: 'bg-rose-500/35',
+      resolvedClass: 'bg-cyan-400/30',
+      pulseOnAlert: true,
+    },
+    {
+      left: '60%',
+      top: '81%',
+      sizeClass: 'w-14 h-14',
+      resolveAtStage: 4,
+      alertClass: 'bg-rose-500/40',
+      resolvedClass: 'bg-emerald-400/35',
+      pulseOnAlert: true,
+    },
+    {
+      left: '89.5%',
+      top: '42%',
+      sizeClass: 'w-16 h-12',
+      resolveAtStage: 5,
+      alertClass: 'bg-rose-500/50',
+      resolvedClass: 'bg-emerald-400/60',
+      pulseOnAlert: true,
+    },
+  ],
+  pulseTargets: {
+    1: { x: '20%', y: '77%' },
+    2: { x: '18%', y: '51%' },
+    3: { x: '50%', y: '46%' },
+    4: { x: '63%', y: '85%' },
+    5: { x: '72%', y: '54%' },
+  },
+  pulseTone: 'cyan',
+};
+
+export function getSalle2GuideMessage(state: RoomState): {
+  emotion: NaiaPortraitEmotion;
+  message: string;
+} {
+  if (state.roomCompleted) {
+    return {
+      emotion: 'happy',
+      message:
+        "Cœur du datacenter 100 % assaini ! L'ascenseur panoramique à droite est déverrouillé pour rejoindre la Salle de Gouvernance.",
+    };
+  }
+
+  switch (state.currentLevel) {
+    case 4:
+      return {
+        emotion: 'thinking',
+        message:
+          "Inspectez d'abord la console cartographique en bas à gauche pour relocaliser les gros entraînements d'HYDRA vers un site sobre et réactif.",
+      };
+    case 5:
+      return {
+        emotion: 'alert',
+        message:
+          "Les serveurs secondaires tournent encore en pleine pointe carbonée ! Ouvrez le mur de télémétrie à gauche pour replanifier l'entraînement.",
+      };
+    case 6:
+      return {
+        emotion: 'alert',
+        message:
+          "Le cœur neural central dirige toutes les requêtes vers un LLM géant ! Cliquez sur la colonne centrale pour équilibrer les architectures.",
+      };
+    case 7:
+      return {
+        emotion: 'thinking',
+        message:
+          "Un nœud local signale une panne et HYDRA veut commander un serveur neuf ! Inspectez l'établi matériel au premier plan.",
+      };
+    default:
+      return {
+        emotion: 'thinking',
+        message:
+          "Dernier point chaud ici : l'échangeur thermique à droite dissipe encore de la vapeur. Raccordez-le en boucle fermée pour passer à la gouvernance.",
+      };
+  }
+}

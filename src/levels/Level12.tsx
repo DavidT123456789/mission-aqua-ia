@@ -1,12 +1,13 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, useEffect, type CSSProperties } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Globe, Droplets, CloudSun, Landmark, Megaphone, Zap, AlertTriangle, Minus, Plus } from 'lucide-react';
+import { Globe, Droplets, CloudSun, Landmark, Megaphone, Zap, AlertTriangle, Minus, Plus, ArrowRight } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import LevelHeader from '../components/LevelHeader';
 import LevelShell from '../components/LevelShell';
 import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 
@@ -20,7 +21,7 @@ const POWER_FACTOR = {
   ads: 2.5,
 } as const;
 
-export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; key?: string }) {
+export default function Level12({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
   const [allocations, setAllocations] = useState({
     climate: 25,
     water: 25,
@@ -107,18 +108,35 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
 
   const isSuccess = hasScored;
 
-  return (
-    <LevelShell compact>
-      <LevelHeader level={12} icon={Globe} compact />
+  useEffect(() => {
+    onSolvedStateChange?.(isSuccess);
+  }, [isSuccess, onSolvedStateChange]);
 
-      <div className="mb-3 sm:mb-3.5">
+  const content = (
+    <>
+      {!diegeticMode && <LevelHeader level={12} icon={Globe} compact />}
+
+      <div className={diegeticMode ? '' : 'mb-3 sm:mb-3.5'}>
         <NaiaDialogue
+          variant={diegeticMode ? 'minimal' : 'default'}
           message={
             <>
               Tout est prêt pour calibrer le répartiteur maître d'HYDRA ! Mais attention : chaque unité allouée consomme aussi de l'électricité (en <strong className="text-white">MW</strong>) et vous ne pouvez pas couper les services publics des habitants.
             </>
           }
           reaction={feedbackError ? { message: feedbackError, emotion: 'alert' } : null}
+          successFeedback={
+            diegeticMode && isSuccess
+              ? {
+                  title: 'ÉQUILIBRE RESTAURÉ : RÉPARTITEUR VERROUILLÉ',
+                  message: (
+                    <>
+                      Arbitrage validé ({totalWaterUsed} U d'eau, {totalPowerMw.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MW) : les calculs publicitaires énergivores sont coupés et les usages vitaux financés !
+                    </>
+                  ),
+                }
+              : null
+          }
           onDismissReaction={clearError}
           emotion={isSuccess ? 'happy' : 'neutral'}
         />
@@ -126,11 +144,17 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
 
       <MissionWorkspace
         compact
-        hydra={{
-          status: 'synced',
-          label: 'HYDRA · RÉPARTITEUR',
-          message: "Module AQUA-FARM intégré. Répartiteur maître ouvert pour l'arbitrage Eau / Énergie / Utilité.",
-        }}
+        minimal={diegeticMode}
+        solved={diegeticMode && isSuccess}
+        hydra={
+          diegeticMode
+            ? null
+            : {
+                status: 'synced',
+                label: 'HYDRA · RÉPARTITEUR',
+                message: "Module AQUA-FARM intégré. Répartiteur maître ouvert pour l'arbitrage Eau / Énergie / Utilité.",
+              }
+        }
         objective="Équilibrez le répartiteur maître en respectant les 5 seuils :"
         objectiveChips={
           <>
@@ -152,10 +176,10 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
           </>
         }
       >
-      <div className="space-y-3.5 text-slate-300">
+      <div className={`${diegeticMode ? 'space-y-2.5' : 'space-y-3.5'} text-slate-300`}>
         {/* Double jauge Eau + Puissance Électrique */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="bg-slate-950 p-3.5 rounded-2xl border border-white/10 space-y-2">
+        <div className={`grid grid-cols-1 md:grid-cols-2 ${diegeticMode ? 'gap-2.5' : 'gap-3'}`}>
+          <div className={`bg-slate-950 ${diegeticMode ? 'px-3 py-2.5 space-y-1.5' : 'p-3.5 space-y-2'} rounded-2xl border border-white/10`}>
             <div className="flex justify-between text-xs sm:text-sm font-bold">
               <span className="text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
                 <Droplets className="w-4 h-4 shrink-0" /> Budget Eau (Refroidissement)
@@ -164,7 +188,7 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
                 {totalWaterUsed} / {WATER_BUDGET_MAX} U
               </span>
             </div>
-            <div className={`h-3.5 bg-slate-900 rounded-full overflow-hidden border flex ${isOverWater ? 'border-red-500' : 'border-slate-700'}`}>
+            <div className={`${diegeticMode ? 'h-2.5' : 'h-3.5'} bg-slate-900 rounded-full overflow-hidden border flex ${isOverWater ? 'border-red-500' : 'border-slate-700'}`}>
               {[
                 { key: 'climate', value: allocations.climate, color: 'bg-emerald-500', label: 'Climat' },
                 { key: 'water', value: allocations.water, color: 'bg-blue-500', label: 'Réseaux' },
@@ -192,7 +216,7 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
             </div>
           </div>
 
-          <div className="bg-slate-950 p-3.5 rounded-2xl border border-white/10 space-y-2">
+          <div className={`bg-slate-950 ${diegeticMode ? 'px-3 py-2.5 space-y-1.5' : 'p-3.5 space-y-2'} rounded-2xl border border-white/10`}>
             <div className="flex justify-between text-xs sm:text-sm font-bold">
               <span className="text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
                 <Zap className="w-4 h-4 shrink-0" /> Charge Électrique Réseau
@@ -201,7 +225,7 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
                 {totalPowerMw.toFixed(1).replace('.', ',')} / {POWER_BUDGET_MAX_MW} MW
               </span>
             </div>
-            <div className={`h-3.5 bg-slate-900 rounded-full overflow-hidden border relative ${isOverPower ? 'border-red-500' : 'border-slate-700'}`}>
+            <div className={`${diegeticMode ? 'h-2.5' : 'h-3.5'} bg-slate-900 rounded-full overflow-hidden border relative ${isOverPower ? 'border-red-500' : 'border-slate-700'}`}>
               <div
                 className={`h-full transition-all duration-200 ${isOverPower ? 'bg-red-500' : 'bg-amber-400'}`}
                 style={{ width: `${Math.min(100, (totalPowerMw / 160) * 100)}%` }}
@@ -224,7 +248,7 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
         </div>
 
         {/* Secteurs à allouer */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 md:grid-cols-2 ${diegeticMode ? 'gap-2.5' : 'gap-3'}`}>
           {([
             {
               key: 'climate' as const,
@@ -286,8 +310,8 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
             const Icon = sector.icon;
             const val = allocations[sector.key];
             return (
-              <div key={sector.key} className={`bg-slate-950 p-3.5 rounded-xl border ${sector.borderClass}`}>
-                <div className="flex items-center justify-between gap-2 mb-2">
+              <div key={sector.key} className={`bg-slate-950 ${diegeticMode ? 'px-3 py-2.5' : 'p-3.5'} rounded-xl border ${sector.borderClass}`}>
+                <div className={`flex items-center justify-between gap-2 ${diegeticMode ? 'mb-1.5' : 'mb-2'}`}>
                   <div className={`flex items-center gap-2 ${sector.titleClass}`}>
                     <Icon className="w-5 h-5 shrink-0" />
                     <span className="font-bold text-sm">{sector.label}</span>
@@ -303,7 +327,7 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
                     disabled={isSuccess || val <= 0}
                     onClick={() => stepAllocation(sector.key, -5)}
                     aria-label={`Réduire ${sector.label} de 5 unités`}
-                    className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-500 active:scale-95 text-slate-200 flex items-center justify-center shrink-0 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                    className={`${diegeticMode ? 'w-7 h-7' : 'w-8 h-8'} rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-500 active:scale-95 text-slate-200 flex items-center justify-center shrink-0 transition-all disabled:opacity-30 disabled:cursor-not-allowed`}
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
@@ -335,13 +359,13 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
                     disabled={isSuccess || val >= 100}
                     onClick={() => stepAllocation(sector.key, 5)}
                     aria-label={`Augmenter ${sector.label} de 5 unités`}
-                    className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-500 active:scale-95 text-slate-200 flex items-center justify-center shrink-0 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                    className={`${diegeticMode ? 'w-7 h-7' : 'w-8 h-8'} rounded-lg bg-slate-900 border border-slate-700 hover:border-slate-500 active:scale-95 text-slate-200 flex items-center justify-center shrink-0 transition-all disabled:opacity-30 disabled:cursor-not-allowed`}
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                <div className="flex justify-between text-[11px] text-slate-400 mt-2">
+                <div className={`flex justify-between text-[11px] text-slate-400 ${diegeticMode ? 'mt-1.5' : 'mt-2'}`}>
                   <span>{sector.targetLabel}</span>
                   {sector.powerLabel}
                 </div>
@@ -350,31 +374,64 @@ export default function Level12({ onComplete, onScoreUpdate, onMistake }: { onCo
           })}
         </div>
 
-        {!isSuccess && (
-          <div className="flex justify-center pt-1">
-            <ActionButton
+        {diegeticMode ? (
+          !isSuccess ? (
+            <StationCommandButton
               onClick={checkAnswer}
+              tone="cyan"
               disabled={totalWaterUsed === 0}
               isError={showErrorAnim}
-              size="md"
-            >
-              VERROUILLER LA NOUVELLE MATRICE
-            </ActionButton>
-          </div>
-        )}
-
-        <AnimatePresence>
-          {isSuccess && (
-            <LevelSuccessCard
-              title="ÉQUILIBRE RESTAURÉ : RÉPARTITEUR VERROUILLÉ"
-              description={`Vous avez réussi un arbitrage réaliste (${totalWaterUsed} U d'eau, ${totalPowerMw.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MW) : couper les calculs publicitaires énergivores permet de préserver les services citoyens essentiels tout en finançant massivement le climat et la gestion de l'eau ! Dernière étape : concevoir votre propre éco-innovation.`}
-              buttonLabel="ENTRER DANS L'INNOVATION LAB (NIVEAU FINAL)"
-              onContinue={onComplete}
+              label={
+                showErrorAnim
+                  ? 'ÉQUILIBRE NON ATTEINT'
+                  : 'VERROUILLER LA NOUVELLE MATRICE'
+              }
+              metaBadge={`${totalWaterUsed} U · ${totalPowerMw.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MW`}
+              showEnterKey={totalWaterUsed > 0}
+              hotkeyEnter
             />
-          )}
-        </AnimatePresence>
+          ) : (
+            <StationCommandButton
+              onClick={onComplete}
+              tone="emerald"
+              label="ARCHIVER & QUITTER"
+              sublabel="Banc Innovation Lab débloqué"
+              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+              showEnterKey
+              hotkeyEnter
+            />
+          )
+        ) : (
+          <>
+            {!isSuccess && (
+              <div className="flex justify-center pt-1">
+                <ActionButton
+                  onClick={checkAnswer}
+                  disabled={totalWaterUsed === 0}
+                  isError={showErrorAnim}
+                  size="md"
+                >
+                  VERROUILLER LA NOUVELLE MATRICE
+                </ActionButton>
+              </div>
+            )}
+
+            <AnimatePresence>
+              {isSuccess && (
+                <LevelSuccessCard
+                  title="ÉQUILIBRE RESTAURÉ : RÉPARTITEUR VERROUILLÉ"
+                  description={`Vous avez réussi un arbitrage réaliste (${totalWaterUsed} U d'eau, ${totalPowerMw.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} MW) : couper les calculs publicitaires énergivores permet de préserver les services citoyens essentiels tout en finançant massivement le climat et la gestion de l'eau ! Dernière étape : concevoir votre propre éco-innovation.`}
+                  buttonLabel="ENTRER DANS L'INNOVATION LAB (NIVEAU FINAL)"
+                  onContinue={onComplete}
+                />
+              )}
+            </AnimatePresence>
+          </>
+        )}
       </div>
       </MissionWorkspace>
-    </LevelShell>
+    </>
   );
+
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell compact>{content}</LevelShell>;
 }

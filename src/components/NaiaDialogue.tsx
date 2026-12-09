@@ -1232,7 +1232,11 @@ export default function NaiaDialogue({
 
   const speechBody = (
     <div
-      className={`text-[13px] sm:text-sm leading-relaxed font-normal min-w-0 ${
+      className={`${
+        variant === 'minimal'
+          ? 'text-xs sm:text-[13px] leading-snug'
+          : 'text-[13px] sm:text-sm leading-relaxed'
+      } font-normal min-w-0 ${
         hasSegmentedControl ? 'sm:min-h-[2.2rem]' : ''
       } ${currentMood.text}`}
       role={activeChannel === 'reaction' || activeChannel === 'success' ? 'status' : undefined}
@@ -1366,8 +1370,8 @@ export default function NaiaDialogue({
           }}
           className={`flex items-center gap-2.5 sm:gap-3 rounded-xl transition-colors duration-200 ${
             isHighlightedChannel
-              ? `px-3 py-2 border backdrop-blur-md ${currentMood.bubbleSurface}`
-              : 'px-1 py-0.5'
+              ? `px-2.5 py-1.5 border backdrop-blur-md ${currentMood.bubbleSurface}`
+              : 'px-1 py-0'
           } ${activeChannel === 'briefing' && isTyping ? 'cursor-pointer' : ''}`}
         >
           <NaiaAvatar

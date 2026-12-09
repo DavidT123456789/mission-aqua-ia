@@ -3,6 +3,7 @@ import type {
   InventoryItem,
   RoomHotspot,
   StabilizationReport,
+  StageVisualConfig,
 } from '../types';
 
 export const PROLOGUE_CINEMATIC: CinematicSlide[] = [
@@ -85,6 +86,15 @@ export const ACT1_ITEMS: InventoryItem[] = [
     name: "Badge d'accès · Clara (Ingénieure)",
     shortLabel: 'Badge',
     kind: 'key',
+    spriteUrl: '/v2/items/badge-clara.webp',
+    emptyPatch: {
+      left: 13.4,
+      top: 82.6,
+      width: 8.2,
+      height: 8.8,
+      alertSrc: '/v2/rooms/patches/badge-clara-alert.webp',
+      stabilizedSrc: '/v2/rooms/patches/badge-clara-stabilized.webp',
+    },
     searchClue: 'Quelque chose brille à côté de la tablette sur le bureau…',
     summary: 'Carte magnétique posée sur le bureau de supervision.',
     detail:
@@ -98,6 +108,7 @@ export const ACT1_ITEMS: InventoryItem[] = [
     name: "Note d'atelier · Collecteur",
     shortLabel: 'Vannes',
     kind: 'clue',
+    spriteUrl: '/v2/items/note-vannes.webp',
     searchClue: 'Un coffret technique fermé sur le mur de gauche…',
     summary: 'Fiche technique rangée dans le coffret mural de gauche.',
     detail:
@@ -111,6 +122,7 @@ export const ACT1_ITEMS: InventoryItem[] = [
     name: 'Journal nocturne · 03h00',
     shortLabel: 'Journal',
     kind: 'clue',
+    spriteUrl: '/v2/items/journal-03h.webp',
     searchClue: 'Un petit écran intégré sur le socle de la table centrale…',
     summary: 'Historique municipal extrait du terminal de la table holo.',
     detail:
@@ -124,6 +136,15 @@ export const ACT1_ITEMS: InventoryItem[] = [
     name: 'Plans du Bassin Hydrologique',
     shortLabel: 'Plans',
     kind: 'lore',
+    spriteUrl: '/v2/items/rapport-bassin.webp',
+    emptyPatch: {
+      left: 16.8,
+      top: 73.8,
+      width: 20.8,
+      height: 14.8,
+      alertSrc: '/v2/rooms/patches/rapport-bassin-alert.webp',
+      stabilizedSrc: '/v2/rooms/patches/rapport-bassin-stabilized.webp',
+    },
     searchClue: 'Des plans pliés posés sur le bureau de supervision…',
     summary: 'Plans annotés posés sur le bureau de la station.',
     detail:
@@ -255,4 +276,52 @@ export const ACT1_STABILIZATION_REPORTS: Record<1 | 2 | 3, StabilizationReport> 
       "En croisant pression et débit nocturne, l'algorithme distingue les usages urbains normaux d'une véritable fuite souterraine pour éviter les faux positifs.",
     glossaryTerms: ['IA', 'Hydrologie'],
   },
+};
+
+export const ACT1_STAGE_VISUALS: StageVisualConfig = {
+  altText: 'Station de pompage et de contrôle HYDRA',
+  maxStage: 3,
+  globalCrossfadeByStage: [0, 0.2, 0.48, 1],
+  revealMasks: [
+    {
+      minStage: 1,
+      maskImage: 'radial-gradient(ellipse 36% 42% at 15% 84%, black 42%, transparent 82%)',
+      glow: {
+        left: '10.5%',
+        top: '80.5%',
+        sizeClass: 'w-24 h-16',
+        colorClass: 'bg-cyan-400/20',
+      },
+    },
+    {
+      minStage: 2,
+      maskImage: 'linear-gradient(to right, black 0%, black 49%, transparent 66%)',
+    },
+  ],
+  ambientEffects: [
+    { left: '20.5%', top: '39%', sizeClass: 'w-16 h-16', delay: '0s', duration: '3.2s', kind: 'steam', fadeOutAtStage: 2 },
+    { left: '34.5%', top: '34%', sizeClass: 'w-20 h-20', delay: '0.9s', duration: '3.8s', kind: 'steam', fadeOutAtStage: 2 },
+    { left: '40.5%', top: '43%', sizeClass: 'w-14 h-14', delay: '1.7s', duration: '3.0s', kind: 'steam', fadeOutAtStage: 2 },
+    { left: '45.5%', top: '53%', sizeClass: 'w-16 h-16', delay: '0.4s', duration: '3.5s', kind: 'steam', fadeOutAtStage: 2 },
+  ],
+  beacons: [
+    { left: '31%', top: '11%', sizeClass: 'w-20 h-10', resolveAtStage: 2, pulseOnAlert: true },
+    { left: '52%', top: '51%', sizeClass: 'w-12 h-12', resolveAtStage: 3, pulseOnAlert: true },
+    {
+      left: '68.5%',
+      top: '52%',
+      sizeClass: 'w-40 h-28',
+      resolveAtStage: 3,
+      alertClass: 'bg-rose-500/15',
+      resolvedClass: 'bg-cyan-400/25',
+      pulseOnAlert: false,
+    },
+    { left: '96.5%', top: '44%', sizeClass: 'w-14 h-14', resolveAtStage: 3, resolvedClass: 'bg-emerald-400/65', pulseOnAlert: true },
+  ],
+  pulseTargets: {
+    1: { x: '14%', y: '82%' },
+    2: { x: '31.5%', y: '55%' },
+    3: { x: '74%', y: '54%' },
+  },
+  pulseTone: 'cyan',
 };

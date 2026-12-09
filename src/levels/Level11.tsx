@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Code2, BrainCircuit, BookOpen, CheckCircle2, RotateCcw, CloudRain, Sun, Play, Loader2, XCircle, Droplets, ChevronDown } from 'lucide-react';
+import { Code2, BrainCircuit, BookOpen, CheckCircle2, RotateCcw, CloudRain, Sun, Play, Loader2, XCircle, Droplets, ChevronDown, ArrowRight } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -9,6 +9,7 @@ import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
 import Collapsible from '../components/Collapsible';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 
@@ -56,13 +57,17 @@ interface TestBenchState {
   message: string | null;
 }
 
-export default function Level11({ onComplete, onScoreUpdate, onMistake }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; key?: string }) {
+export default function Level11({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
   const [activeWord, setActiveWord] = useState<{ id: number, word: string } | null>(null);
   const [activeBlank, setActiveBlank] = useState<number | null>(null);
   const [draggedWord, setDraggedWord] = useState<{ id: number, word: string, fromBlankId?: number } | null>(null);
   const [dragOverBlank, setDragOverBlank] = useState<number | null>(null);
   const { errorMsg, isErrorFlash: showError, triggerError, clearError } = useErrorFeedback(2200);
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    onSolvedStateChange?.(success);
+  }, [success, onSolvedStateChange]);
   const [showFrenchHelp, setShowFrenchHelp] = useState(false);
   const [showAlgoGuide, setShowAlgoGuide] = useState(false);
   const [moisture, setMoisture] = useState(20);
@@ -344,7 +349,11 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake }: { onCo
           if (dragOverBlank === id) setDragOverBlank(null);
         }}
         onDrop={(e) => handleDropOnBlank(e, id)}
-        className={`inline-flex items-center justify-center min-w-[80px] h-7 px-2 mx-1 rounded transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950 ${
+        className={`inline-flex items-center justify-center ${
+          diegeticMode
+            ? 'min-w-[68px] h-6 px-1.5 mx-0.5 text-xs sm:text-[13px]'
+            : 'min-w-[80px] h-7 px-2 mx-1'
+        } rounded transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950 ${
           isDragTarget
             ? 'bg-cyan-900/50 border-2 border-cyan-400 scale-105 z-10'
             : isTargeted
@@ -375,13 +384,353 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake }: { onCo
     );
   };
 
-  return (
-    <LevelShell>
-      
-      <LevelHeader level={11} icon={Code2} />
+  const algoGuideBlock = (
+    <div className="bg-slate-950/50 border border-cyan-500/20 rounded-xl overflow-hidden">
+      <div className={`relative flex items-center justify-between gap-2 ${diegeticMode ? 'px-3 py-2' : 'px-4 py-3'} hover:bg-slate-900/50 transition-colors`}>
+        <button
+          type="button"
+          onClick={() => setShowAlgoGuide((v) => !v)}
+          aria-expanded={showAlgoGuide}
+          aria-label={showAlgoGuide ? "Masquer le fonctionnement de l'algorithme" : "Afficher le fonctionnement de l'algorithme"}
+          className="absolute inset-0 w-full h-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-inset rounded-xl"
+        />
+        <div className={`text-cyan-400 font-bold ${diegeticMode ? 'text-xs' : 'text-xs sm:text-sm'} uppercase tracking-wider flex items-center gap-2 relative z-10 pointer-events-none`}>
+          <BrainCircuit className="w-4 h-4 text-cyan-400 shrink-0" />
+          <span>
+            Fonctionnement de l'<TechTerm term="Algorithme" className="pointer-events-auto">algorithme</TechTerm> (3 étapes)
+          </span>
+        </div>
+        <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-250 ease-out relative z-10 pointer-events-none shrink-0 ${showAlgoGuide ? 'rotate-180' : ''}`} />
+      </div>
+      <Collapsible isOpen={showAlgoGuide}>
+        <ul className={`${diegeticMode ? 'px-3 pb-3 pt-2 space-y-1.5 text-xs' : 'px-4 pb-4 pt-3 space-y-2 text-xs sm:text-sm'} border-t border-white/[0.06]`}>
+          <li className="flex gap-2.5">
+            <span className="w-5 h-5 rounded-full bg-cyan-900/50 flex items-center justify-center text-cyan-400 text-xs font-bold shrink-0">1</span>
+            <span>L'<TechTerm term="IA" /> récupère deux informations sur la parcelle : l'humidité actuelle du sol et le bulletin météorologique à venir.</span>
+          </li>
+          <li className="flex gap-2.5">
+            <span className="w-5 h-5 rounded-full bg-cyan-900/50 flex items-center justify-center text-cyan-400 text-xs font-bold shrink-0">2</span>
+            <span>Elle vérifie deux conditions : si la terre dépasse déjà la limite tolérée par la plante, ou si la pluie est annoncée, l'irrigation reste coupée.</span>
+          </li>
+          <li className="flex gap-2.5">
+            <span className="w-5 h-5 rounded-full bg-cyan-900/50 flex items-center justify-center text-cyan-400 text-xs font-bold shrink-0">3</span>
+            <span>Uniquement si nécessaire, le système évalue la quantité à apporter et déclenche l'arrosage tôt le matin pour éviter l'évaporation et les maladies.</span>
+          </li>
+        </ul>
+      </Collapsible>
+    </div>
+  );
 
-      <div className="mb-3.5 sm:mb-4">
+  const wordBankBlock = (
+    <div className={`${diegeticMode ? 'p-2.5 space-y-2' : 'p-3.5 space-y-2.5'} bg-slate-950/60 border border-slate-800 rounded-xl`}>
+      <div className={`flex flex-wrap justify-center ${diegeticMode ? 'gap-1.5' : 'gap-2 sm:gap-2.5'}`}>
+        <AnimatePresence>
+          {words.map((w, i) => (
+            <motion.div
+              layout
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              key={`${w.word}-${i}`}
+              className="group/word relative flex items-center justify-center"
+            >
+              <div
+                draggable={!w.used && !success && !isTesting}
+                onDragStart={(e) => handleDragStart(e, w)}
+                onDragEnd={handleDragEnd}
+                className={!w.used && !success && !isTesting ? 'cursor-grab active:cursor-grabbing' : ''}
+              >
+                <motion.button
+                  type="button"
+                  animate={{
+                    scale: w.used ? 0.9 : activeWord?.id === w.id ? 1.05 : 1,
+                    opacity: w.used ? 0.55 : 1
+                  }}
+                  transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                  onClick={() => handleWordClick(w)}
+                  disabled={w.used || success || isTesting}
+                  className={`${diegeticMode ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-1.5 text-xs sm:text-sm'} rounded-full font-mono transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950 ${
+                    w.used
+                      ? 'bg-slate-900 text-slate-400 border border-slate-800 cursor-not-allowed'
+                      : activeWord?.id === w.id
+                      ? 'bg-emerald-900/50 text-emerald-400 border border-emerald-400 z-10'
+                      : activeBlank
+                      ? 'bg-emerald-900/20 text-emerald-400 border border-emerald-500/50 hover:shadow-[0_0_12px_rgba(16,185,129,0.25)] cursor-pointer'
+                      : 'bg-cyan-900/30 text-cyan-400 border border-cyan-500/50 hover:shadow-[0_0_12px_rgba(6,182,212,0.25)] cursor-grab active:cursor-grabbing'
+                  }`}
+                >
+                  {w.word}
+                </motion.button>
+              </div>
+              {!w.used && (
+                <div className={`hidden md:block absolute bottom-full mb-2 ${
+                  diegeticMode
+                    ? 'w-44 px-2.5 py-1.5 right-0 lg:right-0 md:left-1/2 md:-translate-x-1/2 lg:left-auto lg:translate-x-0'
+                    : 'w-48 px-3 py-2'
+                } bg-slate-900 text-slate-200 text-xs leading-relaxed rounded-lg border border-slate-700 opacity-0 group-hover/word:opacity-100 transition-opacity pointer-events-none z-50 text-center font-sans shadow-xl not-italic font-normal tracking-normal`}>
+                  {wordDescriptions[w.word]}
+                  <div className={`absolute top-full ${diegeticMode ? 'right-4 md:left-1/2 md:-translate-x-1/2 md:right-auto lg:left-auto lg:translate-x-0 lg:right-4' : 'left-1/2 -translate-x-1/2'} border-8 border-transparent border-t-slate-700`}></div>
+                  <div className={`absolute top-[calc(100%-1px)] ${diegeticMode ? 'right-4 md:left-1/2 md:-translate-x-1/2 md:right-auto lg:left-auto lg:translate-x-0 lg:right-4' : 'left-1/2 -translate-x-1/2'} border-8 border-transparent border-t-slate-900`}></div>
+                </div>
+              )}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      <div className={`text-center ${diegeticMode ? 'text-[11px] pt-1.5 min-h-[20px]' : 'text-xs pt-2 min-h-[24px]'} text-slate-400 font-sans border-t border-slate-800/80 flex items-center justify-center`}>
+        {activeWord ? (
+          <span>
+            <strong className="text-emerald-400 font-mono">{activeWord.word}</strong> : {wordDescriptions[activeWord.word]}
+          </span>
+        ) : (
+          <span>Glissez ou touchez une étiquette puis cliquez sur un emplacement du code.</span>
+        )}
+      </div>
+    </div>
+  );
+
+  const codeEditorBlock = (
+    <div className={`bg-[#080c14] border border-slate-800 rounded-xl font-mono ${diegeticMode ? 'text-xs sm:text-[13px]' : 'text-sm md:text-base'}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 ${diegeticMode ? 'px-3 py-1.5' : 'px-4 py-2.5'} bg-[#0a1020] border-b border-slate-800 rounded-t-xl`}>
+        <div className="flex items-center gap-2">
+          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-red-500"></div>
+          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-yellow-500"></div>
+          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-green-500"></div>
+          <span className="ml-1.5 text-slate-400 text-xs">aqua_farm.py</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="text-[11px] font-sans text-slate-400 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+            <span><strong className="font-mono text-pink-400">if</strong> = Si</span>
+            <span><strong className="font-mono text-pink-400">else</strong> = Sinon</span>
+            <span><strong className="font-mono text-orange-300">plante.x</strong> = propriété</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundManager.playClick();
+              setShowFrenchHelp((v) => !v);
+            }}
+            aria-pressed={showFrenchHelp}
+            className={`inline-flex items-center gap-1.5 ${diegeticMode ? 'text-[11px] px-2.5 py-1' : 'text-xs px-3 py-1.5'} font-sans font-bold rounded-lg border transition-all ${
+              showFrenchHelp
+                ? 'bg-cyan-950/80 border-cyan-400 text-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.2)]'
+                : 'bg-amber-950/40 border-amber-400/60 text-amber-200 hover:bg-amber-950/70 hover:border-amber-300'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span>{showFrenchHelp ? 'Aide Scratch → Python active' : 'Activer aide Scratch → Python'}</span>
+          </button>
+        </div>
+      </div>
+
+      <div className={diegeticMode ? 'p-3 sm:p-3.5 overflow-x-auto' : 'p-3 sm:p-6 overflow-x-auto pt-6 sm:pt-10'}>
+        <div className={diegeticMode ? 'text-xs sm:text-[13px] leading-snug' : 'text-xs sm:text-sm md:text-base'}>
+          <div className={`text-slate-400 italic ${diegeticMode ? 'mb-1' : 'mb-2'}`}># Programme AQUA-FARM</div>
+          <div className={diegeticMode ? 'mb-1' : 'mb-2'}>
+            <span className="text-pink-500 font-bold">def</span> <span className="text-emerald-400">decider_arrosage</span>(<span className="text-orange-300">plante</span>):
+            {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">← définir le bloc « décider_arrosage »</span>}
+          </div>
+
+          <div className={`pl-5 sm:pl-6 ${diegeticMode ? 'mb-1' : 'mb-2'} text-slate-400 italic`}># Étape 1 : Lire les données</div>
+          <div className={`pl-5 sm:pl-6 mb-1 flex items-center flex-wrap ${diegeticMode ? 'gap-y-1' : 'gap-y-2'}`}>
+            <span className="text-blue-300 mr-2">humidite</span> = lire_
+            {renderBlankSlot(1)}
+            (<span className="text-yellow-300">"humidité"</span>)
+          </div>
+          <div className={`pl-5 sm:pl-6 ${diegeticMode ? 'mb-2 gap-y-1' : 'mb-4 gap-y-2'} flex items-center flex-wrap`}>
+            <span className="text-blue-300 mr-2">meteo</span> = lire_
+            {renderBlankSlot(2)}
+            (<span className="text-yellow-300">"pluie_demain"</span>)
+          </div>
+
+          <div className={`pl-5 sm:pl-6 ${diegeticMode ? 'mb-1' : 'mb-2'} text-slate-400 italic`}># Étape 2 : Décider</div>
+          <div className={`pl-5 sm:pl-6 mb-1 flex items-center flex-wrap ${diegeticMode ? 'gap-y-1' : 'gap-y-2'}`}>
+            <span className="text-pink-500 font-bold mr-2">if</span> <span className="text-blue-300 mr-2">humidite</span> {'>'} <span className="text-orange-300">plante</span>.
+            {renderBlankSlot(3)} {renderBlankSlot(4)} <span className="text-blue-300 mx-2">meteo</span> == <span className="text-yellow-300">"pluie"</span>: <span className="text-slate-400 italic ml-2"># Pas besoin d'eau</span>
+            {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">(Si humidité &gt; limite … météo est « pluie »)</span>}
+          </div>
+          <div className={`pl-10 sm:pl-12 mb-1 flex items-center flex-wrap ${diegeticMode ? 'gap-y-1' : 'gap-y-2'}`}>
+            <span className="mr-2">arrosage =</span> {renderBlankSlot(5)}
+          </div>
+          <div className={`pl-10 sm:pl-12 mb-1 flex items-center flex-wrap ${diegeticMode ? 'gap-y-1' : 'gap-y-2'}`}>
+            <span className="mr-2">besoin = 0</span>
+          </div>
+          <div className={`pl-10 sm:pl-12 ${diegeticMode ? 'mb-1.5 gap-y-1' : 'mb-2 gap-y-2'} flex items-center flex-wrap`}>
+            <span className="mr-2">heure =</span> <span className="text-yellow-300">None</span>
+            {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">← aucune heure (arrosage coupé)</span>}
+          </div>
+
+          <div className="pl-5 sm:pl-6 mb-1">
+            <span className="text-pink-500 font-bold">else</span>: <span className="text-slate-400 italic"># Sol sec + pas de pluie</span>
+            {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">(Sinon)</span>}
+          </div>
+          <div className={`pl-10 sm:pl-12 mb-1 flex items-center flex-wrap ${diegeticMode ? 'gap-y-1' : 'gap-y-2'}`}>
+            <span className="mr-2">besoin = calcul_</span>{renderBlankSlot(6)}(<span className="text-orange-300">plante</span>)
+          </div>
+          <div className={`pl-10 sm:pl-12 mb-1 flex items-center flex-wrap ${diegeticMode ? 'gap-y-1' : 'gap-y-2'}`}>
+            <span className="mr-2">arrosage =</span> {renderBlankSlot(7)}
+          </div>
+          <div className={`pl-10 sm:pl-12 ${diegeticMode ? 'mb-2 gap-y-1' : 'mb-4 gap-y-2'} flex items-center flex-wrap`}>
+            <span className="mr-2">heure =</span> <span className="text-yellow-300">"</span>{renderBlankSlot(8)}<span className="text-yellow-300">"</span> <span className="text-slate-400 italic ml-2"># Évite les maladies !</span>
+          </div>
+
+          <div className={`pl-5 sm:pl-6 ${diegeticMode ? 'mb-1 gap-y-1' : 'mb-2 gap-y-2'} flex items-center flex-wrap`}>
+            <span className="text-pink-500 font-bold mr-2">return</span> {'{'} <span className="text-yellow-300">"arrosage"</span>: arrosage, <span className="text-yellow-300">"besoin"</span>: besoin, <span className="text-yellow-300">"heure"</span>: heure {'}'}
+            {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">← renvoyer la décision finale</span>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const testBenchBlock = (
+    <div className={`bg-slate-950 border border-slate-800 rounded-xl ${diegeticMode ? 'p-2.5 space-y-2' : 'p-4 space-y-3'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+          <Play className="w-3.5 h-3.5" /> {diegeticMode ? 'Banc de test météo' : 'Banc de test météo (Exécution pas à pas)'}
+        </span>
+        <div className={`flex items-center gap-2 bg-slate-900/80 border border-slate-800 rounded-lg ${diegeticMode ? 'px-2.5 py-1' : 'px-3 py-1.5'}`}>
+          <Droplets className={`w-3.5 h-3.5 shrink-0 ${moisture < 30 ? 'text-red-400' : 'text-emerald-400'}`} />
+          <span className="text-[11px] uppercase tracking-wider text-slate-400 font-sans">Humidité</span>
+          <div className={`${diegeticMode ? 'w-20' : 'w-24 sm:w-28'} h-2.5 bg-slate-800 rounded-full overflow-hidden`}>
+            <motion.div
+              className={`h-full ${moisture < 30 ? 'bg-red-500' : 'bg-emerald-500'}`}
+              animate={{ width: `${moisture}%` }}
+              transition={{ duration: 0.4 }}
+            />
+          </div>
+          <span className={`font-mono font-bold tabular-nums text-xs min-w-[34px] text-right ${moisture < 30 ? 'text-red-300' : 'text-emerald-300'}`}>
+            {moisture} %
+          </span>
+        </div>
+      </div>
+
+      <div className={`grid ${diegeticMode ? 'grid-cols-1 gap-1.5' : 'grid-cols-1 md:grid-cols-2 gap-3'}`}>
+        {[
+          {
+            title: 'Cas 1 : Pluie annoncée (45 %)',
+            expect: 'Attendu : arrosage = False (0 L)',
+            status: testBench.case1,
+            icon: CloudRain,
+          },
+          {
+            title: 'Cas 2 : Sol sec (18 %) + Soleil',
+            expect: 'Attendu : arrosage = True à l\'aube',
+            status: testBench.case2,
+            icon: Sun,
+          },
+        ].map((item, idx) => {
+          const Icon = item.icon;
+          const statusStyle =
+            item.status === 'pass'
+              ? 'bg-emerald-950/30 border-emerald-500/50 text-emerald-300'
+              : item.status === 'fail'
+              ? 'bg-red-950/40 border-red-500/60 text-red-300'
+              : item.status === 'running'
+              ? 'bg-amber-950/30 border-amber-400/60 text-amber-200'
+              : 'bg-slate-900/50 border-slate-800 text-slate-400';
+          return (
+            <div key={idx} className={`${diegeticMode ? 'p-2 gap-2' : 'p-3 gap-3'} rounded-lg border flex items-center justify-between transition-colors ${statusStyle}`}>
+              <div className="flex items-center gap-2 min-w-0">
+                <Icon className={`${diegeticMode ? 'w-4 h-4' : 'w-5 h-5'} shrink-0`} />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold truncate">{item.title}</div>
+                  <div className="text-[11px] opacity-80 font-sans truncate">{item.expect}</div>
+                </div>
+              </div>
+              <div className="shrink-0">
+                {item.status === 'running' && <Loader2 className="w-4 h-4 animate-spin text-amber-400" />}
+                {item.status === 'pass' && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                {item.status === 'fail' && <XCircle className="w-4 h-4 text-red-400" />}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {testBench.message && testBench.case1 !== 'fail' && testBench.case2 !== 'fail' && (
+        <div className={`text-xs font-sans font-semibold px-3 py-1.5 rounded-lg border ${
+          testBench.case1 === 'pass' && testBench.case2 === 'pass'
+            ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+            : 'bg-slate-900 border-slate-800 text-slate-300'
+        }`}>
+          {testBench.message}
+        </div>
+      )}
+    </div>
+  );
+
+  const actionsBlock = diegeticMode ? (
+    !success ? (
+      <div className="flex items-stretch gap-2">
+        <button
+          type="button"
+          onClick={resetCode}
+          disabled={isTesting}
+          className="px-3 py-2.5 rounded-xl border border-white/12 bg-slate-900/75 hover:bg-slate-800 text-slate-300 hover:text-white font-mono text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 shrink-0"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>RESET</span>
+        </button>
+        <div className="flex-1 min-w-0">
+          <StationCommandButton
+            onClick={checkAnswers}
+            tone="cyan"
+            disabled={!allFilled || success || isTesting}
+            isError={showError}
+            label={
+              isTesting
+                ? 'EXÉCUTION DES TESTS…'
+                : showError
+                ? 'ERREUR LOGIQUE'
+                : 'TESTER LE CODE'
+            }
+            showEnterKey={allFilled && !isTesting}
+            hotkeyEnter
+          />
+        </div>
+      </div>
+    ) : (
+      <StationCommandButton
+        onClick={onComplete}
+        tone="emerald"
+        label="ARCHIVER & QUITTER"
+        sublabel="Répartiteur global débloqué"
+        icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+        showEnterKey
+        hotkeyEnter
+      />
+    )
+  ) : (
+    !success && (
+      <div className="flex justify-center gap-3 mt-6">
+        <ActionButton
+          variant="secondary"
+          size="md"
+          onClick={resetCode}
+          disabled={isTesting}
+        >
+          <RotateCcw className="w-4 h-4" /> RESET
+        </ActionButton>
+        <ActionButton
+          onClick={checkAnswers}
+          disabled={!allFilled || success || isTesting}
+          isError={showError}
+          size="md"
+        >
+          {isTesting ? 'EXÉCUTION DES TESTS...' : showError ? 'ERREUR LOGIQUE' : 'TESTER LE CODE'}
+        </ActionButton>
+      </div>
+    )
+  );
+
+  const content = (
+    <>
+      {!diegeticMode && <LevelHeader level={11} icon={Code2} />}
+
+      <div className={diegeticMode ? '' : 'mb-3.5 sm:mb-4'}>
         <NaiaDialogue
+          variant={diegeticMode ? 'minimal' : 'default'}
           message={
             success ? (
               <>
@@ -394,330 +743,80 @@ export default function Level11({ onComplete, onScoreUpdate, onMistake }: { onCo
             )
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
+          successFeedback={
+            diegeticMode && success
+              ? {
+                  title: 'ALGORITHME DÉPLOYÉ (-30 à -50 % d’eau)',
+                  message: (
+                    <>
+                      L'opérateur <strong className="font-mono text-white">or</strong> combine les conditions d'arrêt et l'arrosage à l'<strong className="font-mono text-white">aube</strong> limite l'évaporation !
+                    </>
+                  ),
+                }
+              : null
+          }
           onDismissReaction={clearError}
           emotion={success ? 'happy' : 'neutral'}
         />
       </div>
 
       <MissionWorkspace
-        hydra={{
-          status: 'warning',
-          label: 'HYDRA · CONTRÔLE CHARTE',
-          message: "Module externe AQUA-FARM détecté. Conformément à la Charte municipale, vérification manuelle du code requise avant déploiement.",
-        }}
+        compact={diegeticMode}
+        minimal={diegeticMode}
+        solved={diegeticMode && success}
+        hydra={
+          diegeticMode
+            ? null
+            : {
+                status: 'warning',
+                label: 'HYDRA · CONTRÔLE CHARTE',
+                message: "Module externe AQUA-FARM détecté. Conformément à la Charte municipale, vérification manuelle du code requise avant déploiement.",
+              }
+        }
         objective={success ? undefined : "Complétez les 8 trous du code Python par glisser-déposer ou clic puis lancez la simulation."}
       >
-      <div className="space-y-3.5 text-slate-300">
-
-        {/* Collapsible Algorithm Guide (collapsed by default to keep editor + word bank above the fold) */}
-        <div className="bg-slate-950/50 border border-cyan-500/20 rounded-xl overflow-hidden">
-          <div className="relative flex items-center justify-between gap-2 px-4 py-3 hover:bg-slate-900/50 transition-colors">
-            <button
-              type="button"
-              onClick={() => setShowAlgoGuide((v) => !v)}
-              aria-expanded={showAlgoGuide}
-              aria-label={showAlgoGuide ? "Masquer le fonctionnement de l'algorithme" : "Afficher le fonctionnement de l'algorithme"}
-              className="absolute inset-0 w-full h-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-inset rounded-xl"
-            />
-            <div className="text-cyan-400 font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2 relative z-10 pointer-events-none">
-              <BrainCircuit className="w-4 h-4 text-cyan-400 shrink-0" />
-              <span>
-                Fonctionnement de l'<TechTerm term="Algorithme" className="pointer-events-auto">algorithme</TechTerm> (3 étapes)
-              </span>
-            </div>
-            <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-250 ease-out relative z-10 pointer-events-none shrink-0 ${showAlgoGuide ? 'rotate-180' : ''}`} />
+      {diegeticMode ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start text-slate-300">
+          <div className="lg:col-span-8 min-w-0">
+            {codeEditorBlock}
           </div>
-          <Collapsible isOpen={showAlgoGuide}>
-            <ul className="px-4 pb-4 space-y-2 text-xs sm:text-sm border-t border-white/[0.06] pt-3">
-              <li className="flex gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-cyan-900/50 flex items-center justify-center text-cyan-400 text-xs font-bold shrink-0">1</span>
-                <span>L'<TechTerm term="IA" /> récupère deux informations sur la parcelle : l'humidité actuelle du sol et le bulletin météorologique à venir.</span>
-              </li>
-              <li className="flex gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-cyan-900/50 flex items-center justify-center text-cyan-400 text-xs font-bold shrink-0">2</span>
-                <span>Elle vérifie deux conditions : si la terre dépasse déjà la limite tolérée par la plante, ou si la pluie est annoncée, l'irrigation reste coupée.</span>
-              </li>
-              <li className="flex gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-cyan-900/50 flex items-center justify-center text-cyan-400 text-xs font-bold shrink-0">3</span>
-                <span>Uniquement si nécessaire, le système évalue la quantité à apporter et déclenche l'arrosage tôt le matin pour éviter l'évaporation et les maladies.</span>
-              </li>
-            </ul>
-          </Collapsible>
+          <div className="lg:col-span-4 min-w-0 space-y-2.5">
+            {algoGuideBlock}
+            {wordBankBlock}
+            {testBenchBlock}
+            {actionsBlock}
+          </div>
         </div>
+      ) : (
+        <div className="space-y-3.5 text-slate-300">
+          {algoGuideBlock}
+          {wordBankBlock}
+          {codeEditorBlock}
+          {testBenchBlock}
+          {actionsBlock}
 
-        {/* Word Bank (placed directly above the editor so tokens & slots stay visible together) */}
-        <div className="p-3.5 bg-slate-950/60 border border-slate-800 rounded-xl space-y-2.5">
-          <div className="flex flex-wrap justify-center gap-2 sm:gap-2.5">
-            <AnimatePresence>
-              {words.map((w, i) => (
-                <motion.div 
-                  layout
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  key={`${w.word}-${i}`} 
-                  className="group/word relative flex items-center justify-center"
-                >
-                  <div
-                    draggable={!w.used && !success && !isTesting}
-                    onDragStart={(e) => handleDragStart(e, w)}
-                    onDragEnd={handleDragEnd}
-                    className={!w.used && !success && !isTesting ? 'cursor-grab active:cursor-grabbing' : ''}
-                  >
-                    <motion.button
-                      type="button"
-                      animate={{ 
-                        scale: w.used ? 0.9 : activeWord?.id === w.id ? 1.05 : 1, 
-                        opacity: w.used ? 0.55 : 1 
-                      }}
-                      transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                      onClick={() => handleWordClick(w)}
-                      disabled={w.used || success || isTesting}
-                      className={`px-3.5 py-1.5 rounded-full font-mono text-xs sm:text-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-950 ${
-                        w.used 
-                          ? 'bg-slate-900 text-slate-400 border border-slate-800 cursor-not-allowed' 
-                          : activeWord?.id === w.id
-                          ? 'bg-emerald-900/50 text-emerald-400 border border-emerald-400 z-10'
-                          : activeBlank
-                          ? 'bg-emerald-900/20 text-emerald-400 border border-emerald-500/50 hover:shadow-[0_0_12px_rgba(16,185,129,0.25)] cursor-pointer'
-                          : 'bg-cyan-900/30 text-cyan-400 border border-cyan-500/50 hover:shadow-[0_0_12px_rgba(6,182,212,0.25)] cursor-grab active:cursor-grabbing'
-                      }`}
-                    >
-                      {w.word}
-                    </motion.button>
+          <AnimatePresence>
+            {success && (
+              <LevelSuccessCard
+                title="ALGORITHME DÉPLOYÉ"
+                description="L'irrigation intelligente est active. Économie estimée : 30 à 50 % d'eau !"
+                extra={
+                  <div className="bg-emerald-900/30 border border-emerald-500/20 p-3 rounded-lg text-xs sm:text-sm text-left text-emerald-100 mb-5 max-w-xl flex items-start gap-2">
+                    <BookOpen className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>À retenir :</strong> L'opérateur <strong>OR</strong> permet de combiner plusieurs conditions. Arroser à l'<strong>aube</strong> empêche la stagnation d'eau sur les feuilles !
+                    </span>
                   </div>
-                  {!w.used && (
-                    <div className="hidden md:block absolute bottom-full mb-2 w-48 px-3 py-2 bg-slate-900 text-slate-200 text-xs leading-relaxed rounded-lg border border-slate-700 opacity-0 group-hover/word:opacity-100 transition-opacity pointer-events-none z-50 text-center font-sans shadow-xl not-italic font-normal tracking-normal">
-                      {wordDescriptions[w.word]}
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-8 border-transparent border-t-slate-700"></div>
-                      <div className="absolute top-[calc(100%-1px)] left-1/2 -translate-x-1/2 border-8 border-transparent border-t-slate-900"></div>
-                    </div>
-                  )}
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-
-          <div className="text-center text-xs text-slate-400 font-sans pt-2 border-t border-slate-800/80 min-h-[24px] flex items-center justify-center">
-            {activeWord ? (
-              <span>
-                <strong className="text-emerald-400 font-mono">{activeWord.word}</strong> : {wordDescriptions[activeWord.word]}
-              </span>
-            ) : (
-              <span>Glissez ou touchez une étiquette puis cliquez sur un emplacement du code.</span>
+                }
+                onContinue={onComplete}
+              />
             )}
-          </div>
+          </AnimatePresence>
         </div>
-
-        {/* Code Editor */}
-        <div className="bg-[#080c14] border border-slate-800 rounded-xl font-mono text-sm md:text-base">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#0a1020] border-b border-slate-800">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-red-500"></div>
-              <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
-              <div className="w-3 h-3 rounded-full bg-green-500"></div>
-              <span className="ml-2 text-slate-400 text-xs">aqua_farm.py</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <div className="text-[11px] font-sans text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                <span><strong className="font-mono text-pink-400">if</strong> = Si</span>
-                <span><strong className="font-mono text-pink-400">else</strong> = Sinon</span>
-                <span><strong className="font-mono text-orange-300">plante.x</strong> = propriété de la plante</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  soundManager.playClick();
-                  setShowFrenchHelp((v) => !v);
-                }}
-                aria-pressed={showFrenchHelp}
-                className={`inline-flex items-center gap-1.5 text-xs font-sans font-bold px-3 py-1.5 rounded-lg border transition-all ${
-                  showFrenchHelp
-                    ? 'bg-cyan-950/80 border-cyan-400 text-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.2)]'
-                    : 'bg-amber-950/40 border-amber-400/60 text-amber-200 hover:bg-amber-950/70 hover:border-amber-300'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>{showFrenchHelp ? 'Aide Scratch → Python active' : 'Activer aide Scratch → Python'}</span>
-              </button>
-            </div>
-          </div>
-          
-          <div className="p-3 sm:p-6 overflow-x-auto pt-6 sm:pt-10">
-            <div className="text-xs sm:text-sm md:text-base">
-              <div className="text-slate-400 italic mb-2"># Programme AQUA-FARM</div>
-              <div className="mb-2">
-                <span className="text-pink-500 font-bold">def</span> <span className="text-emerald-400">decider_arrosage</span>(<span className="text-orange-300">plante</span>):
-                {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">← définir le bloc « décider_arrosage »</span>}
-              </div>
-              
-              <div className="pl-6 mb-2 text-slate-400 italic"># Étape 1 : Lire les données</div>
-              <div className="pl-6 mb-1 flex items-center flex-wrap gap-y-2">
-                <span className="text-blue-300 mr-2">humidite</span> = lire_
-                {renderBlankSlot(1)}
-                (<span className="text-yellow-300">"humidité"</span>)
-              </div>
-              <div className="pl-6 mb-4 flex items-center flex-wrap gap-y-2">
-                <span className="text-blue-300 mr-2">meteo</span> = lire_
-                {renderBlankSlot(2)}
-                (<span className="text-yellow-300">"pluie_demain"</span>)
-              </div>
-
-              <div className="pl-6 mb-2 text-slate-400 italic"># Étape 2 : Décider</div>
-              <div className="pl-6 mb-1 flex items-center flex-wrap gap-y-2">
-                <span className="text-pink-500 font-bold mr-2">if</span> <span className="text-blue-300 mr-2">humidite</span> {'>'} <span className="text-orange-300">plante</span>.
-                {renderBlankSlot(3)} {renderBlankSlot(4)} <span className="text-blue-300 mx-2">meteo</span> == <span className="text-yellow-300">"pluie"</span>: <span className="text-slate-400 italic ml-2"># Pas besoin d'eau</span>
-                {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">(Si humidité &gt; limite … météo est « pluie »)</span>}
-              </div>
-              <div className="pl-12 mb-1 flex items-center flex-wrap gap-y-2">
-                <span className="mr-2">arrosage =</span> {renderBlankSlot(5)}
-              </div>
-              <div className="pl-12 mb-1 flex items-center flex-wrap gap-y-2">
-                <span className="mr-2">besoin = 0</span>
-              </div>
-              <div className="pl-12 mb-2 flex items-center flex-wrap gap-y-2">
-                <span className="mr-2">heure =</span> <span className="text-yellow-300">None</span>
-                {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">← aucune heure (arrosage coupé)</span>}
-              </div>
-
-              <div className="pl-6 mb-1">
-                <span className="text-pink-500 font-bold">else</span>: <span className="text-slate-400 italic"># Sol sec + pas de pluie</span>
-                {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">(Sinon)</span>}
-              </div>
-              <div className="pl-12 mb-1 flex items-center flex-wrap gap-y-2">
-                <span className="mr-2">besoin = calcul_</span>{renderBlankSlot(6)}(<span className="text-orange-300">plante</span>)
-              </div>
-              <div className="pl-12 mb-1 flex items-center flex-wrap gap-y-2">
-                <span className="mr-2">arrosage =</span> {renderBlankSlot(7)}
-              </div>
-              <div className="pl-12 mb-4 flex items-center flex-wrap gap-y-2">
-                <span className="mr-2">heure =</span> <span className="text-yellow-300">"</span>{renderBlankSlot(8)}<span className="text-yellow-300">"</span> <span className="text-slate-400 italic ml-2"># Évite les maladies !</span>
-              </div>
-              
-              <div className="pl-6 mb-2 flex items-center flex-wrap gap-y-2">
-                <span className="text-pink-500 font-bold mr-2">return</span> {'{'} <span className="text-yellow-300">"arrosage"</span>: arrosage, <span className="text-yellow-300">"besoin"</span>: besoin, <span className="text-yellow-300">"heure"</span>: heure {'}'}
-                {showFrenchHelp && <span className="ml-2 text-[11px] font-sans text-cyan-300/80 italic">← renvoyer la décision finale</span>}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Animated Weather Test Bench + Live Soil Moisture Gauge */}
-        <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
-              <Play className="w-3.5 h-3.5" /> Banc de test météo (Exécution pas à pas)
-            </span>
-            <div className="flex items-center gap-2.5 bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-1.5">
-              <Droplets className={`w-3.5 h-3.5 shrink-0 ${moisture < 30 ? 'text-red-400' : 'text-emerald-400'}`} />
-              <span className="text-[11px] uppercase tracking-wider text-slate-400 font-sans">Humidité sol</span>
-              <div className="w-24 sm:w-28 h-2.5 bg-slate-800 rounded-full overflow-hidden">
-                <motion.div
-                  className={`h-full ${moisture < 30 ? 'bg-red-500' : 'bg-emerald-500'}`}
-                  animate={{ width: `${moisture}%` }}
-                  transition={{ duration: 0.4 }}
-                />
-              </div>
-              <span className={`font-mono font-bold tabular-nums text-xs min-w-[34px] text-right ${moisture < 30 ? 'text-red-300' : 'text-emerald-300'}`}>
-                {moisture} %
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {[
-              {
-                title: 'Cas 1 : Pluie annoncée (45 %)',
-                expect: 'Attendu : arrosage = False (0 L)',
-                status: testBench.case1,
-                icon: CloudRain,
-              },
-              {
-                title: 'Cas 2 : Sol sec (18 %) + Soleil',
-                expect: 'Attendu : arrosage = True à l\'aube',
-                status: testBench.case2,
-                icon: Sun,
-              },
-            ].map((item, idx) => {
-              const Icon = item.icon;
-              const statusStyle =
-                item.status === 'pass'
-                  ? 'bg-emerald-950/30 border-emerald-500/50 text-emerald-300'
-                  : item.status === 'fail'
-                  ? 'bg-red-950/40 border-red-500/60 text-red-300'
-                  : item.status === 'running'
-                  ? 'bg-amber-950/30 border-amber-400/60 text-amber-200'
-                  : 'bg-slate-900/50 border-slate-800 text-slate-400';
-              return (
-                <div key={idx} className={`p-3 rounded-lg border flex items-center justify-between gap-3 transition-colors ${statusStyle}`}>
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon className="w-5 h-5 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold truncate">{item.title}</div>
-                      <div className="text-[11px] opacity-80 font-sans truncate">{item.expect}</div>
-                    </div>
-                  </div>
-                  <div className="shrink-0">
-                    {item.status === 'running' && <Loader2 className="w-4 h-4 animate-spin text-amber-400" />}
-                    {item.status === 'pass' && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
-                    {item.status === 'fail' && <XCircle className="w-4 h-4 text-red-400" />}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {testBench.message && testBench.case1 !== 'fail' && testBench.case2 !== 'fail' && (
-            <div className={`text-xs font-sans font-semibold px-3 py-2 rounded-lg border ${
-              testBench.case1 === 'pass' && testBench.case2 === 'pass'
-                ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
-                : 'bg-slate-900 border-slate-800 text-slate-300'
-            }`}>
-              {testBench.message}
-            </div>
-          )}
-        </div>
-
-        {!success && (
-          <div className="flex justify-center gap-3 mt-6">
-            <ActionButton
-              variant="secondary"
-              size="md"
-              onClick={resetCode}
-              disabled={isTesting}
-            >
-              <RotateCcw className="w-4 h-4" /> RESET
-            </ActionButton>
-            <ActionButton
-              onClick={checkAnswers}
-              disabled={!allFilled || success || isTesting}
-              isError={showError}
-              size="md"
-            >
-              {isTesting ? 'EXÉCUTION DES TESTS...' : showError ? 'ERREUR LOGIQUE' : 'TESTER LE CODE'}
-            </ActionButton>
-          </div>
-        )}
-
-        <AnimatePresence>
-          {success && (
-            <LevelSuccessCard
-              title="ALGORITHME DÉPLOYÉ"
-              description="L'irrigation intelligente est active. Économie estimée : 30 à 50 % d'eau !"
-              extra={
-                <div className="bg-emerald-900/30 border border-emerald-500/20 p-3 rounded-lg text-xs sm:text-sm text-left text-emerald-100 mb-5 max-w-xl flex items-start gap-2">
-                  <BookOpen className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>À retenir :</strong> L'opérateur <strong>OR</strong> permet de combiner plusieurs conditions. Arroser à l'<strong>aube</strong> empêche la stagnation d'eau sur les feuilles !
-                  </span>
-                </div>
-              }
-              onContinue={onComplete}
-            />
-          )}
-        </AnimatePresence>
-      </div>
+      )}
       </MissionWorkspace>
-    </LevelShell>
+    </>
   );
 
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell>{content}</LevelShell>;
 }

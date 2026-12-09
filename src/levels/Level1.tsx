@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Lock, AlertTriangle, Droplets, Image as ImageIcon, ArrowRight, ArrowDown, Calculator, CheckCircle2, ChevronDown } from 'lucide-react';
+import { Lock, AlertTriangle, Droplets, Image as ImageIcon, ArrowRight, ArrowDown, Calculator, CheckCircle2, ChevronDown, Send } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import NumberInput from '../components/NumberInput';
@@ -288,15 +288,14 @@ export default function Level1({ onComplete, onScoreUpdate, onMistake, diegeticM
                       tone="cyan"
                       disabled={waterAmount === 0}
                       isError={isErrorFlash}
+                      icon={<Send className="w-4 h-4" />}
                       label={
                         isErrorFlash
-                          ? 'MESURE INCORRECTE'
+                          ? 'Mesure incorrecte'
                           : waterAmount > 0
-                          ? 'TRANSMETTRE LE RELEVÉ'
-                          : 'SAISIR UN VOLUME'
+                          ? 'Transmettre le relevé'
+                          : 'Saisir un volume'
                       }
-                      metaBadge={waterAmount > 0 ? `${waterAmount} mL` : undefined}
-                      showEnterKey={waterAmount > 0}
                     />
                   </form>
                 ) : (
@@ -314,10 +313,9 @@ export default function Level1({ onComplete, onScoreUpdate, onMistake, diegeticM
                     <StationCommandButton
                       onClick={onComplete}
                       tone="emerald"
-                      label="ARCHIVER & QUITTER"
-                      sublabel="Collecteur à vannes débloqué"
-                      icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-                      showEnterKey
+                      label="Revenir dans la salle"
+                      icon={<ArrowRight className="w-4 h-4" />}
+                      iconPosition="right"
                       hotkeyEnter
                     />
                   </div>

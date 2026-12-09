@@ -84,11 +84,15 @@ export default function CinematicPlayer({
   }, []);
 
   useEffect(() => {
-    // Preload next slide image smoothly
+    // Preload next slide image & optional parallax layers smoothly
     const nextSlide = slides[index + 1];
     if (nextSlide) {
       const img = new Image();
       img.src = nextSlide.imageUrl;
+      nextSlide.layers?.forEach((layer) => {
+        const layerImg = new Image();
+        layerImg.src = layer.src;
+      });
     }
   }, [index, slides]);
 
@@ -127,10 +131,15 @@ export default function CinematicPlayer({
       : currentSlide.imageUrl;
 
   const isHydra = currentSlide.speaker === 'hydra';
-  const hydraPortraitUrl = '/v2/characters/hydra-hostile.jpg';
+  const isHydraSynced = isHydra && currentSlide.hydraTone === 'synced';
+  const hydraPortraitUrl = isHydraSynced
+    ? '/v2/characters/hydra-synced.jpg'
+    : '/v2/characters/hydra-hostile.jpg';
   const naiaEmotion = currentSlide.emotion ?? 'neutral';
 
-  const cardSurfaceClass = isHydra
+  const cardSurfaceClass = isHydraSynced
+    ? 'bg-slate-950/85 border-emerald-400/40'
+    : isHydra
     ? 'bg-slate-950/88 border-rose-500/35'
     : naiaEmotion === 'sad'
     ? 'bg-slate-950/85 border-sky-400/35'
@@ -140,7 +149,9 @@ export default function CinematicPlayer({
     ? 'bg-slate-950/85 border-amber-400/35'
     : 'bg-slate-950/85 border-cyan-400/25';
 
-  const badgeToneClass = isHydra
+  const badgeToneClass = isHydraSynced
+    ? 'text-emerald-300 bg-emerald-950/70 border-emerald-500/35'
+    : isHydra
     ? 'text-rose-300 bg-rose-950/70 border-rose-500/35'
     : naiaEmotion === 'sad'
     ? 'text-sky-300 bg-sky-950/70 border-sky-500/30'
@@ -172,18 +183,64 @@ export default function CinematicPlayer({
             transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
             className="absolute inset-0 flex items-center justify-center"
           >
-            <motion.img
-              src={activeImageSrc}
-              alt=""
-              aria-hidden="true"
-              onError={() =>
-                setImgErrors((prev) => ({ ...prev, [currentSlide.id]: true }))
-              }
-              initial={prefersReducedMotion ? false : cam.initial}
-              animate={prefersReducedMotion ? { scale: 1 } : cam.animate}
-              transition={{ duration: 9, ease: 'easeOut' }}
-              className="w-full h-full object-cover object-center"
-            />
+            {currentSlide.layers && currentSlide.layers.length > 0 && !imgErrors[currentSlide.id] ? (
+              currentSlide.layers.map((layer) => {
+                const initX = Number.parseFloat(cam.initial.x) * layer.depth;
+                const initY = Number.parseFloat(cam.initial.y) * layer.depth;
+                const animX = Number.parseFloat(cam.animate.x) * layer.depth;
+                const animY = Number.parseFloat(cam.animate.y) * layer.depth;
+                const baseScale = layer.scale ?? 1.04;
+                const initScale = baseScale + (cam.initial.scale - 1) * layer.depth;
+                const animScale = baseScale + (cam.animate.scale - 1) * layer.depth;
+
+                return (
+                  <motion.img
+                    key={layer.id}
+                    src={layer.src}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    onError={() =>
+                      setImgErrors((prev) => ({ ...prev, [currentSlide.id]: true }))
+                    }
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : {
+                            scale: initScale,
+                            x: `${initX.toFixed(2)}%`,
+                            y: `${initY.toFixed(2)}%`,
+                          }
+                    }
+                    animate={
+                      prefersReducedMotion
+                        ? { scale: 1, x: '0%', y: '0%' }
+                        : {
+                            scale: animScale,
+                            x: `${animX.toFixed(2)}%`,
+                            y: `${animY.toFixed(2)}%`,
+                          }
+                    }
+                    transition={{ duration: 9, ease: 'easeOut' }}
+                    style={{ opacity: layer.opacity ?? 1 }}
+                    className={`absolute inset-0 w-full h-full object-cover object-center ${layer.className ?? ''}`}
+                  />
+                );
+              })
+            ) : (
+              <motion.img
+                src={activeImageSrc}
+                alt=""
+                aria-hidden="true"
+                onError={() =>
+                  setImgErrors((prev) => ({ ...prev, [currentSlide.id]: true }))
+                }
+                initial={prefersReducedMotion ? false : cam.initial}
+                animate={prefersReducedMotion ? { scale: 1 } : cam.animate}
+                transition={{ duration: 9, ease: 'easeOut' }}
+                className="w-full h-full object-cover object-center"
+              />
+            )}
           </motion.div>
         </AnimatePresence>
 
@@ -315,7 +372,13 @@ export default function CinematicPlayer({
               >
                 {/* Internal mechanical portrait reserved for HYDRA terminal intrusion */}
                 {isHydra && (
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shrink-0 border-2 shadow-lg bg-slate-900 flex items-center justify-center border-rose-500/55 shadow-rose-950/60">
+                  <div
+                    className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden shrink-0 border-2 shadow-lg bg-slate-900 flex items-center justify-center ${
+                      isHydraSynced
+                        ? 'border-emerald-400/60 shadow-emerald-950/60'
+                        : 'border-rose-500/55 shadow-rose-950/60'
+                    }`}
+                  >
                     {!portraitErrors[hydraPortraitUrl] ? (
                       <img
                         src={hydraPortraitUrl}
@@ -329,7 +392,11 @@ export default function CinematicPlayer({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <span className="font-mono font-bold text-xs text-rose-300">
+                      <span
+                        className={`font-mono font-bold text-xs ${
+                          isHydraSynced ? 'text-emerald-300' : 'text-rose-300'
+                        }`}
+                      >
                         HYDRA
                       </span>
                     )}

@@ -124,7 +124,7 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake, diegeticM
     <>
       {!diegeticMode && <LevelHeader level={3} icon={Radar} />}
 
-      <div className={diegeticMode ? 'mb-2.5 sm:mb-3' : 'mb-3.5 sm:mb-4'}>
+      <div className={diegeticMode ? '' : 'mb-3.5 sm:mb-4'}>
         <NaiaDialogue
           variant={diegeticMode ? 'minimal' : 'default'}
           message={
@@ -168,7 +168,7 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake, diegeticM
         <div className={`flex flex-col lg:flex-row ${diegeticMode ? 'gap-4 sm:gap-5' : 'gap-6'}`}>
           {/* Interactive Radar Map */}
           <div className="w-full lg:w-1/2 flex flex-col gap-0">
-            <div className={`relative bg-slate-950 rounded-2xl border border-white/10 ${diegeticMode ? 'min-h-[300px] sm:min-h-[320px]' : 'min-h-[350px]'} overflow-hidden`}>
+            <div className={`relative bg-slate-950 rounded-2xl border border-white/10 ${diegeticMode ? 'min-h-[270px] sm:min-h-[290px]' : 'min-h-[350px]'} overflow-hidden`}>
               {/* Grid Background */}
               <div className="absolute inset-0 opacity-20 pointer-events-none">
                 <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
@@ -495,8 +495,8 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake, diegeticM
           </div>
 
           {/* Sensor Data List */}
-          <div className="w-full lg:w-1/2 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2 mb-2">
+          <div className={`w-full lg:w-1/2 flex flex-col ${diegeticMode ? 'gap-2' : 'gap-3'}`}>
+            <div className={`flex items-center justify-between gap-2 ${diegeticMode ? 'mb-1' : 'mb-2'}`}>
               <p className="text-sm font-bold uppercase tracking-wider text-slate-200">
                 Relevés télémétriques (03h00)
               </p>
@@ -531,7 +531,7 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake, diegeticM
                     onClick={() => handleSelect(sensor.id)}
                     disabled={repairPhase !== 'idle' || isFailed}
                     aria-pressed={isSelected}
-                    className={`w-full text-left px-3 py-2.5 transition-all cursor-pointer ${
+                    className={`w-full text-left px-3 ${diegeticMode ? 'py-2' : 'py-2.5'} transition-all cursor-pointer ${
                       isAnomaly && isActive
                         ? 'bg-amber-900/30 border-l-2 border-l-amber-400'
                         : isAnomaly && isSuccess
@@ -631,15 +631,14 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake, diegeticM
                     tone="sky"
                     disabled={!selectedSensor}
                     isError={isErrorFlash}
+                    icon={<Wrench className="w-4 h-4" />}
                     label={
                       isErrorFlash
-                        ? 'FAUSSE PISTE · RÉANALYSEZ'
+                        ? 'Fausse piste · Réanalysez'
                         : selectedSensorObj
-                        ? `ISOLER · ${selectedSensorObj.location}`
-                        : 'SÉLECTIONNER UN CAPTEUR'
+                        ? `Isoler · ${selectedSensorObj.location}`
+                        : 'Sélectionner un capteur'
                     }
-                    metaBadge={selectedSensor ? `Capteur ${selectedSensor}` : undefined}
-                    showEnterKey={Boolean(selectedSensor)}
                     hotkeyEnter
                   />
                 ) : isActive ? (
@@ -648,19 +647,17 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake, diegeticM
                     tone="amber"
                     label={
                       repairPhase === 'detecting'
-                        ? 'ANALYSE DE LA FUITE…'
-                        : 'FERMETURE DES VANNES…'
+                        ? 'Analyse de la fuite…'
+                        : 'Fermeture des vannes…'
                     }
-                    metaBadge="En cours"
                   />
                 ) : (
                   <StationCommandButton
                     onClick={onComplete}
                     tone="emerald"
-                    label="OUVRIR LE SAS HYDRA"
-                    sublabel="3/3 systèmes stabilisés"
-                    icon={<ArrowRight className="w-4 h-4 shrink-0" />}
-                    showEnterKey
+                    label="Voir le sas déverrouillé"
+                    icon={<ArrowRight className="w-4 h-4" />}
+                    iconPosition="right"
                     hotkeyEnter
                   />
                 )}
@@ -707,5 +704,5 @@ export default function Level3({ onComplete, onScoreUpdate, onMistake, diegeticM
     </>
   );
 
-  return diegeticMode ? <div className="space-y-3">{content}</div> : <LevelShell wide>{content}</LevelShell>;
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell wide>{content}</LevelShell>;
 }

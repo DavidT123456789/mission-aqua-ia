@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Wrench, Trash2, Archive, Cpu, MemoryStick, HardDrive, Recycle, RefreshCw, Microchip, Tag, Droplets } from 'lucide-react';
+import { Wrench, Trash2, Archive, Cpu, MemoryStick, HardDrive, Recycle, RefreshCw, Microchip, Tag, Droplets, ArrowRight } from 'lucide-react';
 import NaiaDialogue from '../components/NaiaDialogue';
 import TechTerm from '../components/TechTerm';
 import LevelHeader from '../components/LevelHeader';
@@ -8,6 +8,7 @@ import LevelShell from '../components/LevelShell';
 import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 import { STEP_PANEL_MOTION, EASE_OUT_EXPO } from '../utils/motion';
@@ -65,13 +66,19 @@ const HARDWARE_LOGS: {
   }
 ];
 
-export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; key?: string }) {
+export default function Level7({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [selectedComponent, setSelectedComponent] = useState<ComponentId | null>(null);
   const [selectedAction, setSelectedAction] = useState<ActionId | null>(null);
   const [selectedDisposal, setSelectedDisposal] = useState<DisposalId | null>(null);
   const { errorMsg: feedback, isErrorFlash, triggerError: showErrorMsg, clearError } = useErrorFeedback();
   const [hasScored, setHasScored] = useState(false);
+
+  const isSuccess = step === 4;
+
+  useEffect(() => {
+    onSolvedStateChange?.(isSuccess);
+  }, [isSuccess, onSolvedStateChange]);
 
   const triggerError = (msg: string) => {
     showErrorMsg(msg);
@@ -123,12 +130,13 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
     }
   };
 
-  return (
-    <LevelShell compact>
-      <LevelHeader level={7} icon={Wrench} compact />
+  const content = (
+    <>
+      {!diegeticMode && <LevelHeader level={7} icon={Wrench} compact />}
 
-      <div className="mb-3 sm:mb-3.5">
+      <div className={diegeticMode ? '' : 'mb-3 sm:mb-3.5'}>
         <NaiaDialogue
+          variant={diegeticMode ? 'minimal' : 'default'}
           message={
             step === 1 ? (
               <>
@@ -149,6 +157,18 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
             )
           }
           reaction={feedback ? { message: feedback, emotion: 'alert' } : null}
+          successFeedback={
+            diegeticMode && step === 4
+              ? {
+                  title: 'MAINTENANCE CIRCULAIRE VALIDÉE',
+                  message: (
+                    <>
+                      Plus de 70 % de l'empreinte d'un serveur vient de sa fabrication : vous économisez <strong>1 185 L</strong> d'<TechTerm term="Eau virtuelle">eau virtuelle</TechTerm> en ciblant la panne et en recyclant via les <TechTerm term="DEEE">DEEE</TechTerm> !
+                    </>
+                  ),
+                }
+              : null
+          }
           onDismissReaction={clearError}
           emotion={step === 4 ? 'happy' : 'neutral'}
           hintStep={step}
@@ -157,8 +177,12 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
 
       <MissionWorkspace
         compact
+        minimal={diegeticMode}
+        solved={diegeticMode && step === 4}
         hydra={
-          step === 1
+          diegeticMode
+            ? null
+            : step === 1
             ? {
                 status: 'warning',
                 message: "Erreur matérielle sur nœud local. Commande automatique d'un serveur neuf initiée...",
@@ -176,7 +200,7 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
         }
       >
       {/* Stepper */}
-      <div className="grid grid-cols-3 gap-2 mb-3 text-[11px] font-mono">
+      <div className={`grid grid-cols-3 gap-2 ${diegeticMode ? 'mb-2' : 'mb-3'} text-[11px] font-mono`}>
         {[
           { num: 1, label: '1. Diagnostic Logs' },
           { num: 2, label: '2. Intervention' },
@@ -184,7 +208,7 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
         ].map(s => (
           <div
             key={s.num}
-            className={`px-3 py-2 rounded-lg border text-center font-bold transition-colors ${
+            className={`px-3 ${diegeticMode ? 'py-1.5' : 'py-2'} rounded-lg border text-center font-bold transition-colors ${
               step > s.num
                 ? 'bg-emerald-950/40 border-emerald-500/50 text-emerald-400'
                 : step === s.num
@@ -197,10 +221,10 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
         ))}
       </div>
 
-      <div className="space-y-4 text-slate-300">
+      <div className={`${diegeticMode ? 'space-y-3' : 'space-y-4'} text-slate-300`}>
         <AnimatePresence mode="wait" initial={false}>
         {step === 1 && (
-          <motion.div key="l7-step-1" {...STEP_PANEL_MOTION} className="space-y-4">
+          <motion.div key="l7-step-1" {...STEP_PANEL_MOTION} className={diegeticMode ? 'space-y-3' : 'space-y-4'}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {HARDWARE_LOGS.map((comp) => {
                 const Icon = comp.icon;
@@ -247,22 +271,34 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
               })}
             </div>
 
-            <div className="flex justify-center pt-1">
-              <ActionButton
+            {diegeticMode ? (
+              <StationCommandButton
                 onClick={handleValidateStep1}
+                tone="amber"
                 disabled={!selectedComponent}
                 isError={isErrorFlash}
-                size="md"
-              >
-                CONFIRMER LE DIAGNOSTIC
-              </ActionButton>
-            </div>
+                label={isErrorFlash ? 'DIAGNOSTIC ERRONÉ' : 'CONFIRMER LE DIAGNOSTIC'}
+                showEnterKey={Boolean(selectedComponent)}
+                hotkeyEnter
+              />
+            ) : (
+              <div className="flex justify-center pt-1">
+                <ActionButton
+                  onClick={handleValidateStep1}
+                  disabled={!selectedComponent}
+                  isError={isErrorFlash}
+                  size="md"
+                >
+                  CONFIRMER LE DIAGNOSTIC
+                </ActionButton>
+              </div>
+            )}
           </motion.div>
         )}
 
         {step === 2 && (
-          <motion.div key="l7-step-2" {...STEP_PANEL_MOTION} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <motion.div key="l7-step-2" {...STEP_PANEL_MOTION} className={diegeticMode ? 'space-y-3' : 'space-y-4'}>
+            <div className={`grid grid-cols-1 md:grid-cols-3 ${diegeticMode ? 'gap-3' : 'gap-4'}`}>
               {[
                 {
                   id: 'replace_all' as ActionId,
@@ -290,14 +326,14 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
                     key={act.id}
                     type="button"
                     onClick={() => { soundManager.playClick(); setSelectedAction(act.id); clearError(); }}
-                    className={`p-5 rounded-xl border-2 text-center transition-all flex flex-col items-center gap-3 active:scale-[0.985] ${
+                    className={`${diegeticMode ? 'p-3.5 sm:p-4 gap-2' : 'p-5 gap-3'} rounded-xl border-2 text-center transition-all flex flex-col items-center active:scale-[0.985] ${
                       isSelected
                         ? 'bg-cyan-950/30 border-cyan-400 scale-[1.02]'
                         : 'bg-slate-950 border-slate-800 hover:border-slate-600'
                     }`}
                   >
-                    <div className="p-3 rounded-full bg-slate-900">
-                      <Icon className={`w-6 h-6 ${isSelected ? 'text-cyan-400' : 'text-slate-400'}`} />
+                    <div className={`${diegeticMode ? 'p-2.5' : 'p-3'} rounded-full bg-slate-900`}>
+                      <Icon className={`${diegeticMode ? 'w-5 h-5' : 'w-6 h-6'} ${isSelected ? 'text-cyan-400' : 'text-slate-400'}`} />
                     </div>
                     <h3 className="font-bold text-white text-sm">{act.name}</h3>
                     <p className="text-xs text-slate-400 flex-1">{act.desc}</p>
@@ -306,23 +342,35 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
               })}
             </div>
 
-            <div className="flex justify-center pt-2">
-              <ActionButton
+            {diegeticMode ? (
+              <StationCommandButton
                 onClick={handleValidateStep2}
+                tone="amber"
                 disabled={!selectedAction}
                 isError={isErrorFlash}
-                size="md"
-              >
-                EXÉCUTER L'INTERVENTION
-              </ActionButton>
-            </div>
+                label={isErrorFlash ? 'ACTION NON SOBRES' : "EXÉCUTER L'INTERVENTION"}
+                showEnterKey={Boolean(selectedAction)}
+                hotkeyEnter
+              />
+            ) : (
+              <div className="flex justify-center pt-2">
+                <ActionButton
+                  onClick={handleValidateStep2}
+                  disabled={!selectedAction}
+                  isError={isErrorFlash}
+                  size="md"
+                >
+                  EXÉCUTER L'INTERVENTION
+                </ActionButton>
+              </div>
+            )}
           </motion.div>
         )}
 
         {step === 3 && (
-          <motion.div key="l7-step-3" {...STEP_PANEL_MOTION} className="space-y-4">
+          <motion.div key="l7-step-3" {...STEP_PANEL_MOTION} className={diegeticMode ? 'space-y-3' : 'space-y-4'}>
             {/* Comparatif visuel d'eau virtuelle économisée */}
-            <div className="bg-slate-950/85 border border-emerald-500/30 rounded-xl p-3.5 space-y-2.5">
+            <div className={`bg-slate-950/85 border border-emerald-500/30 rounded-xl ${diegeticMode ? 'p-2.5 space-y-1.5' : 'p-3.5 space-y-2.5'}`}>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-mono font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
                   <Droplets className="w-4 h-4 shrink-0" />
@@ -360,7 +408,7 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className={`grid grid-cols-1 md:grid-cols-3 ${diegeticMode ? 'gap-3' : 'gap-4'}`}>
               {[
                 {
                   id: 'backup' as DisposalId,
@@ -388,14 +436,14 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
                     key={opt.id}
                     type="button"
                     onClick={() => { soundManager.playClick(); setSelectedDisposal(opt.id); clearError(); }}
-                    className={`p-5 rounded-xl border-2 text-center transition-all flex flex-col items-center gap-3 active:scale-[0.985] ${
+                    className={`${diegeticMode ? 'p-3.5 sm:p-4 gap-2' : 'p-5 gap-3'} rounded-xl border-2 text-center transition-all flex flex-col items-center active:scale-[0.985] ${
                       isSelected
                         ? 'bg-cyan-950/30 border-cyan-400 scale-[1.02]'
                         : 'bg-slate-950 border-slate-800 hover:border-slate-600'
                     }`}
                   >
-                    <div className="p-3 rounded-full bg-slate-900">
-                      <Icon className={`w-6 h-6 ${isSelected ? 'text-cyan-400' : 'text-slate-400'}`} />
+                    <div className={`${diegeticMode ? 'p-2.5' : 'p-3'} rounded-full bg-slate-900`}>
+                      <Icon className={`${diegeticMode ? 'w-5 h-5' : 'w-6 h-6'} ${isSelected ? 'text-cyan-400' : 'text-slate-400'}`} />
                     </div>
                     <h3 className="font-bold text-white text-sm">{opt.name}</h3>
                     <p className="text-xs text-slate-400 flex-1 leading-relaxed">{opt.desc}</p>
@@ -404,34 +452,61 @@ export default function Level7({ onComplete, onScoreUpdate, onMistake }: { onCom
               })}
             </div>
 
-            <div className="flex justify-center pt-2">
-              <ActionButton
+            {diegeticMode ? (
+              <StationCommandButton
                 onClick={handleValidateStep3}
+                tone="cyan"
                 disabled={!selectedDisposal}
                 isError={isErrorFlash}
-                size="md"
-              >
-                CLÔTURER LE TICKET
-              </ActionButton>
-            </div>
+                label={isErrorFlash ? 'FILIÈRE INADAPTÉE' : 'CLÔTURER LE TICKET'}
+                showEnterKey={Boolean(selectedDisposal)}
+                hotkeyEnter
+              />
+            ) : (
+              <div className="flex justify-center pt-2">
+                <ActionButton
+                  onClick={handleValidateStep3}
+                  disabled={!selectedDisposal}
+                  isError={isErrorFlash}
+                  size="md"
+                >
+                  CLÔTURER LE TICKET
+                </ActionButton>
+              </div>
+            )}
           </motion.div>
         )}
 
         {step === 4 && (
-          <LevelSuccessCard
-            key="l7-step-4"
-            title="MAINTENANCE CIRCULAIRE VALIDÉE"
-            description={
-              <>
-                Plus de 70 % de l'empreinte écologique d'un matériel informatique provient de sa fabrication (dont l'eau ultra-pure nécessaire à la gravure des puces et <TechTerm term="GPU">GPU</TechTerm>). En ciblant la panne réelle et en recyclant la pièce via les <TechTerm term="DEEE">DEEE</TechTerm>, vous avez économisé 1 185 litres d'<TechTerm term="Eau virtuelle">eau virtuelle</TechTerm> !
-              </>
-            }
-            onContinue={onComplete}
-          />
+          diegeticMode ? (
+            <StationCommandButton
+              key="l7-step-4-diegetic"
+              onClick={onComplete}
+              tone="emerald"
+              label="ARCHIVER & QUITTER"
+              sublabel="Échangeur thermique débloqué"
+              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+              showEnterKey
+              hotkeyEnter
+            />
+          ) : (
+            <LevelSuccessCard
+              key="l7-step-4"
+              title="MAINTENANCE CIRCULAIRE VALIDÉE"
+              description={
+                <>
+                  Plus de 70 % de l'empreinte écologique d'un matériel informatique provient de sa fabrication (dont l'eau ultra-pure nécessaire à la gravure des puces et <TechTerm term="GPU">GPU</TechTerm>). En ciblant la panne réelle et en recyclant la pièce via les <TechTerm term="DEEE">DEEE</TechTerm>, vous avez économisé 1 185 litres d'<TechTerm term="Eau virtuelle">eau virtuelle</TechTerm> !
+                </>
+              }
+              onContinue={onComplete}
+            />
+          )
         )}
         </AnimatePresence>
       </div>
       </MissionWorkspace>
-    </LevelShell>
+    </>
   );
+
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell compact>{content}</LevelShell>;
 }

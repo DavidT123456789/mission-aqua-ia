@@ -8,6 +8,7 @@ import LevelShell from '../components/LevelShell';
 import MissionWorkspace from '../components/MissionWorkspace';
 import ActionButton from '../components/ActionButton';
 import LevelSuccessCard from '../components/LevelSuccessCard';
+import StationCommandButton from '../v2/components/StationCommandButton';
 import { soundManager } from '../utils/soundManager';
 import { useErrorFeedback } from '../utils/useErrorFeedback';
 
@@ -23,11 +24,15 @@ const DURATION_HOURS = 6;
 const TARGET_MAX_INTENSITY = 55; // gCO2eq/kWh
 const TRAINING_ENERGY_KWH = 500;
 
-export default function Level5({ onComplete, onScoreUpdate, onMistake }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; key?: string }) {
+export default function Level5({ onComplete, onScoreUpdate, onMistake, diegeticMode = false, onSolvedStateChange }: { onComplete: () => void; onScoreUpdate: (points: number, water: number) => void; onMistake?: () => void; diegeticMode?: boolean; onSolvedStateChange?: (solved: boolean) => void; key?: string }) {
   const [startHour, setStartHour] = useState<number>(12); // Démarre en plein milieu de journée pour obliger à ajuster
   const { errorMsg, isErrorFlash: showError, triggerError, clearError } = useErrorFeedback();
   const [hasScored, setHasScored] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    onSolvedStateChange?.(isSuccess);
+  }, [isSuccess, onSolvedStateChange]);
   const [isDraggingChart, setIsDraggingChart] = useState(false);
   const [isSlidingRange, setIsSlidingRange] = useState(false);
   const chartRef = useRef<HTMLDivElement>(null);
@@ -153,51 +158,71 @@ export default function Level5({ onComplete, onScoreUpdate, onMistake }: { onCom
     }
   };
 
-  return (
-    <LevelShell>
-      <LevelHeader level={5} icon={Clock} />
+  const content = (
+    <>
+      {!diegeticMode && <LevelHeader level={5} icon={Clock} />}
 
-      <div className="mb-3.5 sm:mb-4">
+      <div className={diegeticMode ? '' : 'mb-3.5 sm:mb-4'}>
         <NaiaDialogue
+          variant={diegeticMode ? 'minimal' : 'default'}
           message={
             <>
               En attendant la bascule vers Luleå, les serveurs <TechTerm term="Cloud">cloud</TechTerm> secondaires d'HYDRA tournent encore sur le réseau électrique européen, où un entraînement de <TechTerm term="Machine Learning">machine learning</TechTerm> consomme <strong className="font-mono text-white">{TRAINING_ENERGY_KWH} kWh</strong> pendant <strong className="font-mono text-white">{DURATION_HOURS} h</strong> d'affilée. Selon l'heure, le réseau alterne entre éolien, solaire et centrales à gaz.
             </>
           }
           reaction={errorMsg ? { message: errorMsg, emotion: 'alert' } : null}
+          successFeedback={
+            diegeticMode && isSuccess
+              ? {
+                  title: `PLANIFICATION OPTIMALE (${formatHour(startHour)} – ${formatHour(endHour)})`,
+                  message: (
+                    <>
+                      En décalant ces {TRAINING_ENERGY_KWH} kWh vers l'éolien nocturne ({avgIntensity} gCO₂/kWh), l'entraînement n'émet que <strong>{totalCo2Kg} kg de CO₂</strong> contre <strong>{peakCo2Kg} kg</strong> au pic du soir (empreinte divisée par {reductionFactor}).
+                    </>
+                  ),
+                }
+              : null
+          }
           onDismissReaction={clearError}
           emotion={isSuccess ? 'happy' : 'neutral'}
         />
       </div>
 
       <MissionWorkspace
-        hydra={{
-          status: 'hostile',
-          message: "Entraînement de 500 kWh programmé à 12h00 sans prise en compte de l'intensité carbone du réseau électrique.",
-        }}
+        compact={diegeticMode}
+        minimal={diegeticMode}
+        solved={diegeticMode && isSuccess}
+        hydra={
+          diegeticMode
+            ? null
+            : {
+                status: 'hostile',
+                message: "Entraînement de 500 kWh programmé à 12h00 sans prise en compte de l'intensité carbone du réseau électrique.",
+              }
+        }
         objective={
           <>
             Faites glisser la fenêtre temporelle sur la courbe pour garder l'intensité carbone sous <strong className="font-mono text-white">{TARGET_MAX_INTENSITY} gCO₂/kWh</strong>.
           </>
         }
       >
-      <div className="space-y-4 text-slate-300">
+      <div className={`${diegeticMode ? 'space-y-2.5' : 'space-y-4'} text-slate-300`}>
         {/* Visual Carbon Intensity Graph */}
-        <div className="p-5 sm:p-6 bg-slate-950 rounded-2xl border border-white/10 relative">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className={`${diegeticMode ? 'p-3 sm:p-3.5' : 'p-5 sm:p-6'} bg-slate-950 rounded-2xl border border-white/10 relative`}>
+          <div className={`flex flex-wrap items-center justify-between gap-2 ${diegeticMode ? 'mb-1.5' : 'mb-3'}`}>
             <div className="flex items-center gap-2">
               <LineChart className="w-5 h-5 text-cyan-400" />
               <h3 className="text-xs sm:text-sm font-bold uppercase text-slate-300 tracking-widest">
                 Prévision d'Intensité Carbone (24h)
               </h3>
             </div>
-            <span className="text-xs px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300">
+            <span className={`text-xs ${diegeticMode ? 'px-2 py-0.5' : 'px-2.5 py-1'} rounded bg-slate-900 border border-slate-700 text-slate-300`}>
               Objectif : ≤ <strong className="text-emerald-400">{TARGET_MAX_INTENSITY} gCO₂/kWh</strong>
             </span>
           </div>
 
           {/* Grid mix regimes aligned with the 24h timeline */}
-          <div className="flex ml-7 mb-1.5 text-[10px] sm:text-[11px] text-slate-400 text-center select-none">
+          <div className={`flex ml-7 ${diegeticMode ? 'mb-1' : 'mb-1.5'} text-[10px] sm:text-[11px] text-slate-400 text-center select-none`}>
             <span className="w-[25%] border-r border-slate-800/80 px-1 flex items-center justify-center gap-1 truncate">
               <Moon className="w-3 h-3 text-cyan-400 shrink-0" />
               <Wind className="w-3 h-3 text-emerald-400 shrink-0" />
@@ -223,28 +248,34 @@ export default function Level5({ onComplete, onScoreUpdate, onMistake }: { onCom
             onPointerMove={handleChartPointerMove}
             onPointerUp={handleChartPointerEnd}
             onPointerCancel={handleChartPointerEnd}
-            className={`relative h-48 sm:h-44 border-b border-l border-slate-700 mb-2 ml-7 touch-none select-none ${
+            className={`relative ${diegeticMode ? 'h-32 sm:h-36 mb-1.5' : 'h-48 sm:h-44 mb-2'} border-b border-l border-slate-700 ml-7 touch-none select-none ${
               isSuccess ? 'cursor-default' : isDraggingChart ? 'cursor-grabbing' : 'cursor-grab'
             }`}
           >
             {/* Subtle zone pictograms directly on the curve backdrop */}
             <div className="absolute inset-0 flex pointer-events-none z-0">
               <div className="w-[25%] h-full bg-emerald-500/[0.04] border-r border-slate-800/40 flex items-start justify-center pt-2">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-950/60 border border-emerald-500/20 text-emerald-400/75 text-[10px]">
-                  <Moon className="w-3 h-3" />
-                  <Wind className="w-3 h-3" />
-                </span>
+                {!diegeticMode && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-950/60 border border-emerald-500/20 text-emerald-400/75 text-[10px]">
+                    <Moon className="w-3 h-3" />
+                    <Wind className="w-3 h-3" />
+                  </span>
+                )}
               </div>
               <div className="w-[25%] h-full border-r border-slate-800/40" />
               <div className="w-[20.8%] h-full bg-yellow-500/[0.03] border-r border-slate-800/40 flex items-start justify-center pt-2">
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-slate-950/60 border border-yellow-500/20 text-yellow-400/75 text-[10px]">
-                  <Sun className="w-3 h-3" />
-                </span>
+                {!diegeticMode && (
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-slate-950/60 border border-yellow-500/20 text-yellow-400/75 text-[10px]">
+                    <Sun className="w-3 h-3" />
+                  </span>
+                )}
               </div>
               <div className="w-[29.2%] h-full bg-orange-500/[0.04] flex items-start justify-center pt-2">
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-slate-950/60 border border-orange-500/20 text-orange-400/75 text-[10px]">
-                  <Flame className="w-3 h-3" />
-                </span>
+                {!diegeticMode && (
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-slate-950/60 border border-orange-500/20 text-orange-400/75 text-[10px]">
+                    <Flame className="w-3 h-3" />
+                  </span>
+                )}
               </div>
             </div>
 
@@ -322,7 +353,7 @@ export default function Level5({ onComplete, onScoreUpdate, onMistake }: { onCom
           </div>
 
           {/* X-axis labels */}
-          <div className="flex justify-between text-[11px] text-slate-400 ml-7 mb-5">
+          <div className={`flex justify-between text-[11px] text-slate-400 ml-7 ${diegeticMode ? 'mb-2.5' : 'mb-5'}`}>
             <span>00:00</span>
             <span>06:00</span>
             <span>12:00</span>
@@ -331,115 +362,190 @@ export default function Level5({ onComplete, onScoreUpdate, onMistake }: { onCom
           </div>
 
           {/* Interactive Slider */}
-          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-3">
-            <div className="flex flex-wrap justify-between items-center gap-2">
-              <label htmlFor="schedule-slider" className="text-xs uppercase tracking-wider text-slate-400 font-bold">
-                Décaler le créneau de 6 heures (départ) :
+          {diegeticMode ? (
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3.5">
+              <label htmlFor="schedule-slider" className="text-[11px] uppercase tracking-wider text-slate-400 font-bold shrink-0">
+                Décaler le créneau (6h) :
               </label>
-              <span className="text-base font-black font-mono tabular-nums text-cyan-300 bg-cyan-950/60 border border-cyan-500/40 px-3 py-1 rounded-lg">
+              <div className="flex-1 min-w-0">
+                <input
+                  id="schedule-slider"
+                  type="range"
+                  min={0}
+                  max={18}
+                  step={1}
+                  disabled={isSuccess}
+                  value={startHour}
+                  onPointerDown={() => setIsSlidingRange(true)}
+                  onPointerUp={() => setIsSlidingRange(false)}
+                  onPointerCancel={() => setIsSlidingRange(false)}
+                  onKeyDown={(e) => {
+                    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+                      setIsSlidingRange(true);
+                    }
+                  }}
+                  onKeyUp={() => setIsSlidingRange(false)}
+                  onBlur={() => setIsSlidingRange(false)}
+                  onChange={(e) => {
+                    setStartHour(Number(e.target.value));
+                  }}
+                  style={{ '--range-color': '#22d3ee', '--range-pct': sliderPct } as CSSProperties}
+                  className="aqua-range w-full cursor-pointer"
+                />
+                <div className="flex justify-between text-[10px] font-mono tabular-nums text-slate-400 mt-0.5">
+                  <span>00:00</span>
+                  <span>06:00</span>
+                  <span>12:00</span>
+                  <span>18:00</span>
+                </div>
+              </div>
+              <span className="text-sm font-black font-mono tabular-nums text-cyan-300 bg-cyan-950/60 border border-cyan-500/40 px-2.5 py-0.5 rounded-lg shrink-0 self-end sm:self-center">
                 {formatHour(startHour)} → {formatHour(endHour)}
               </span>
             </div>
-            <input
-              id="schedule-slider"
-              type="range"
-              min={0}
-              max={18}
-              step={1}
-              disabled={isSuccess}
-              value={startHour}
-              onPointerDown={() => setIsSlidingRange(true)}
-              onPointerUp={() => setIsSlidingRange(false)}
-              onPointerCancel={() => setIsSlidingRange(false)}
-              onKeyDown={(e) => {
-                if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
-                  setIsSlidingRange(true);
-                }
-              }}
-              onKeyUp={() => setIsSlidingRange(false)}
-              onBlur={() => setIsSlidingRange(false)}
-              onChange={(e) => {
-                setStartHour(Number(e.target.value));
-              }}
-              style={{ '--range-color': '#22d3ee', '--range-pct': sliderPct } as CSSProperties}
-              className="aqua-range w-full cursor-pointer"
-            />
-            <div className="flex justify-between text-[11px] font-mono tabular-nums text-slate-400">
-              <span>00:00</span>
-              <span>06:00</span>
-              <span>12:00</span>
-              <span>18:00</span>
+          ) : (
+            <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap justify-between items-center gap-2">
+                <label htmlFor="schedule-slider" className="text-xs uppercase tracking-wider text-slate-400 font-bold">
+                  Décaler le créneau de 6 heures (départ) :
+                </label>
+                <span className="text-base font-black font-mono tabular-nums text-cyan-300 bg-cyan-950/60 border border-cyan-500/40 px-3 py-1 rounded-lg">
+                  {formatHour(startHour)} → {formatHour(endHour)}
+                </span>
+              </div>
+              <input
+                id="schedule-slider"
+                type="range"
+                min={0}
+                max={18}
+                step={1}
+                disabled={isSuccess}
+                value={startHour}
+                onPointerDown={() => setIsSlidingRange(true)}
+                onPointerUp={() => setIsSlidingRange(false)}
+                onPointerCancel={() => setIsSlidingRange(false)}
+                onKeyDown={(e) => {
+                  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+                    setIsSlidingRange(true);
+                  }
+                }}
+                onKeyUp={() => setIsSlidingRange(false)}
+                onBlur={() => setIsSlidingRange(false)}
+                onChange={(e) => {
+                  setStartHour(Number(e.target.value));
+                }}
+                style={{ '--range-color': '#22d3ee', '--range-pct': sliderPct } as CSSProperties}
+                className="aqua-range w-full cursor-pointer"
+              />
+              <div className="flex justify-between text-[11px] font-mono tabular-nums text-slate-400">
+                <span>00:00</span>
+                <span>06:00</span>
+                <span>12:00</span>
+                <span>18:00</span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Live Telemetry Cards (masked while dragging/sliding to avoid blind visual trial-and-error) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-slate-950 border border-white/10 rounded-xl p-4 flex flex-col items-center text-center">
-            <span className="text-[11px] uppercase text-slate-400 tracking-wider mb-1">Intensité Moyenne</span>
+        <div className={`grid grid-cols-1 sm:grid-cols-3 ${diegeticMode ? 'gap-2.5' : 'gap-4'}`}>
+          <div className={`bg-slate-950 border border-white/10 rounded-xl ${diegeticMode ? 'px-3 py-2' : 'p-4'} flex flex-col items-center text-center`}>
+            <span className={`${diegeticMode ? 'text-[10px] mb-0.5' : 'text-[11px] mb-1'} uppercase text-slate-400 tracking-wider`}>Intensité Moyenne</span>
             {isAdjusting ? (
-              <span className="text-base font-bold text-slate-400 py-1">Mesure au relâchement…</span>
+              <span className={`${diegeticMode ? 'text-sm py-0.5' : 'text-base py-1'} font-bold text-slate-400`}>Mesure au relâchement…</span>
             ) : (
-              <span className={`text-2xl font-black font-mono tabular-nums transition-colors ${
+              <span className={`${diegeticMode ? 'text-lg sm:text-xl' : 'text-2xl'} font-black font-mono tabular-nums transition-colors ${
                 isSuccess ? 'text-emerald-400' : showError ? 'text-red-400' : 'text-white'
               }`}>{avgIntensity} <span className="text-xs font-sans font-normal text-slate-400">gCO₂/kWh</span></span>
             )}
           </div>
-          <div className="bg-slate-950 border border-white/10 rounded-xl p-4 flex flex-col items-center text-center">
-            <span className="text-[11px] uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1">
+          <div className={`bg-slate-950 border border-white/10 rounded-xl ${diegeticMode ? 'px-3 py-2' : 'p-4'} flex flex-col items-center text-center`}>
+            <span className={`${diegeticMode ? 'text-[10px] mb-0.5' : 'text-[11px] mb-1'} uppercase text-slate-400 tracking-wider flex items-center gap-1`}>
               <Leaf className="w-3 h-3 text-emerald-400" /> Part Renouvelable
             </span>
             {isAdjusting ? (
-              <span className="text-2xl font-black font-mono tabular-nums text-slate-400">-- %</span>
+              <span className={`${diegeticMode ? 'text-lg sm:text-xl' : 'text-2xl'} font-black font-mono tabular-nums text-slate-400`}>-- %</span>
             ) : (
-              <span className="text-2xl font-black font-mono tabular-nums text-cyan-300">{renewableShare} %</span>
+              <span className={`${diegeticMode ? 'text-lg sm:text-xl' : 'text-2xl'} font-black font-mono tabular-nums text-cyan-300`}>{renewableShare} %</span>
             )}
           </div>
-          <div className="bg-slate-950 border border-white/10 rounded-xl p-4 flex flex-col items-center text-center">
-            <span className="text-[11px] uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1">
+          <div className={`bg-slate-950 border border-white/10 rounded-xl ${diegeticMode ? 'px-3 py-2' : 'p-4'} flex flex-col items-center text-center`}>
+            <span className={`${diegeticMode ? 'text-[10px] mb-0.5' : 'text-[11px] mb-1'} uppercase text-slate-400 tracking-wider flex items-center gap-1`}>
               <Zap className="w-3 h-3 text-yellow-400" /> Bilan Entraînement
             </span>
             {isAdjusting ? (
-              <span className="text-2xl font-black font-mono tabular-nums text-slate-400">-- <span className="text-xs font-sans font-normal text-slate-400">kg CO₂</span></span>
+              <span className={`${diegeticMode ? 'text-lg sm:text-xl' : 'text-2xl'} font-black font-mono tabular-nums text-slate-400`}>-- <span className="text-xs font-sans font-normal text-slate-400">kg CO₂</span></span>
             ) : (
               <>
-                <span className="text-2xl font-black font-mono tabular-nums text-slate-200">{totalCo2Kg} <span className="text-xs font-sans font-normal text-slate-400">kg CO₂</span></span>
-                <span className="text-[11px] text-slate-400 mt-0.5 tabular-nums">pour {TRAINING_ENERGY_KWH} kWh (pic soir : {peakCo2Kg} kg)</span>
+                <span className={`${diegeticMode ? 'text-lg sm:text-xl' : 'text-2xl'} font-black font-mono tabular-nums text-slate-200`}>{totalCo2Kg} <span className="text-xs font-sans font-normal text-slate-400">kg CO₂</span></span>
+                <span className={`${diegeticMode ? 'text-[10px] mt-0' : 'text-[11px] mt-0.5'} text-slate-400 tabular-nums`}>pour {TRAINING_ENERGY_KWH} kWh (pic soir : {peakCo2Kg} kg)</span>
               </>
             )}
           </div>
         </div>
 
-        {!isSuccess && (
-          <div className="flex justify-center mt-4">
-            <ActionButton
+        {diegeticMode ? (
+          !isSuccess ? (
+            <StationCommandButton
               onClick={handleSubmit}
+              tone="cyan"
               isError={showError}
-            >
-              {showError ? (
-                <>CRÉNEAU TROP CARBONÉ ({avgIntensity} gCO₂/kWh) <AlertTriangle className="w-5 h-5" /></>
-              ) : (
-                <>PLANIFIER SUR CE CRÉNEAU <ArrowRight className="w-5 h-5" /></>
-              )}
-            </ActionButton>
-          </div>
-        )}
-
-        <AnimatePresence>
-          {isSuccess && (
-            <LevelSuccessCard
-              title={`PLANIFICATION OPTIMALE (${formatHour(startHour)} – ${formatHour(endHour)})`}
-              description={
-                <>
-                  En décalant ces {TRAINING_ENERGY_KWH} kWh vers les heures creuses où l'éolien domine ({avgIntensity} gCO₂/kWh), cet entraînement n'émet que <strong>{totalCo2Kg} kg de CO₂</strong> contre <strong>{peakCo2Kg} kg</strong> au pic du soir, soit une empreinte divisée par {reductionFactor} sans changer le matériel : c'est le <strong>Carbon-Aware Computing</strong>.
-                </>
+              label={
+                showError
+                  ? `CRÉNEAU TROP CARBONÉ (${avgIntensity} gCO₂/kWh)`
+                  : 'PLANIFIER SUR CE CRÉNEAU'
               }
-              onContinue={onComplete}
+              metaBadge={`${formatHour(startHour)} → ${formatHour(endHour)}`}
+              showEnterKey
+              hotkeyEnter
             />
-          )}
-        </AnimatePresence>
+          ) : (
+            <StationCommandButton
+              onClick={onComplete}
+              tone="emerald"
+              label="ARCHIVER & QUITTER"
+              sublabel="Cœur de routage IA débloqué"
+              icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+              showEnterKey
+              hotkeyEnter
+            />
+          )
+        ) : (
+          <>
+            {!isSuccess && (
+              <div className="flex justify-center mt-4">
+                <ActionButton
+                  onClick={handleSubmit}
+                  isError={showError}
+                >
+                  {showError ? (
+                    <>CRÉNEAU TROP CARBONÉ ({avgIntensity} gCO₂/kWh) <AlertTriangle className="w-5 h-5" /></>
+                  ) : (
+                    <>PLANIFIER SUR CE CRÉNEAU <ArrowRight className="w-5 h-5" /></>
+                  )}
+                </ActionButton>
+              </div>
+            )}
+
+            <AnimatePresence>
+              {isSuccess && (
+                <LevelSuccessCard
+                  title={`PLANIFICATION OPTIMALE (${formatHour(startHour)} – ${formatHour(endHour)})`}
+                  description={
+                    <>
+                      En décalant ces {TRAINING_ENERGY_KWH} kWh vers les heures creuses où l'éolien domine ({avgIntensity} gCO₂/kWh), cet entraînement n'émet que <strong>{totalCo2Kg} kg de CO₂</strong> contre <strong>{peakCo2Kg} kg</strong> au pic du soir, soit une empreinte divisée par {reductionFactor} sans changer le matériel : c'est le <strong>Carbon-Aware Computing</strong>.
+                    </>
+                  }
+                  onContinue={onComplete}
+                />
+              )}
+            </AnimatePresence>
+          </>
+        )}
       </div>
       </MissionWorkspace>
-    </LevelShell>
+    </>
   );
+
+  return diegeticMode ? <div className="space-y-2">{content}</div> : <LevelShell>{content}</LevelShell>;
 }

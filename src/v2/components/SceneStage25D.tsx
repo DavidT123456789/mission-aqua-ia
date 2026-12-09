@@ -1,13 +1,14 @@
-import React, { useState, useRef, useLayoutEffect } from 'react';
+import React, { useState, useRef, useLayoutEffect, useMemo } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import type { HotspotStatus, RoomHotspot } from '../types';
+import type { HotspotStatus, InventoryItem, RoomHotspot, StageVisualConfig } from '../types';
+import { ACT1_STAGE_VISUALS } from '../data/act1Data';
 import { EASE_OUT_EXPO } from '../../utils/motion';
 import {
   clampTooltipRectToBounds,
   getHotspotTooltipAnchor,
 } from '../utils/tooltipPosition';
 
-export type RoomEvolutionStage = 0 | 1 | 2 | 3;
+export type RoomEvolutionStage = number;
 
 interface SceneStage25DProps {
   alertImageUrl: string;
@@ -15,9 +16,12 @@ interface SceneStage25DProps {
   stabilizationRatio: number;
   evolutionStage?: RoomEvolutionStage;
   evolutionPulseKey?: number;
+  visualConfig?: StageVisualConfig;
   hotspots: RoomHotspot[];
+  items?: InventoryItem[];
+  collectedItems?: string[];
   getStatus: (hotspot: RoomHotspot) => HotspotStatus;
-  onHotspotClick: (hotspot: RoomHotspot) => void;
+  onHotspotClick: (hotspot: RoomHotspot, sourceRect?: DOMRect) => void;
   highlightedHotspotId?: string | null;
   scannerActive?: boolean;
   zoomOrigin?: { x: number; y: number } | null;
@@ -25,24 +29,10 @@ interface SceneStage25DProps {
   onStageBackdropClick?: () => void;
 }
 
-const STEAM_VENTS = [
-  { left: '20.5%', top: '39%', size: 'w-16 h-16', delay: '0s', duration: '3.2s' },
-  { left: '34.5%', top: '34%', size: 'w-20 h-20', delay: '0.9s', duration: '3.8s' },
-  { left: '40.5%', top: '43%', size: 'w-14 h-14', delay: '1.7s', duration: '3.0s' },
-  { left: '45.5%', top: '53%', size: 'w-16 h-16', delay: '0.4s', duration: '3.5s' },
-];
-
-const PULSE_TARGETS: Record<1 | 2 | 3, { x: string; y: string }> = {
-  1: { x: '14%', y: '82%' },
-  2: { x: '31.5%', y: '55%' },
-  3: { x: '74%', y: '54%' },
-};
-
-function resolveStageFromRatio(ratio: number): RoomEvolutionStage {
-  if (ratio >= 0.99) return 3;
-  if (ratio >= 0.6) return 2;
-  if (ratio >= 0.3) return 1;
-  return 0;
+function resolveStageFromRatio(ratio: number, maxStage: number): number {
+  if (ratio >= 0.99) return maxStage;
+  if (ratio <= 0) return 0;
+  return Math.max(0, Math.min(maxStage, Math.round(ratio * maxStage)));
 }
 
 function getZoneTone(status: HotspotStatus) {
@@ -159,13 +149,59 @@ function HotspotLabelPill({
   );
 }
 
+interface CollectedEmptyPatchesProps {
+  items: InventoryItem[];
+  collectedSet: Set<string>;
+  variant: 'alert' | 'stabilized';
+  prefersReducedMotion: boolean;
+}
+
+function CollectedEmptyPatches({
+  items,
+  collectedSet,
+  variant,
+  prefersReducedMotion,
+}: CollectedEmptyPatchesProps) {
+  return (
+    <AnimatePresence initial={false}>
+      {items.map((item) => {
+        const patch = item.emptyPatch;
+        if (!patch || !collectedSet.has(item.id)) return null;
+        return (
+          <motion.img
+            key={`${item.id}-${variant}`}
+            src={variant === 'alert' ? patch.alertSrc : patch.stabilizedSrc}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: 'easeOut' }}
+            style={{
+              left: `${patch.left}%`,
+              top: `${patch.top}%`,
+              width: `${patch.width}%`,
+              height: `${patch.height}%`,
+            }}
+            className="absolute pointer-events-none select-none"
+          />
+        );
+      })}
+    </AnimatePresence>
+  );
+}
+
 export default function SceneStage25D({
   alertImageUrl,
   stabilizedImageUrl,
   stabilizationRatio,
   evolutionStage,
   evolutionPulseKey = 0,
+  visualConfig = ACT1_STAGE_VISUALS,
   hotspots,
+  items = [],
+  collectedItems = [],
   getStatus,
   onHotspotClick,
   highlightedHotspotId = null,
@@ -174,16 +210,30 @@ export default function SceneStage25D({
   overlay,
   onStageBackdropClick,
 }: SceneStage25DProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const stageRef = useRef<HTMLDivElement>(null);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  const stage: RoomEvolutionStage =
-    evolutionStage ?? resolveStageFromRatio(stabilizationRatio);
+  const collectedSet = useMemo(() => new Set(collectedItems), [collectedItems]);
+  const itemsById = useMemo(() => {
+    const map = new Map<string, InventoryItem>();
+    for (const it of items) map.set(it.id, it);
+    return map;
+  }, [items]);
 
+  const maxStage = visualConfig.maxStage;
+  const stage = Math.max(
+    0,
+    Math.min(
+      maxStage,
+      evolutionStage ?? resolveStageFromRatio(stabilizationRatio, maxStage)
+    )
+  );
+
+  const crossfades = visualConfig.globalCrossfadeByStage;
   const globalCrossfadeOpacity =
-    stage === 0 ? 0 : stage === 1 ? 0.2 : stage === 2 ? 0.48 : 1;
+    crossfades[Math.min(stage, crossfades.length - 1)] ?? (stage >= maxStage ? 1 : 0);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (prefersReducedMotion || e.pointerType === 'touch' || zoomOrigin) return;
@@ -202,7 +252,9 @@ export default function SceneStage25D({
   };
 
   const pulseTarget =
-    stage >= 1 ? PULSE_TARGETS[stage as 1 | 2 | 3] : PULSE_TARGETS[1];
+    visualConfig.pulseTargets[stage] ??
+    visualConfig.pulseTargets[1] ?? { x: '50%', y: '50%' };
+  const isEmeraldPulse = visualConfig.pulseTone === 'emerald';
 
   return (
     <div
@@ -236,122 +288,131 @@ export default function SceneStage25D({
         }
         className="absolute inset-0 w-full h-full"
       >
-        {/* Base Alert Layer */}
+        {/* Base Alert Layer + Empty Patches for Collected Physical Items */}
         <img
           src={alertImageUrl}
-          alt="Station de pompage et de contrôle HYDRA"
+          alt={visualConfig.altText}
           className="absolute inset-0 w-full h-full object-cover"
           draggable={false}
         />
+        <CollectedEmptyPatches
+          items={items}
+          collectedSet={collectedSet}
+          variant="alert"
+          prefersReducedMotion={prefersReducedMotion}
+        />
 
         {/* Subtle Global Atmosphere Crossfade */}
-        <img
-          src={stabilizedImageUrl}
-          alt=""
+        <div
           aria-hidden="true"
           style={{ opacity: globalCrossfadeOpacity }}
-          className="absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ease-out pointer-events-none"
-          draggable={false}
-        />
+          className="absolute inset-0 w-full h-full transition-opacity duration-1000 ease-out pointer-events-none"
+        >
+          <img
+            src={stabilizedImageUrl}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover"
+            draggable={false}
+          />
+          <CollectedEmptyPatches
+            items={items}
+            collectedSet={collectedSet}
+            variant="stabilized"
+            prefersReducedMotion={prefersReducedMotion}
+          />
+        </div>
 
-        {/* Localized Zone 1 Reveal (Desk + Tablet after N1) */}
-        <img
-          src={stabilizedImageUrl}
-          alt=""
-          aria-hidden="true"
-          style={{
-            opacity: stage >= 1 ? 1 : 0,
-            maskImage:
-              'radial-gradient(ellipse 36% 42% at 15% 84%, black 42%, transparent 82%)',
-            WebkitMaskImage:
-              'radial-gradient(ellipse 36% 42% at 15% 84%, black 42%, transparent 82%)',
-          }}
-          className="absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ease-out pointer-events-none"
-          draggable={false}
-        />
-
-        {/* Localized Zone 2 Reveal (Entire Left Half: Desk + 5-Valve Manifold + Left Ceiling after N2) */}
-        <img
-          src={stabilizedImageUrl}
-          alt=""
-          aria-hidden="true"
-          style={{
-            opacity: stage >= 2 ? 1 : 0,
-            maskImage:
-              'linear-gradient(to right, black 0%, black 49%, transparent 66%)',
-            WebkitMaskImage:
-              'linear-gradient(to right, black 0%, black 49%, transparent 66%)',
-          }}
-          className="absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ease-out pointer-events-none"
-          draggable={false}
-        />
-
-        {/* Active Tablet Calm Cyan Glow (Stage >= 1) */}
-        <div
-          style={{ opacity: stage >= 1 ? 1 : 0 }}
-          className="absolute left-[10.5%] top-[80.5%] -translate-x-1/2 -translate-y-1/2 w-24 h-16 rounded-full bg-cyan-400/20 blur-xl transition-opacity duration-1000 pointer-events-none"
-        />
-
-        {/* Animated Steam Plumes over Copper Manifold (Stages 0 & 1 -> shut off at Stage 2+) */}
-        {!prefersReducedMotion && (
-          <div
-            style={{ opacity: stage >= 2 ? 0 : stage === 1 ? 0.85 : 1 }}
-            className="absolute inset-0 pointer-events-none transition-opacity duration-1000"
-          >
-            {STEAM_VENTS.map((vent, idx) => (
-              <div
-                key={idx}
-                style={{
-                  left: vent.left,
-                  top: vent.top,
-                  animationDelay: vent.delay,
-                  animationDuration: vent.duration,
-                }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 ${vent.size} rounded-full bg-[radial-gradient(circle,rgba(241,245,249,0.34)_0%,rgba(226,232,240,0.14)_45%,transparent_72%)] blur-md animate-steam-rise`}
+        {/* Progressive Localized Zone Reveals */}
+        {visualConfig.revealMasks.map((mask, idx) => (
+          <React.Fragment key={idx}>
+            <div
+              aria-hidden="true"
+              style={{
+                opacity: stage >= mask.minStage ? 1 : 0,
+                maskImage: mask.maskImage,
+                WebkitMaskImage: mask.maskImage,
+              }}
+              className="absolute inset-0 w-full h-full transition-opacity duration-1000 ease-out pointer-events-none"
+            >
+              <img
+                src={stabilizedImageUrl}
+                alt=""
+                className="absolute inset-0 w-full h-full object-cover"
+                draggable={false}
               />
-            ))}
+              <CollectedEmptyPatches
+                items={items}
+                collectedSet={collectedSet}
+                variant="stabilized"
+                prefersReducedMotion={prefersReducedMotion}
+              />
+            </div>
+            {mask.glow && (
+              <div
+                style={{
+                  left: mask.glow.left,
+                  top: mask.glow.top,
+                  opacity: stage >= mask.minStage ? 1 : 0,
+                }}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 ${mask.glow.sizeClass} rounded-full ${mask.glow.colorClass} blur-xl transition-opacity duration-1000 pointer-events-none`}
+              />
+            )}
+          </React.Fragment>
+        ))}
+
+        {/* Ambient Steam / Sunray Effects */}
+        {!prefersReducedMotion && visualConfig.ambientEffects.length > 0 && (
+          <div className="absolute inset-0 pointer-events-none">
+            {visualConfig.ambientEffects.map((effect, idx) => {
+              let effectOpacity = 1;
+              if (effect.fadeOutAtStage !== undefined) {
+                if (stage >= effect.fadeOutAtStage) effectOpacity = 0;
+                else if (stage === effect.fadeOutAtStage - 1) effectOpacity = 0.8;
+              }
+              if (effect.fadeInAtStage !== undefined) {
+                effectOpacity = stage >= effect.fadeInAtStage ? 0.9 : 0;
+              }
+
+              return (
+                <div
+                  key={idx}
+                  style={{
+                    left: effect.left,
+                    top: effect.top,
+                    opacity: effectOpacity,
+                    animationDelay: effect.delay,
+                    animationDuration: effect.duration,
+                  }}
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 ${effect.sizeClass} rounded-full transition-opacity duration-1000 ${
+                    effect.kind === 'sunray'
+                      ? 'bg-[radial-gradient(circle,rgba(253,224,71,0.22)_0%,rgba(52,211,153,0.10)_45%,transparent_72%)] blur-2xl animate-pulse'
+                      : 'bg-[radial-gradient(circle,rgba(241,245,249,0.34)_0%,rgba(226,232,240,0.14)_45%,transparent_72%)] blur-md animate-steam-rise'
+                  }`}
+                />
+              );
+            })}
           </div>
         )}
 
-        {/* Left Ceiling Alert Beacon (Red in Stages 0-1 -> Calm Emerald/Cyan in Stage 2+) */}
-        <div
-          className={`absolute left-[31%] top-[11%] -translate-x-1/2 -translate-y-1/2 w-20 h-10 rounded-full blur-xl pointer-events-none transition-colors duration-1000 ${
-            stage >= 2
-              ? 'bg-emerald-400/35'
-              : prefersReducedMotion
-              ? 'bg-rose-500/45'
-              : 'bg-rose-500/50 animate-pulse'
-          }`}
-        />
-
-        {/* Central Corridor Beacon (Red in Stages 0-2 -> Emerald in Stage 3) */}
-        <div
-          className={`absolute left-[52%] top-[51%] -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full blur-xl pointer-events-none transition-colors duration-1000 ${
-            stage >= 3
-              ? 'bg-emerald-400/40'
-              : prefersReducedMotion
-              ? 'bg-rose-500/40'
-              : 'bg-rose-500/45 animate-pulse'
-          }`}
-        />
-
-        {/* Holographic Table Glow (Alert tint in Stages 0-2 -> Calm Turquoise in Stage 3) */}
-        <div
-          className={`absolute left-[68.5%] top-[52%] -translate-x-1/2 -translate-y-1/2 w-40 h-28 rounded-full blur-2xl pointer-events-none transition-colors duration-1000 ${
-            stage >= 3 ? 'bg-cyan-400/25' : 'bg-rose-500/15'
-          }`}
-        />
-
-        {/* Far-Right Blast Door Beacon (Red Locked in Stages 0-2 -> Emerald Unlocked in Stage 3) */}
-        <div
-          className={`absolute left-[96.5%] top-[44%] -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full blur-xl pointer-events-none transition-colors duration-1000 ${
-            stage >= 3
-              ? 'bg-emerald-400/65'
-              : prefersReducedMotion
-              ? 'bg-rose-500/45'
-              : 'bg-rose-500/55 animate-pulse'
-          }`}
-        />
+        {/* Dynamic Status Beacons */}
+        {visualConfig.beacons.map((beacon, idx) => {
+          const isResolved = stage >= beacon.resolveAtStage;
+          const resolvedClass = beacon.resolvedClass ?? 'bg-emerald-400/40';
+          const alertBase = beacon.alertClass ?? 'bg-rose-500/45';
+          const alertAnim =
+            !isResolved && beacon.pulseOnAlert !== false && !prefersReducedMotion
+              ? 'animate-pulse'
+              : '';
+          return (
+            <div
+              key={idx}
+              style={{ left: beacon.left, top: beacon.top }}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 ${beacon.sizeClass} rounded-full blur-xl pointer-events-none transition-colors duration-1000 ${
+                isResolved ? resolvedClass : `${alertBase} ${alertAnim}`
+              }`}
+            />
+          );
+        })}
 
         {/* Live Stabilization Pulse Wave when returning to room after solving */}
         <AnimatePresence>
@@ -369,13 +430,19 @@ export default function SceneStage25D({
                 animate={{ scale: 2.3, opacity: 0 }}
                 transition={{ duration: 0.95, ease: EASE_OUT_EXPO }}
                 style={{ left: pulseTarget.x, top: pulseTarget.y }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 w-44 h-44 rounded-full border-2 border-cyan-300/75 bg-[radial-gradient(circle,rgba(34,211,238,0.35)_0%,transparent_70%)]"
+                className={`absolute -translate-x-1/2 -translate-y-1/2 w-44 h-44 rounded-full border-2 ${
+                  isEmeraldPulse
+                    ? 'border-emerald-300/75 bg-[radial-gradient(circle,rgba(52,211,153,0.35)_0%,transparent_70%)]'
+                    : 'border-cyan-300/75 bg-[radial-gradient(circle,rgba(34,211,238,0.35)_0%,transparent_70%)]'
+                }`}
               />
               <motion.div
                 initial={{ x: '-35%' }}
                 animate={{ x: '135%' }}
                 transition={{ duration: 0.85, ease: EASE_OUT_EXPO }}
-                className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-cyan-300/18 to-transparent skew-x-[-18deg]"
+                className={`absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent ${
+                  isEmeraldPulse ? 'via-emerald-300/18' : 'via-cyan-300/18'
+                } to-transparent skew-x-[-18deg]`}
               />
             </motion.div>
           )}
@@ -384,6 +451,15 @@ export default function SceneStage25D({
         {/* Invisible-at-rest Point & Click Interactive Zones */}
         {hotspots.map((hotspot) => {
           const status = getStatus(hotspot);
+          const itemDef =
+            hotspot.kind === 'item' && hotspot.itemId
+              ? itemsById.get(hotspot.itemId)
+              : undefined;
+          // Physical items removed from the room no longer leave a ghost hitbox in the scene
+          if (status === 'collected' && itemDef?.emptyPatch) {
+            return null;
+          }
+
           const tone = getZoneTone(status);
           const isHighlighted = highlightedHotspotId === hotspot.id;
           const isHovered = hoveredId === hotspot.id;
@@ -404,7 +480,7 @@ export default function SceneStage25D({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onHotspotClick(hotspot);
+                onHotspotClick(hotspot, e.currentTarget.getBoundingClientRect());
               }}
               onMouseEnter={() => setHoveredId(hotspot.id)}
               onMouseLeave={() => setHoveredId(null)}
