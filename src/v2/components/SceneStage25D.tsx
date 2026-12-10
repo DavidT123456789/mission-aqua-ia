@@ -1,18 +1,54 @@
-import React, { useState, useRef, useLayoutEffect, useMemo } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import type { HotspotStatus, InventoryItem, RoomHotspot, StageVisualConfig } from '../types';
+import React, { useState, useRef, useLayoutEffect, useEffect, useMemo } from 'react';
+import {
+  motion,
+  AnimatePresence,
+  useReducedMotion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'motion/react';
+import type {
+  DepthLayerId,
+  HotspotStatus,
+  InventoryItem,
+  RoomDepthPlane,
+  RoomHotspot,
+  RoomInteractiveContainer,
+  StageVisualConfig,
+} from '../types';
 import { ACT1_STAGE_VISUALS } from '../data/act1Data';
 import { EASE_OUT_EXPO } from '../../utils/motion';
+import { soundManager } from '../../utils/soundManager';
+import {
+  clamp,
+  computeLayerOffset,
+  computeViewportOverscanScale,
+} from '../utils/parallaxMath';
 import {
   clampTooltipRectToBounds,
   getHotspotTooltipAnchor,
 } from '../utils/tooltipPosition';
+import { computeFullScreenStageLayout } from '../utils/viewportStageMath';
 
 export type RoomEvolutionStage = number;
+
+const MULTI_PLANE_MAX_SHIFT_X = 28;
+const MULTI_PLANE_MAX_SHIFT_Y = 14;
+
+const LAYER_Z_INDEX: Record<DepthLayerId, string> = {
+  far: 'z-10',
+  mid: 'z-20',
+  near: 'z-30',
+};
 
 interface SceneStage25DProps {
   alertImageUrl: string;
   stabilizedImageUrl: string;
+  parallaxPlanes?: RoomDepthPlane[];
+  interactiveContainers?: RoomInteractiveContainer[];
+  openContainerIds?: string[];
+  onToggleContainer?: (containerId: string) => void;
   stabilizationRatio: number;
   evolutionStage?: RoomEvolutionStage;
   evolutionPulseKey?: number;
@@ -27,6 +63,7 @@ interface SceneStage25DProps {
   zoomOrigin?: { x: number; y: number } | null;
   overlay?: React.ReactNode;
   onStageBackdropClick?: () => void;
+  fullScreen?: boolean;
 }
 
 function resolveStageFromRatio(ratio: number, maxStage: number): number {
@@ -75,6 +112,22 @@ function getZoneTone(status: HotspotStatus) {
   }
 }
 
+function getPropHoverFilter(
+  glowTone: 'cyan' | 'amber',
+  isHighlighted: boolean,
+  isHovered: boolean
+): string {
+  if (!isHovered && !isHighlighted) return 'none';
+  if (glowTone === 'cyan') {
+    return isHovered
+      ? 'drop-shadow(0 0 8px rgba(34,211,238,0.92)) drop-shadow(0 0 2px rgba(165,243,252,0.95)) drop-shadow(0 7px 10px rgba(0,0,0,0.5))'
+      : 'drop-shadow(0 0 10px rgba(34,211,238,0.85)) drop-shadow(0 0 3px rgba(103,232,249,0.9))';
+  }
+  return isHovered
+    ? 'drop-shadow(0 0 8px rgba(251,191,36,0.9)) drop-shadow(0 0 2px rgba(254,240,138,0.95)) drop-shadow(0 7px 10px rgba(0,0,0,0.5))'
+    : 'drop-shadow(0 0 10px rgba(251,191,36,0.8)) drop-shadow(0 0 3px rgba(253,224,71,0.9))';
+}
+
 interface HotspotLabelPillProps {
   hotspot: RoomHotspot;
   stageRef: React.RefObject<HTMLDivElement | null>;
@@ -101,7 +154,19 @@ function HotspotLabelPill({
       const rawRect = anchorEl.getBoundingClientRect();
       if (stageRect.width === 0 || rawRect.width === 0) return;
       const scale = anchorEl.offsetWidth > 0 ? rawRect.width / anchorEl.offsetWidth : 1;
-      const next = clampTooltipRectToBounds(rawRect, stageRect, {
+      const visibleLeft = Math.max(stageRect.left, 0);
+      const visibleRight = Math.min(stageRect.right, window.innerWidth);
+      const visibleTop = Math.max(stageRect.top, 56);
+      const visibleBottom = Math.min(stageRect.bottom, window.innerHeight);
+      const visibleBounds = {
+        left: visibleLeft,
+        right: visibleRight,
+        top: visibleTop,
+        bottom: visibleBottom,
+        width: Math.max(0, visibleRight - visibleLeft),
+        height: Math.max(0, visibleBottom - visibleTop),
+      };
+      const next = clampTooltipRectToBounds(rawRect, visibleBounds, {
         scale,
         padX: 16,
         padY: 12,
@@ -149,42 +214,94 @@ function HotspotLabelPill({
   );
 }
 
-interface CollectedEmptyPatchesProps {
+interface LayerScenePropsProps {
   items: InventoryItem[];
   collectedSet: Set<string>;
-  variant: 'alert' | 'stabilized';
+  openContainerSet: Set<string>;
+  hoveredItemId: string | null;
+  highlightedItemId: string | null;
+  scannerActive: boolean;
+  isStabilized: boolean;
   prefersReducedMotion: boolean;
 }
 
-function CollectedEmptyPatches({
+/**
+ * Architecture inversée : affiche les sprites RGBA natifs des objets physiques
+ * directement soudés à leur plan de profondeur tant qu'ils ne sont pas collectés,
+ * avec élévation et halo subtil au survol avant disparition au clic.
+ */
+function LayerSceneProps({
   items,
   collectedSet,
-  variant,
+  openContainerSet,
+  hoveredItemId,
+  highlightedItemId,
+  scannerActive,
+  isStabilized,
   prefersReducedMotion,
-}: CollectedEmptyPatchesProps) {
+}: LayerScenePropsProps) {
   return (
     <AnimatePresence initial={false}>
       {items.map((item) => {
-        const patch = item.emptyPatch;
-        if (!patch || !collectedSet.has(item.id)) return null;
+        const prop = item.sceneProp;
+        if (!prop || collectedSet.has(item.id)) return null;
+        if (prop.containedIn && !openContainerSet.has(prop.containedIn)) return null;
+
+        const isHovered = hoveredItemId === item.id;
+        const isCueActive = highlightedItemId === item.id || scannerActive;
+        const glowTone = prop.hoverGlow ?? (item.kind === 'key' ? 'cyan' : 'amber');
+        const filter = getPropHoverFilter(glowTone, isCueActive, isHovered);
+        const src = isStabilized && prop.stabilizedSrc ? prop.stabilizedSrc : prop.src;
+        const baseRotate = prop.rotateDeg ?? 0;
+        const isContained = Boolean(prop.containedIn);
+
         return (
           <motion.img
-            key={`${item.id}-${variant}`}
-            src={variant === 'alert' ? patch.alertSrc : patch.stabilizedSrc}
+            key={`scene-prop-${item.id}`}
+            data-scene-prop={item.id}
+            data-scene-prop-layer={prop.layer}
+            src={src}
             alt=""
             aria-hidden="true"
             draggable={false}
-            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: 'easeOut' }}
-            style={{
-              left: `${patch.left}%`,
-              top: `${patch.top}%`,
-              width: `${patch.width}%`,
-              height: `${patch.height}%`,
+            decoding="async"
+            fetchPriority="high"
+            initial={
+              isContained && !prefersReducedMotion
+                ? { opacity: 0, scale: 0.88, y: 4, rotate: baseRotate }
+                : false
+            }
+            animate={{
+              opacity: 1,
+              y: isHovered && !prefersReducedMotion ? -4 : 0,
+              scale: isHovered && !prefersReducedMotion ? 1.055 : 1,
+              rotate: baseRotate,
             }}
-            className="absolute pointer-events-none select-none"
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0, transition: { duration: 0 } }
+                : {
+                    opacity: 0,
+                    scale: 0.88,
+                    y: -8,
+                    transition: { duration: 0.14, ease: 'easeOut' },
+                  }
+            }
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.18,
+              ease: EASE_OUT_EXPO,
+            }}
+            style={{
+              left: `${prop.left}%`,
+              top: `${prop.top}%`,
+              width: `${prop.width}%`,
+              height: `${prop.height}%`,
+              filter,
+              transition: 'filter 180ms cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
+            className={`absolute object-contain pointer-events-none select-none z-[15] ${
+              isCueActive && !isHovered && !prefersReducedMotion ? 'animate-pulse' : ''
+            }`}
           />
         );
       })}
@@ -192,9 +309,753 @@ function CollectedEmptyPatches({
   );
 }
 
+interface HotspotButtonListProps {
+  hotspots: RoomHotspot[];
+  itemsById: Map<string, InventoryItem>;
+  openContainerSet: Set<string>;
+  getStatus: (hotspot: RoomHotspot) => HotspotStatus;
+  onHotspotClick: (hotspot: RoomHotspot, sourceRect?: DOMRect) => void;
+  hoveredId: string | null;
+  setHoveredId: (id: string | null) => void;
+  highlightedHotspotId: string | null;
+  scannerActive: boolean;
+  zoomOrigin: { x: number; y: number } | null;
+  prefersReducedMotion: boolean;
+  stageRef: React.RefObject<HTMLDivElement | null>;
+  renderLabels?: boolean;
+}
+
+function HotspotButtonList({
+  hotspots,
+  itemsById,
+  openContainerSet,
+  getStatus,
+  onHotspotClick,
+  hoveredId,
+  setHoveredId,
+  highlightedHotspotId,
+  scannerActive,
+  zoomOrigin,
+  prefersReducedMotion,
+  stageRef,
+  renderLabels = true,
+}: HotspotButtonListProps) {
+  return (
+    <>
+      {hotspots.map((hotspot) => {
+        if (hotspot.containedIn && !openContainerSet.has(hotspot.containedIn)) {
+          return null;
+        }
+        const status = getStatus(hotspot);
+        const itemDef =
+          hotspot.kind === 'item' && hotspot.itemId
+            ? itemsById.get(hotspot.itemId)
+            : undefined;
+        const isPhysicalRemovable = Boolean(itemDef?.sceneProp);
+        // Physical items removed from the room no longer leave a ghost hitbox in the scene
+        if (status === 'collected' && isPhysicalRemovable) {
+          return null;
+        }
+
+        const hasSceneProp = Boolean(itemDef?.sceneProp);
+        const isContained = Boolean(hotspot.containedIn);
+        const tone = getZoneTone(status);
+        const isHighlighted = highlightedHotspotId === hotspot.id;
+        const isHovered = hoveredId === hotspot.id;
+        const isExitReady =
+          hotspot.kind === 'exit' && status === 'active-objective';
+        const isScanTarget =
+          scannerActive &&
+          status !== 'completed' &&
+          status !== 'collected' &&
+          status !== 'locked';
+        const showLabel =
+          !zoomOrigin &&
+          (isHovered || isHighlighted || isScanTarget || isExitReady);
+
+        // When an uncollected item has a native RGBA sceneProp, the sprite itself lifts & glows
+        // instead of painting a rectangular box over the tabletop.
+        const zLayer = isContained
+          ? 'z-[35]'
+          : isHovered
+          ? 'z-30'
+          : isHighlighted || isScanTarget
+          ? 'z-25'
+          : 'z-20';
+        const boxHighlightClass = hasSceneProp
+          ? isHovered
+            ? `${zLayer} bg-transparent focus-visible:ring-2 focus-visible:ring-cyan-300/75`
+            : `${zLayer} bg-transparent`
+          : isHovered
+          ? `${zLayer} ${tone.glow}`
+          : isHighlighted || isScanTarget
+          ? `${zLayer} ${tone.scannerRing} ${prefersReducedMotion ? '' : 'animate-pulse'}`
+          : isExitReady
+          ? `${zLayer} ring-1 ring-emerald-400/60 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.18)_0%,transparent_72%)]`
+          : `${zLayer} bg-transparent`;
+
+        return (
+          <button
+            key={hotspot.id}
+            type="button"
+            data-hotspot-id={hotspot.id}
+            data-hotspot-layer={hotspot.layer ?? 'far'}
+            onClick={(e) => {
+              e.stopPropagation();
+              onHotspotClick(hotspot, e.currentTarget.getBoundingClientRect());
+            }}
+            onMouseEnter={() => {
+              setHoveredId(hotspot.id);
+              if (status !== 'locked') {
+                soundManager.playHotspotHover();
+              }
+            }}
+            onMouseLeave={() => setHoveredId(null)}
+            onFocus={() => setHoveredId(hotspot.id)}
+            onBlur={() => setHoveredId(null)}
+            aria-label={`${hotspot.label}${tone.subText ? ` (${tone.subText})` : ''}`}
+            style={{
+              left: `${hotspot.x}%`,
+              top: `${hotspot.y}%`,
+              width: `${hotspot.width ?? 10}%`,
+              height: `${hotspot.height ?? 12}%`,
+            }}
+            className={`group pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-2xl cursor-pointer transition-[opacity,box-shadow,background-color] duration-200 focus:outline-none ${boxHighlightClass}`}
+          >
+            {renderLabels && showLabel && (
+              <HotspotLabelPill
+                hotspot={hotspot}
+                stageRef={stageRef}
+                pillClassName={tone.pill}
+                subText={tone.subText}
+              />
+            )}
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+interface DepthPlaneTooltipLayerProps {
+  plane: RoomDepthPlane;
+  smoothX: MotionValue<number>;
+  smoothY: MotionValue<number>;
+  uniformScale: number;
+  parallaxDisabled: boolean;
+  planeHotspots: RoomHotspot[];
+  planeContainers: RoomInteractiveContainer[];
+  itemsById: Map<string, InventoryItem>;
+  collectedSet: Set<string>;
+  openContainerSet: Set<string>;
+  getStatus: (hotspot: RoomHotspot) => HotspotStatus;
+  hoveredId: string | null;
+  highlightedHotspotId: string | null;
+  scannerActive: boolean;
+  zoomOrigin: { x: number; y: number } | null;
+  stageRef: React.RefObject<HTMLDivElement | null>;
+}
+
+/**
+ * Renders hotspot label pills in a dedicated top stacking layer (above far/mid/near planes)
+ * while mirroring the exact parallax transform of their owning depth plane, so tooltips
+ * never clip behind holograms or foreground surfaces.
+ */
+function DepthPlaneTooltipLayer({
+  plane,
+  smoothX,
+  smoothY,
+  uniformScale,
+  parallaxDisabled,
+  planeHotspots,
+  planeContainers,
+  itemsById,
+  collectedSet,
+  openContainerSet,
+  getStatus,
+  hoveredId,
+  highlightedHotspotId,
+  scannerActive,
+  zoomOrigin,
+  stageRef,
+}: DepthPlaneTooltipLayerProps) {
+  const x = useTransform(smoothX, (nx) =>
+    parallaxDisabled ? 0 : computeLayerOffset(nx, MULTI_PLANE_MAX_SHIFT_X, plane.depth)
+  );
+  const y = useTransform(smoothY, (ny) =>
+    parallaxDisabled ? 0 : computeLayerOffset(ny, MULTI_PLANE_MAX_SHIFT_Y, plane.depth)
+  );
+
+  if ((planeHotspots.length === 0 && planeContainers.length === 0) || zoomOrigin) return null;
+  const hasHovered =
+    hoveredId !== null &&
+    (planeHotspots.some((h) => h.id === hoveredId) ||
+      planeContainers.some((c) => c.id === hoveredId));
+  const activeScale = parallaxDisabled ? 1 : uniformScale;
+  const overscanPct = activeScale * 100;
+  const offsetPct = -((activeScale - 1) * 50);
+
+  return (
+    <motion.div
+      data-tooltip-layer={plane.id}
+      style={{
+        x,
+        y,
+        width: `${overscanPct}%`,
+        height: `${overscanPct}%`,
+        left: `${offsetPct}%`,
+        top: `${offsetPct}%`,
+        willChange: parallaxDisabled ? undefined : 'transform',
+      }}
+      className={`absolute pointer-events-none ${
+        hasHovered ? 'z-[37]' : 'z-[36]'
+      }`}
+    >
+      {planeContainers.map((container) => {
+        const isOpen = openContainerSet.has(container.id);
+        const hasUncollectedItem = container.containedItemIds.some(
+          (id) => !collectedSet.has(id)
+        );
+        const isHovered = hoveredId === container.id;
+        const isHighlighted = highlightedHotspotId === container.id;
+        const isScanTarget = scannerActive && !isOpen && hasUncollectedItem;
+        const showLabel = isHovered || isHighlighted || isScanTarget;
+        if (!showLabel) return null;
+
+        const hitbox = !isOpen
+          ? container.closedHitbox
+          : hasUncollectedItem
+          ? container.openWithItemHitbox
+          : container.openEmptyHitbox;
+        const tone = getZoneTone(hasUncollectedItem && !isOpen ? 'active-objective' : 'available');
+        const syntheticHotspot: RoomHotspot = {
+          id: container.id,
+          label: container.label,
+          subtitle: isOpen ? container.openSubtitle : container.closedSubtitle,
+          kind: 'item',
+          layer: container.layer,
+          x: hitbox.x,
+          y: hitbox.y,
+          width: hitbox.width,
+          height: hitbox.height,
+        };
+
+        return (
+          <div
+            key={`tooltip-container-${container.id}`}
+            style={{
+              left: `${hitbox.x}%`,
+              top: `${hitbox.y}%`,
+              width: `${hitbox.width}%`,
+              height: `${hitbox.height}%`,
+            }}
+            className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 ${
+              isHovered ? 'z-30' : isHighlighted ? 'z-20' : 'z-10'
+            }`}
+          >
+            <HotspotLabelPill
+              hotspot={syntheticHotspot}
+              stageRef={stageRef}
+              pillClassName={
+                hasUncollectedItem && !isOpen
+                  ? tone.pill
+                  : 'bg-slate-950/92 border-slate-500/45 text-slate-100'
+              }
+              subText={isOpen ? container.openSubtitle : container.closedSubtitle}
+            />
+          </div>
+        );
+      })}
+      {planeHotspots.map((hotspot) => {
+        if (hotspot.containedIn && !openContainerSet.has(hotspot.containedIn)) {
+          return null;
+        }
+        const status = getStatus(hotspot);
+        const itemDef =
+          hotspot.kind === 'item' && hotspot.itemId
+            ? itemsById.get(hotspot.itemId)
+            : undefined;
+        const isPhysicalRemovable = Boolean(itemDef?.sceneProp);
+        if (status === 'collected' && isPhysicalRemovable) {
+          return null;
+        }
+
+        const isHighlighted = highlightedHotspotId === hotspot.id;
+        const isHovered = hoveredId === hotspot.id;
+        const isExitReady =
+          hotspot.kind === 'exit' && status === 'active-objective';
+        const isScanTarget =
+          scannerActive &&
+          status !== 'completed' &&
+          status !== 'collected' &&
+          status !== 'locked';
+        const showLabel = isHovered || isHighlighted || isScanTarget || isExitReady;
+
+        if (!showLabel) return null;
+        const tone = getZoneTone(status);
+
+        return (
+          <div
+            key={`tooltip-${hotspot.id}`}
+            style={{
+              left: `${hotspot.x}%`,
+              top: `${hotspot.y}%`,
+              width: `${hotspot.width ?? 10}%`,
+              height: `${hotspot.height ?? 12}%`,
+            }}
+            className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 ${
+              isHovered ? 'z-30' : isHighlighted ? 'z-20' : 'z-10'
+            }`}
+          >
+            <HotspotLabelPill
+              hotspot={hotspot}
+              stageRef={stageRef}
+              pillClassName={tone.pill}
+              subText={tone.subText}
+            />
+          </div>
+        );
+      })}
+    </motion.div>
+  );
+}
+
+interface DepthPlaneContainerProps {
+  plane: RoomDepthPlane;
+  smoothX: MotionValue<number>;
+  smoothY: MotionValue<number>;
+  uniformScale: number;
+  parallaxDisabled: boolean;
+  prefersReducedMotion: boolean;
+  stage: number;
+  maxStage: number;
+  globalCrossfadeOpacity: number;
+  visualConfig: StageVisualConfig;
+  planeItems: InventoryItem[];
+  planeHotspots: RoomHotspot[];
+  planeContainers: RoomInteractiveContainer[];
+  itemsById: Map<string, InventoryItem>;
+  collectedSet: Set<string>;
+  openContainerSet: Set<string>;
+  onToggleContainer?: (containerId: string) => void;
+  getStatus: (hotspot: RoomHotspot) => HotspotStatus;
+  onHotspotClick: (hotspot: RoomHotspot, sourceRect?: DOMRect) => void;
+  hoveredId: string | null;
+  setHoveredId: (id: string | null) => void;
+  hoveredItemId: string | null;
+  highlightedHotspotId: string | null;
+  highlightedItemId: string | null;
+  scannerActive: boolean;
+  zoomOrigin: { x: number; y: number } | null;
+  stageRef: React.RefObject<HTMLDivElement | null>;
+}
+
+function DepthPlaneContainer({
+  plane,
+  smoothX,
+  smoothY,
+  uniformScale,
+  parallaxDisabled,
+  prefersReducedMotion,
+  stage,
+  maxStage,
+  globalCrossfadeOpacity,
+  visualConfig,
+  planeItems,
+  planeHotspots,
+  planeContainers,
+  itemsById,
+  collectedSet,
+  openContainerSet,
+  onToggleContainer,
+  getStatus,
+  onHotspotClick,
+  hoveredId,
+  setHoveredId,
+  hoveredItemId,
+  highlightedHotspotId,
+  highlightedItemId,
+  scannerActive,
+  zoomOrigin,
+  stageRef,
+}: DepthPlaneContainerProps) {
+  const x = useTransform(smoothX, (nx) =>
+    parallaxDisabled ? 0 : computeLayerOffset(nx, MULTI_PLANE_MAX_SHIFT_X, plane.depth)
+  );
+  const y = useTransform(smoothY, (ny) =>
+    parallaxDisabled ? 0 : computeLayerOffset(ny, MULTI_PLANE_MAX_SHIFT_Y, plane.depth)
+  );
+
+  const planeRevealMasks = useMemo(
+    () =>
+      visualConfig.revealMasks.filter(
+        (m) => !m.layers || m.layers.includes(plane.id)
+      ),
+    [visualConfig.revealMasks, plane.id]
+  );
+  const planeEffects = useMemo(
+    () =>
+      visualConfig.ambientEffects.filter((e) => (e.layer ?? 'far') === plane.id),
+    [visualConfig.ambientEffects, plane.id]
+  );
+  const planeBeacons = useMemo(
+    () => visualConfig.beacons.filter((b) => (b.layer ?? 'far') === plane.id),
+    [visualConfig.beacons, plane.id]
+  );
+  const planeMaskGlows = useMemo(
+    () =>
+      visualConfig.revealMasks.filter(
+        (m) => m.glow && (m.glow.layer ?? 'far') === plane.id
+      ),
+    [visualConfig.revealMasks, plane.id]
+  );
+
+  const activeScale = parallaxDisabled ? 1 : uniformScale;
+  const overscanPct = activeScale * 100;
+  const offsetPct = -((activeScale - 1) * 50);
+  const isFullyStabilized = globalCrossfadeOpacity >= 0.99;
+  const shouldMountGlobalStabilized = globalCrossfadeOpacity > 0 || stage > 0;
+  const activeRevealMasks = isFullyStabilized
+    ? []
+    : planeRevealMasks.filter((mask) => stage >= mask.minStage);
+
+  return (
+    <motion.div
+      data-parallax-layer={plane.id}
+      data-depth={plane.depth}
+      style={{
+        x,
+        y,
+        width: `${overscanPct}%`,
+        height: `${overscanPct}%`,
+        left: `${offsetPct}%`,
+        top: `${offsetPct}%`,
+        willChange: parallaxDisabled ? undefined : 'transform',
+      }}
+      className={`absolute pointer-events-none ${LAYER_Z_INDEX[plane.id]}`}
+    >
+      {/* Base Alert Plane Image (prioritized when room is in alert; deprioritized when fully stabilized) */}
+      <img
+        src={plane.alertSrc}
+        alt={plane.id === 'far' ? visualConfig.altText : ''}
+        aria-hidden={plane.id === 'far' ? undefined : true}
+        decoding="async"
+        fetchPriority={isFullyStabilized ? 'low' : 'high'}
+        className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+        draggable={false}
+      />
+
+      {/* Global Atmosphere Crossfade on this Depth Plane (mounted only once needed so alert planes load with zero contention) */}
+      <AnimatePresence initial={false}>
+        {shouldMountGlobalStabilized && (
+          <motion.div
+            key={`global-stab-${plane.id}`}
+            aria-hidden="true"
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: globalCrossfadeOpacity }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 1, ease: 'easeOut' }}
+            className="absolute inset-0 w-full h-full pointer-events-none"
+          >
+            <img
+              src={plane.stabilizedSrc}
+              alt=""
+              decoding="async"
+              fetchPriority={isFullyStabilized ? 'high' : 'auto'}
+              className="absolute inset-0 w-full h-full object-cover select-none"
+              draggable={false}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Progressive Localized Zone Reveals (only mounted while active & before 100% global crossfade covers them) */}
+      <AnimatePresence initial={false}>
+        {activeRevealMasks.map((mask) => (
+          <motion.div
+            key={`mask-${plane.id}-${mask.minStage}-${mask.maskImage}`}
+            aria-hidden="true"
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 1, ease: 'easeOut' }}
+            style={{
+              maskImage: mask.maskImage,
+              WebkitMaskImage: mask.maskImage,
+            }}
+            className="absolute inset-0 w-full h-full pointer-events-none"
+          >
+            <img
+              src={plane.stabilizedSrc}
+              alt=""
+              decoding="async"
+              className="absolute inset-0 w-full h-full object-cover select-none"
+              draggable={false}
+            />
+          </motion.div>
+        ))}
+      </AnimatePresence>
+
+      {/* Reveal Glows Welded to this Depth Plane (Pseudo-HDR additive bloom) */}
+      {planeMaskGlows.map((mask, idx) =>
+        mask.glow ? (
+          <div
+            key={`glow-${plane.id}-${idx}`}
+            style={{
+              left: mask.glow.left,
+              top: mask.glow.top,
+              opacity: stage >= mask.minStage ? 1 : 0,
+            }}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 ${mask.glow.sizeClass} rounded-full ${mask.glow.colorClass} blur-2xl mix-blend-screen transition-opacity duration-1000 pointer-events-none`}
+          />
+        ) : null
+      )}
+
+      {/* Ambient Steam / Sunray Effects Welded to this Depth Plane */}
+      {!prefersReducedMotion && planeEffects.length > 0 && (
+        <div className="absolute inset-0 pointer-events-none">
+          {planeEffects.map((effect, idx) => {
+            let effectOpacity = 1;
+            if (effect.fadeOutAtStage !== undefined) {
+              if (stage >= effect.fadeOutAtStage) effectOpacity = 0;
+              else if (stage === effect.fadeOutAtStage - 1) effectOpacity = 0.8;
+            }
+            if (effect.fadeInAtStage !== undefined) {
+              effectOpacity = stage >= effect.fadeInAtStage ? 0.9 : 0;
+            }
+
+            return (
+              <div
+                key={`fx-${plane.id}-${idx}`}
+                style={{
+                  left: effect.left,
+                  top: effect.top,
+                  opacity: effectOpacity,
+                  animationDelay: effect.delay,
+                  animationDuration: effect.duration,
+                }}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 ${effect.sizeClass} rounded-full transition-opacity duration-1000 ${
+                  effect.kind === 'sunray'
+                    ? 'bg-[radial-gradient(circle,rgba(253,224,71,0.28)_0%,rgba(52,211,153,0.14)_45%,transparent_72%)] blur-2xl mix-blend-screen animate-pulse'
+                    : 'bg-[radial-gradient(circle,rgba(241,245,249,0.34)_0%,rgba(226,232,240,0.14)_45%,transparent_72%)] blur-md animate-steam-rise'
+                }`}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {/* Dynamic Status Beacons Welded to this Depth Plane (Additive Bloom) */}
+      {planeBeacons.map((beacon, idx) => {
+        const isResolved = stage >= beacon.resolveAtStage;
+        const resolvedClass = beacon.resolvedClass ?? 'bg-emerald-400/50';
+        const alertBase = beacon.alertClass ?? 'bg-rose-500/55';
+        const alertAnim =
+          !isResolved && beacon.pulseOnAlert !== false && !prefersReducedMotion
+            ? 'animate-pulse'
+            : '';
+        return (
+          <div
+            key={`beacon-${plane.id}-${idx}`}
+            style={{ left: beacon.left, top: beacon.top }}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 ${beacon.sizeClass} rounded-full blur-xl mix-blend-screen pointer-events-none transition-colors duration-1000 ${
+              isResolved ? resolvedClass : `${alertBase} ${alertAnim}`
+            }`}
+          />
+        );
+      })}
+
+      {/* Interactive Openable Scene Containers (e.g., Desk Drawer) Welded to this Depth Plane */}
+      {planeContainers.map((container) => {
+        const isOpen = openContainerSet.has(container.id);
+        const hasUncollectedItem = container.containedItemIds.some(
+          (id) => !collectedSet.has(id)
+        );
+        const isHovered = hoveredId === container.id;
+        const isCueActive =
+          !isOpen &&
+          hasUncollectedItem &&
+          (highlightedHotspotId === container.id || scannerActive);
+        const isPeeking = !isOpen && (isHovered || isCueActive);
+        const glowTone = container.hoverGlow ?? 'cyan';
+        const frontFilter =
+          !isOpen && (isHovered || isCueActive)
+            ? getPropHoverFilter(glowTone, isCueActive, isHovered)
+            : 'none';
+        const hitbox = !isOpen
+          ? container.closedHitbox
+          : hasUncollectedItem
+          ? container.openWithItemHitbox
+          : container.openEmptyHitbox;
+
+        return (
+          <React.Fragment key={`container-${container.id}`}>
+            {/* Dark interior recess revealed behind the sliding drawer front on hover-peek */}
+            <div
+              aria-hidden="true"
+              style={{
+                clipPath: container.recessClipPath,
+                WebkitClipPath: container.recessClipPath,
+                opacity: isPeeking ? 1 : 0,
+                transition: prefersReducedMotion
+                  ? 'none'
+                  : 'opacity 160ms cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+              className="absolute inset-0 pointer-events-none select-none z-[11] bg-gradient-to-br from-slate-950 via-slate-900/95 to-slate-950"
+            >
+              {hasUncollectedItem && (
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_33%_92%,rgba(34,211,238,0.28)_0%,transparent_18%)]" />
+              )}
+            </div>
+
+            {/* Full Open Container Plane Visual */}
+            <motion.img
+              data-container-open-visual={container.id}
+              src={container.openPlaneSrc}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              decoding="async"
+              initial={false}
+              animate={{ opacity: isOpen ? 1 : 0 }}
+              transition={{
+                duration: prefersReducedMotion ? 0 : 0.2,
+                ease: EASE_OUT_EXPO,
+              }}
+              className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-[12]"
+            />
+
+            {/* Sliding Closed Front Face (slides outward on hover-peek along perspective rail) */}
+            <motion.img
+              data-container-front-visual={container.id}
+              src={container.closedFrontSrc}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              decoding="async"
+              initial={false}
+              animate={
+                isOpen
+                  ? {
+                      x: `${container.peekShiftPct.x * 2.15}%`,
+                      y: `${container.peekShiftPct.y * 2.15}%`,
+                      opacity: 0,
+                    }
+                  : isPeeking
+                  ? {
+                      x: prefersReducedMotion ? '0%' : `${container.peekShiftPct.x}%`,
+                      y: prefersReducedMotion ? '0%' : `${container.peekShiftPct.y}%`,
+                      opacity: 1,
+                    }
+                  : {
+                      x: '0%',
+                      y: '0%',
+                      opacity: 0,
+                    }
+              }
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : isOpen
+                  ? { duration: 0.18, ease: EASE_OUT_EXPO }
+                  : isPeeking
+                  ? {
+                      x: { duration: 0.18, ease: EASE_OUT_EXPO },
+                      y: { duration: 0.18, ease: EASE_OUT_EXPO },
+                      opacity: { duration: 0.05, ease: 'easeOut' },
+                    }
+                  : {
+                      x: { duration: 0.16, ease: EASE_OUT_EXPO },
+                      y: { duration: 0.16, ease: EASE_OUT_EXPO },
+                      opacity: { duration: 0.08, delay: 0.1, ease: 'easeIn' },
+                    }
+              }
+              style={{
+                filter: frontFilter,
+                transition: 'filter 180ms cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+              className={`absolute inset-0 w-full h-full object-cover pointer-events-none select-none z-[13] ${
+                isCueActive && !isHovered && !prefersReducedMotion ? 'animate-pulse' : ''
+              }`}
+            />
+
+            {/* Interactive Toggle Button for Drawer Open / Close */}
+            <button
+              type="button"
+              data-container-id={container.id}
+              data-container-open={isOpen ? 'true' : 'false'}
+              aria-expanded={isOpen}
+              aria-label={`${container.label} (${
+                isOpen ? container.openSubtitle : container.closedSubtitle
+              })`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleContainer?.(container.id);
+              }}
+              onMouseEnter={() => {
+                setHoveredId(container.id);
+                soundManager.playHotspotHover();
+              }}
+              onMouseLeave={() => {
+                setHoveredId(null);
+              }}
+              onFocus={() => setHoveredId(container.id)}
+              onBlur={() => setHoveredId(null)}
+              style={{
+                left: `${hitbox.x}%`,
+                top: `${hitbox.y}%`,
+                width: `${hitbox.width}%`,
+                height: `${hitbox.height}%`,
+              }}
+              className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-xl cursor-pointer z-20 transition-[box-shadow,background-color] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/80 ${
+                isOpen && isHovered
+                  ? 'bg-cyan-400/[0.08] ring-1 ring-cyan-300/45'
+                  : 'bg-transparent'
+              }`}
+            />
+          </React.Fragment>
+        );
+      })}
+
+      {/* Inverted Collectible Scene Props Welded to this Depth Plane */}
+      <LayerSceneProps
+        items={planeItems}
+        collectedSet={collectedSet}
+        openContainerSet={openContainerSet}
+        hoveredItemId={hoveredItemId}
+        highlightedItemId={highlightedItemId}
+        scannerActive={scannerActive}
+        isStabilized={stage >= maxStage}
+        prefersReducedMotion={prefersReducedMotion}
+      />
+
+      {/* Interactive Hotspots Welded to this Depth Plane */}
+      <HotspotButtonList
+        hotspots={planeHotspots}
+        itemsById={itemsById}
+        openContainerSet={openContainerSet}
+        getStatus={getStatus}
+        onHotspotClick={onHotspotClick}
+        hoveredId={hoveredId}
+        setHoveredId={setHoveredId}
+        highlightedHotspotId={highlightedHotspotId}
+        scannerActive={scannerActive}
+        zoomOrigin={zoomOrigin}
+        prefersReducedMotion={prefersReducedMotion}
+        stageRef={stageRef}
+        renderLabels={false}
+      />
+    </motion.div>
+  );
+}
+
 export default function SceneStage25D({
   alertImageUrl,
   stabilizedImageUrl,
+  parallaxPlanes,
+  interactiveContainers = [],
+  openContainerIds = [],
+  onToggleContainer,
   stabilizationRatio,
   evolutionStage,
   evolutionPulseKey = 0,
@@ -209,18 +1070,127 @@ export default function SceneStage25D({
   zoomOrigin = null,
   overlay,
   onStageBackdropClick,
+  fullScreen = true,
 }: SceneStage25DProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const stageRef = useRef<HTMLDivElement>(null);
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [viewportLayout, setViewportLayout] = useState(() =>
+    typeof window !== 'undefined'
+      ? computeFullScreenStageLayout(window.innerWidth, window.innerHeight)
+      : computeFullScreenStageLayout(1440, 900)
+  );
+
+  useEffect(() => {
+    if (!fullScreen || typeof window === 'undefined') return;
+    const handleResize = () => {
+      setViewportLayout(
+        computeFullScreenStageLayout(window.innerWidth, window.innerHeight)
+      );
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [fullScreen]);
+
+  // Smooth spring normalized pointer [-0.5, 0.5] driving all depth planes at 60fps without React re-renders
+  const pointerX = useMotionValue(0);
+  const pointerY = useMotionValue(0);
+  const smoothX = useSpring(pointerX, { stiffness: 120, damping: 24, mass: 0.65 });
+  const smoothY = useSpring(pointerY, { stiffness: 120, damping: 24, mass: 0.65 });
+
+  const hasMultiPlane = Boolean(parallaxPlanes && parallaxPlanes.length > 0);
+  const parallaxDisabled = prefersReducedMotion || Boolean(zoomOrigin);
+
+  useEffect(() => {
+    if (parallaxDisabled) {
+      pointerX.set(0);
+      pointerY.set(0);
+    }
+  }, [parallaxDisabled, pointerX, pointerY]);
+
+  useEffect(() => {
+    const resetPointer = () => {
+      pointerX.set(0);
+      pointerY.set(0);
+    };
+    window.addEventListener('blur', resetPointer);
+    return () => window.removeEventListener('blur', resetPointer);
+  }, [pointerX, pointerY]);
+
+  const uniformOverscanScale = useMemo(() => {
+    if (!parallaxPlanes || parallaxPlanes.length === 0) return 1.02;
+    const maxDepth = Math.max(...parallaxPlanes.map((p) => p.depth), 0.25);
+    const explicitMax = Math.max(...parallaxPlanes.map((p) => p.scale ?? 1));
+    const refW = fullScreen ? viewportLayout.stageWidth : 1280;
+    const refH = fullScreen ? viewportLayout.stageHeight : 720;
+    return computeViewportOverscanScale(
+      MULTI_PLANE_MAX_SHIFT_X,
+      MULTI_PLANE_MAX_SHIFT_Y,
+      maxDepth,
+      refW,
+      refH,
+      explicitMax > 1 ? explicitMax : undefined
+    );
+  }, [parallaxPlanes, fullScreen, viewportLayout.stageWidth, viewportLayout.stageHeight]);
 
   const collectedSet = useMemo(() => new Set(collectedItems), [collectedItems]);
+  const openContainerSet = useMemo(() => new Set(openContainerIds), [openContainerIds]);
   const itemsById = useMemo(() => {
     const map = new Map<string, InventoryItem>();
     for (const it of items) map.set(it.id, it);
     return map;
   }, [items]);
+
+  const itemsByLayer = useMemo(() => {
+    const grouped: Record<DepthLayerId, InventoryItem[]> = {
+      far: [],
+      mid: [],
+      near: [],
+    };
+    for (const it of items) {
+      if (it.sceneProp) {
+        grouped[it.sceneProp.layer].push(it);
+      }
+    }
+    return grouped;
+  }, [items]);
+
+  const hotspotsByLayer = useMemo(() => {
+    const grouped: Record<DepthLayerId, RoomHotspot[]> = {
+      far: [],
+      mid: [],
+      near: [],
+    };
+    for (const h of hotspots) {
+      grouped[h.layer ?? 'far'].push(h);
+    }
+    return grouped;
+  }, [hotspots]);
+
+  const containersByLayer = useMemo(() => {
+    const grouped: Record<DepthLayerId, RoomInteractiveContainer[]> = {
+      far: [],
+      mid: [],
+      near: [],
+    };
+    for (const c of interactiveContainers) {
+      grouped[c.layer].push(c);
+    }
+    return grouped;
+  }, [interactiveContainers]);
+
+  const hoveredItemId = useMemo(() => {
+    if (!hoveredId) return null;
+    const hs = hotspots.find((h) => h.id === hoveredId);
+    return hs?.kind === 'item' && hs.itemId ? hs.itemId : null;
+  }, [hoveredId, hotspots]);
+
+  const highlightedItemId = useMemo(() => {
+    if (!highlightedHotspotId) return null;
+    const hs = hotspots.find((h) => h.id === highlightedHotspotId);
+    return hs?.kind === 'item' && hs.itemId ? hs.itemId : null;
+  }, [highlightedHotspotId, hotspots]);
 
   const maxStage = visualConfig.maxStage;
   const stage = Math.max(
@@ -236,19 +1206,18 @@ export default function SceneStage25D({
     crossfades[Math.min(stage, crossfades.length - 1)] ?? (stage >= maxStage ? 1 : 0);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (prefersReducedMotion || e.pointerType === 'touch' || zoomOrigin) return;
+    if (parallaxDisabled || e.pointerType === 'touch') return;
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return;
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setParallax({
-      x: Number((-nx * 10).toFixed(2)),
-      y: Number((-ny * 7).toFixed(2)),
-    });
+    const nx = clamp((e.clientX - rect.left) / rect.width - 0.5, -0.5, 0.5);
+    const ny = clamp((e.clientY - rect.top) / rect.height - 0.5, -0.5, 0.5);
+    pointerX.set(nx);
+    pointerY.set(ny);
   };
 
   const handlePointerLeave = () => {
-    setParallax({ x: 0, y: 0 });
+    pointerX.set(0);
+    pointerY.set(0);
   };
 
   const pulseTarget =
@@ -256,15 +1225,29 @@ export default function SceneStage25D({
     visualConfig.pulseTargets[1] ?? { x: '50%', y: '50%' };
   const isEmeraldPulse = visualConfig.pulseTone === 'emerald';
 
-  return (
+  const stageContent = (
     <div
       ref={stageRef}
+      data-stage-mode={hasMultiPlane ? 'multi-plane-25d' : 'single-plane'}
+      data-viewport-fit={fullScreen ? viewportLayout.mode : 'framed'}
       onClick={() => onStageBackdropClick?.()}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative w-full aspect-video mx-auto rounded-2xl sm:rounded-3xl overflow-hidden border border-white/15 bg-slate-950 shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none"
+      style={
+        fullScreen
+          ? {
+              width: `${viewportLayout.stageWidth}px`,
+              height: `${viewportLayout.stageHeight}px`,
+            }
+          : undefined
+      }
+      className={
+        fullScreen
+          ? 'relative shrink-0 overflow-hidden bg-slate-950 select-none z-10'
+          : 'relative w-full aspect-video mx-auto rounded-2xl sm:rounded-3xl overflow-hidden border border-white/15 bg-slate-950 shadow-[0_28px_80px_rgba(0,0,0,0.82)] select-none'
+      }
     >
-      {/* 2.5D Camera & Parallax Layer */}
+      {/* Outer Camera Zoom Rig (zooms smoothly into clicked station; neutral at rest) */}
       <motion.div
         animate={
           zoomOrigin
@@ -273,146 +1256,92 @@ export default function SceneStage25D({
                 x: `${(50 - zoomOrigin.x) * 0.22}%`,
                 y: `${(50 - zoomOrigin.y) * 0.22}%`,
               }
-            : prefersReducedMotion
-            ? { scale: 1, x: 0, y: 0 }
-            : {
-                scale: 1.025,
-                x: parallax.x,
-                y: parallax.y,
-              }
+            : { scale: 1, x: 0, y: 0 }
         }
-        transition={
-          zoomOrigin
-            ? { duration: 0.36, ease: EASE_OUT_EXPO }
-            : { type: 'spring', stiffness: 120, damping: 24, mass: 0.6 }
-        }
+        transition={{ duration: prefersReducedMotion ? 0 : 0.36, ease: EASE_OUT_EXPO }}
         className="absolute inset-0 w-full h-full"
       >
-        {/* Base Alert Layer + Empty Patches for Collected Physical Items */}
-        <img
-          src={alertImageUrl}
-          alt={visualConfig.altText}
-          className="absolute inset-0 w-full h-full object-cover"
-          draggable={false}
-        />
-        <CollectedEmptyPatches
-          items={items}
-          collectedSet={collectedSet}
-          variant="alert"
-          prefersReducedMotion={prefersReducedMotion}
-        />
-
-        {/* Subtle Global Atmosphere Crossfade */}
-        <div
-          aria-hidden="true"
-          style={{ opacity: globalCrossfadeOpacity }}
-          className="absolute inset-0 w-full h-full transition-opacity duration-1000 ease-out pointer-events-none"
-        >
-          <img
-            src={stabilizedImageUrl}
-            alt=""
-            className="absolute inset-0 w-full h-full object-cover"
-            draggable={false}
-          />
-          <CollectedEmptyPatches
-            items={items}
-            collectedSet={collectedSet}
-            variant="stabilized"
-            prefersReducedMotion={prefersReducedMotion}
-          />
-        </div>
-
-        {/* Progressive Localized Zone Reveals */}
-        {visualConfig.revealMasks.map((mask, idx) => (
-          <React.Fragment key={idx}>
-            <div
-              aria-hidden="true"
-              style={{
-                opacity: stage >= mask.minStage ? 1 : 0,
-                maskImage: mask.maskImage,
-                WebkitMaskImage: mask.maskImage,
-              }}
-              className="absolute inset-0 w-full h-full transition-opacity duration-1000 ease-out pointer-events-none"
-            >
-              <img
-                src={stabilizedImageUrl}
-                alt=""
-                className="absolute inset-0 w-full h-full object-cover"
-                draggable={false}
-              />
-              <CollectedEmptyPatches
-                items={items}
-                collectedSet={collectedSet}
-                variant="stabilized"
+        {hasMultiPlane && parallaxPlanes ? (
+          <>
+            {parallaxPlanes.map((plane) => (
+              <DepthPlaneContainer
+                key={plane.id}
+                plane={plane}
+                smoothX={smoothX}
+                smoothY={smoothY}
+                uniformScale={uniformOverscanScale}
+                parallaxDisabled={parallaxDisabled}
                 prefersReducedMotion={prefersReducedMotion}
+                stage={stage}
+                maxStage={maxStage}
+                globalCrossfadeOpacity={globalCrossfadeOpacity}
+                visualConfig={visualConfig}
+                planeItems={itemsByLayer[plane.id]}
+                planeHotspots={hotspotsByLayer[plane.id]}
+                planeContainers={containersByLayer[plane.id]}
+                itemsById={itemsById}
+                collectedSet={collectedSet}
+                openContainerSet={openContainerSet}
+                onToggleContainer={onToggleContainer}
+                getStatus={getStatus}
+                onHotspotClick={onHotspotClick}
+                hoveredId={hoveredId}
+                setHoveredId={setHoveredId}
+                hoveredItemId={hoveredItemId}
+                highlightedHotspotId={highlightedHotspotId}
+                highlightedItemId={highlightedItemId}
+                scannerActive={scannerActive}
+                zoomOrigin={zoomOrigin}
+                stageRef={stageRef}
               />
-            </div>
-            {mask.glow && (
-              <div
-                style={{
-                  left: mask.glow.left,
-                  top: mask.glow.top,
-                  opacity: stage >= mask.minStage ? 1 : 0,
-                }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 ${mask.glow.sizeClass} rounded-full ${mask.glow.colorClass} blur-xl transition-opacity duration-1000 pointer-events-none`}
+            ))}
+            {parallaxPlanes.map((plane) => (
+              <DepthPlaneTooltipLayer
+                key={`tooltips-${plane.id}`}
+                plane={plane}
+                smoothX={smoothX}
+                smoothY={smoothY}
+                uniformScale={uniformOverscanScale}
+                parallaxDisabled={parallaxDisabled}
+                planeHotspots={hotspotsByLayer[plane.id]}
+                planeContainers={containersByLayer[plane.id]}
+                itemsById={itemsById}
+                collectedSet={collectedSet}
+                openContainerSet={openContainerSet}
+                getStatus={getStatus}
+                hoveredId={hoveredId}
+                highlightedHotspotId={highlightedHotspotId}
+                scannerActive={scannerActive}
+                zoomOrigin={zoomOrigin}
+                stageRef={stageRef}
               />
-            )}
-          </React.Fragment>
-        ))}
-
-        {/* Ambient Steam / Sunray Effects */}
-        {!prefersReducedMotion && visualConfig.ambientEffects.length > 0 && (
-          <div className="absolute inset-0 pointer-events-none">
-            {visualConfig.ambientEffects.map((effect, idx) => {
-              let effectOpacity = 1;
-              if (effect.fadeOutAtStage !== undefined) {
-                if (stage >= effect.fadeOutAtStage) effectOpacity = 0;
-                else if (stage === effect.fadeOutAtStage - 1) effectOpacity = 0.8;
-              }
-              if (effect.fadeInAtStage !== undefined) {
-                effectOpacity = stage >= effect.fadeInAtStage ? 0.9 : 0;
-              }
-
-              return (
-                <div
-                  key={idx}
-                  style={{
-                    left: effect.left,
-                    top: effect.top,
-                    opacity: effectOpacity,
-                    animationDelay: effect.delay,
-                    animationDuration: effect.duration,
-                  }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 ${effect.sizeClass} rounded-full transition-opacity duration-1000 ${
-                    effect.kind === 'sunray'
-                      ? 'bg-[radial-gradient(circle,rgba(253,224,71,0.22)_0%,rgba(52,211,153,0.10)_45%,transparent_72%)] blur-2xl animate-pulse'
-                      : 'bg-[radial-gradient(circle,rgba(241,245,249,0.34)_0%,rgba(226,232,240,0.14)_45%,transparent_72%)] blur-md animate-steam-rise'
-                  }`}
-                />
-              );
-            })}
+            ))}
+          </>
+        ) : (
+          /* Minimal resilient fallback when a room has no depth planes */
+          <div className="absolute inset-0 w-full h-full">
+            <img
+              src={stage >= maxStage ? stabilizedImageUrl : alertImageUrl}
+              alt={visualConfig.altText}
+              className="absolute inset-0 w-full h-full object-cover"
+              draggable={false}
+            />
+            <HotspotButtonList
+              hotspots={hotspots}
+              itemsById={itemsById}
+              openContainerSet={openContainerSet}
+              getStatus={getStatus}
+              onHotspotClick={onHotspotClick}
+              hoveredId={hoveredId}
+              setHoveredId={setHoveredId}
+              highlightedHotspotId={highlightedHotspotId}
+              scannerActive={scannerActive}
+              zoomOrigin={zoomOrigin}
+              prefersReducedMotion={prefersReducedMotion}
+              stageRef={stageRef}
+            />
           </div>
         )}
-
-        {/* Dynamic Status Beacons */}
-        {visualConfig.beacons.map((beacon, idx) => {
-          const isResolved = stage >= beacon.resolveAtStage;
-          const resolvedClass = beacon.resolvedClass ?? 'bg-emerald-400/40';
-          const alertBase = beacon.alertClass ?? 'bg-rose-500/45';
-          const alertAnim =
-            !isResolved && beacon.pulseOnAlert !== false && !prefersReducedMotion
-              ? 'animate-pulse'
-              : '';
-          return (
-            <div
-              key={idx}
-              style={{ left: beacon.left, top: beacon.top }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 ${beacon.sizeClass} rounded-full blur-xl pointer-events-none transition-colors duration-1000 ${
-                isResolved ? resolvedClass : `${alertBase} ${alertAnim}`
-              }`}
-            />
-          );
-        })}
 
         {/* Live Stabilization Pulse Wave when returning to room after solving */}
         <AnimatePresence>
@@ -423,7 +1352,7 @@ export default function SceneStage25D({
               animate={{ opacity: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 1.05, ease: 'easeOut' }}
-              className="absolute inset-0 pointer-events-none z-20 overflow-hidden"
+              className="absolute inset-0 pointer-events-none z-[35] overflow-hidden"
             >
               <motion.div
                 initial={{ scale: 0.25, opacity: 0.9 }}
@@ -447,78 +1376,12 @@ export default function SceneStage25D({
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Invisible-at-rest Point & Click Interactive Zones */}
-        {hotspots.map((hotspot) => {
-          const status = getStatus(hotspot);
-          const itemDef =
-            hotspot.kind === 'item' && hotspot.itemId
-              ? itemsById.get(hotspot.itemId)
-              : undefined;
-          // Physical items removed from the room no longer leave a ghost hitbox in the scene
-          if (status === 'collected' && itemDef?.emptyPatch) {
-            return null;
-          }
-
-          const tone = getZoneTone(status);
-          const isHighlighted = highlightedHotspotId === hotspot.id;
-          const isHovered = hoveredId === hotspot.id;
-          const isExitReady =
-            hotspot.kind === 'exit' && status === 'active-objective';
-          const isScanTarget =
-            scannerActive &&
-            status !== 'completed' &&
-            status !== 'collected' &&
-            status !== 'locked';
-          const showLabel =
-            !zoomOrigin &&
-            (isHovered || isHighlighted || isScanTarget || isExitReady);
-
-          return (
-            <button
-              key={hotspot.id}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onHotspotClick(hotspot, e.currentTarget.getBoundingClientRect());
-              }}
-              onMouseEnter={() => setHoveredId(hotspot.id)}
-              onMouseLeave={() => setHoveredId(null)}
-              onFocus={() => setHoveredId(hotspot.id)}
-              onBlur={() => setHoveredId(null)}
-              aria-label={`${hotspot.label}${tone.subText ? ` (${tone.subText})` : ''}`}
-              style={{
-                left: `${hotspot.x}%`,
-                top: `${hotspot.y}%`,
-                width: `${hotspot.width ?? 10}%`,
-                height: `${hotspot.height ?? 12}%`,
-              }}
-              className={`group absolute -translate-x-1/2 -translate-y-1/2 rounded-2xl cursor-pointer transition-all duration-200 focus:outline-none ${
-                isHovered
-                  ? `z-30 ${tone.glow}`
-                  : isHighlighted || isScanTarget
-                  ? `z-25 ${tone.scannerRing} ${prefersReducedMotion ? '' : 'animate-pulse'}`
-                  : isExitReady
-                  ? 'z-20 ring-1 ring-emerald-400/60 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.18)_0%,transparent_72%)]'
-                  : 'z-10 bg-transparent'
-              }`}
-            >
-              {/* Subtle Floating Label Pill (only on hover/focus, scan, ping, or open exit) */}
-              {showLabel && (
-                <HotspotLabelPill
-                  hotspot={hotspot}
-                  stageRef={stageRef}
-                  pillClassName={tone.pill}
-                  subText={tone.subText}
-                />
-              )}
-            </button>
-          );
-        })}
       </motion.div>
 
-      {/* Subtle Inner Frame Edge */}
-      <div className="absolute inset-0 rounded-2xl sm:rounded-3xl ring-1 ring-inset ring-white/10 pointer-events-none" />
+      {/* Subtle Inner Frame Edge (only in non-fullscreen fallback mode) */}
+      {!fullScreen && (
+        <div className="absolute inset-0 rounded-2xl sm:rounded-3xl ring-1 ring-inset ring-white/10 pointer-events-none z-[38]" />
+      )}
 
       {/* Diegetic Overlay Slot (Companion, HUD controls) */}
       {overlay && !zoomOrigin && (
@@ -526,6 +1389,57 @@ export default function SceneStage25D({
           {overlay}
         </div>
       )}
+    </div>
+  );
+
+  if (!fullScreen) {
+    return stageContent;
+  }
+
+  const needsAmbientCanvas =
+    viewportLayout.horizontalMargin > 0 || viewportLayout.verticalMargin > 0;
+
+  return (
+    <div
+      onClick={() => onStageBackdropClick?.()}
+      className={`fixed inset-0 w-screen h-[100dvh] overflow-hidden bg-slate-950 flex justify-center select-none ${
+        viewportLayout.verticalAlign === 'bottom' ? 'items-end' : 'items-center'
+      }`}
+    >
+      {/* Subtle Deep Ambient Canvas (only mounted on tall/extreme-ultrawide viewports where margins exist) */}
+      {needsAmbientCanvas && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none overflow-hidden z-0"
+        >
+          <img
+            src={alertImageUrl}
+            alt=""
+            draggable={false}
+            decoding="async"
+            fetchPriority="low"
+            className="absolute inset-0 w-full h-full object-cover object-center scale-105 blur-xl brightness-[0.26] saturate-[1.05]"
+          />
+          {globalCrossfadeOpacity > 0 && (
+            <div
+              style={{ opacity: globalCrossfadeOpacity }}
+              className="absolute inset-0 w-full h-full transition-opacity duration-1000 ease-out"
+            >
+              <img
+                src={stabilizedImageUrl}
+                alt=""
+                draggable={false}
+                decoding="async"
+                fetchPriority="low"
+                className="absolute inset-0 w-full h-full object-cover object-center scale-105 blur-xl brightness-[0.28] saturate-[1.05]"
+              />
+            </div>
+          )}
+          <div className="absolute inset-0 bg-slate-950/45" />
+        </div>
+      )}
+
+      {stageContent}
     </div>
   );
 }

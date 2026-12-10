@@ -1,4 +1,4 @@
-import React, { Fragment, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
@@ -6,24 +6,27 @@ import {
   KeyRound,
   FileText,
   Compass,
-  X,
 } from 'lucide-react';
-import type { InventoryItem } from '../types';
-import TechTerm from '../../components/TechTerm';
+import type { InventoryItem, PlayableLevel } from '../types';
 import { soundManager } from '../../utils/soundManager';
-import { MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION, SPRING_SNAPPY } from '../../utils/motion';
+import { SPRING_SNAPPY } from '../../utils/motion';
 import { computeViewportClampedTooltip } from '../utils/tooltipPosition';
+import {
+  resolveInventoryItemStatus,
+  type InventoryItemLifecycleStatus,
+} from '../utils/stationItemUsage';
+import ItemInspectionShowcase from './ItemInspectionShowcase';
 
 interface SlotPortalTooltipProps {
   item: InventoryItem | null;
-  isCollected: boolean;
+  status: InventoryItemLifecycleStatus;
   slotButtonRefs: React.RefObject<Record<string, HTMLButtonElement | null>>;
   preferredPlacement?: 'top' | 'bottom';
 }
 
 function SlotPortalTooltip({
   item,
-  isCollected,
+  status,
   slotButtonRefs,
   preferredPlacement = 'top',
 }: SlotPortalTooltipProps) {
@@ -69,15 +72,29 @@ function SlotPortalTooltip({
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, { capture: true });
     };
-  }, [item, isCollected, slotButtonRefs, preferredPlacement]);
+  }, [item, status, slotButtonRefs, preferredPlacement]);
 
   if (typeof document === 'undefined') return null;
+
+  const isCollected = status !== 'uncollected';
+  const isKeyReady = status === 'key-ready';
+  const isClueActive = status === 'clue-active';
+
+  const kickerLabel = isKeyReady
+    ? 'Objet clé · Prêt'
+    : isClueActive
+    ? 'Utile pour ce poste'
+    : item?.kind === 'key'
+    ? 'Objet clé'
+    : item?.kind === 'lore'
+    ? 'Archive'
+    : 'Indice technique';
 
   return createPortal(
     <AnimatePresence>
       {item && (
         <motion.div
-          key={`${item.id}-${isCollected ? 'found' : 'clue'}`}
+          key={`${item.id}-${status}`}
           ref={tooltipRef}
           role="tooltip"
           initial={{ opacity: 0, y: 4, scale: 0.96 }}
@@ -92,9 +109,11 @@ function SlotPortalTooltip({
           }}
           className={`pointer-events-none w-56 max-w-[calc(100vw-1.5rem)] px-3 py-2 rounded-xl bg-slate-950/95 backdrop-blur-md border shadow-2xl text-left ${
             isCollected
-              ? item.kind === 'key'
+              ? isKeyReady
                 ? 'border-amber-400/45'
-                : 'border-cyan-400/40'
+                : isClueActive
+                ? 'border-cyan-300/60'
+                : 'border-white/15'
               : 'border-amber-400/40'
           }`}
         >
@@ -102,14 +121,14 @@ function SlotPortalTooltip({
             <>
               <span
                 className={`block text-[9.5px] font-mono uppercase tracking-[0.14em] mb-0.5 ${
-                  item.kind === 'key' ? 'text-amber-300/95' : 'text-cyan-300/95'
+                  isKeyReady
+                    ? 'text-amber-300/95'
+                    : isClueActive
+                    ? 'text-cyan-200'
+                    : 'text-slate-400'
                 }`}
               >
-                {item.kind === 'key'
-                  ? 'Objet Clé · Cliquer'
-                  : item.kind === 'lore'
-                  ? 'Archive · Cliquer'
-                  : 'Indice · Cliquer'}
+                {kickerLabel}
               </span>
               <span className="block text-xs font-semibold text-white leading-snug">
                 {item.name}
@@ -135,16 +154,26 @@ function SlotPortalTooltip({
 interface InventoryDockProps {
   items: InventoryItem[];
   collectedItems: string[];
+  /** IDs des objets clés déjà utilisés pour déverrouiller un poste */
+  usedItemIds?: string[];
+  /** Niveau actif dans la salle pour distinguer indices actifs vs exploités */
+  currentLevel?: PlayableLevel;
+  /** True lorsque la salle est entièrement stabilisée */
+  roomCompleted?: boolean;
   /** Items actuellement en vol vers le HUD (gardent leur silhouette jusqu'à l'atterrissage) */
   inFlightItemIds?: string[];
   /** ID de l'item qui vient tout juste d'atterrir (déclenche le rebond + halo) */
   justLandedId?: string | null;
   scannerActive: boolean;
+  /** Coût en points du prochain scan (0 pour le 1er scan gratuit par salle, 15 ensuite) */
+  scannerCostPoints?: number;
+  /** True uniquement lorsque le prochain scan est le 1er scan gratuit offert dans la salle */
+  isFirstFreeScan?: boolean;
   onTriggerScanner: () => void;
   newlyCollectedId?: string | null;
   onInspectCollected?: (itemId: string) => void;
-  externalInspectItemId?: string | null;
-  onClearExternalInspect?: () => void;
+  /** Ouvre la modale unifiée d'inspection flottante côté parent */
+  onInspectItem?: (item: InventoryItem) => void;
   /** Permet au parent de récupérer la position exacte d'un slot pour l'animation d'envol */
   slotRefsMap?: React.RefObject<Record<string, HTMLButtonElement | null>>;
   tooltipPlacement?: 'top' | 'bottom';
@@ -153,19 +182,23 @@ interface InventoryDockProps {
 export default function InventoryDock({
   items,
   collectedItems,
+  usedItemIds = [],
+  currentLevel = 1,
+  roomCompleted = false,
   inFlightItemIds = [],
   justLandedId = null,
   scannerActive,
+  scannerCostPoints = 0,
+  isFirstFreeScan = false,
   onTriggerScanner,
   newlyCollectedId = null,
   onInspectCollected,
-  externalInspectItemId = null,
-  onClearExternalInspect,
+  onInspectItem,
   slotRefsMap,
   tooltipPlacement = 'top',
 }: InventoryDockProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
-  const [inspectedItem, setInspectedItem] = useState<InventoryItem | null>(null);
+  const [localInspectedItem, setLocalInspectedItem] = useState<InventoryItem | null>(null);
   const [hoveredSlotId, setHoveredSlotId] = useState<string | null>(null);
   const [pinnedClueId, setPinnedClueId] = useState<string | null>(null);
   const dockRef = useRef<HTMLDivElement>(null);
@@ -179,28 +212,15 @@ export default function InventoryDock({
     ? collectedItems.includes(activeTooltipItem.id) &&
       !inFlightItemIds.includes(activeTooltipItem.id)
     : false;
-
-  useEffect(() => {
-    if (!externalInspectItemId) return;
-    const target = items.find((i) => i.id === externalInspectItemId);
-    if (target) {
-      setPinnedClueId(null);
-      setInspectedItem(target);
-      onInspectCollected?.(target.id);
-    }
-    onClearExternalInspect?.();
-  }, [externalInspectItemId, items, onInspectCollected, onClearExternalInspect]);
-
-  useEffect(() => {
-    if (!inspectedItem) return;
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setInspectedItem(null);
-      }
-    };
-    document.addEventListener('keydown', handleEsc);
-    return () => document.removeEventListener('keydown', handleEsc);
-  }, [inspectedItem]);
+  const activeTooltipStatus: InventoryItemLifecycleStatus = activeTooltipItem
+    ? resolveInventoryItemStatus({
+        item: activeTooltipItem,
+        isCollected: activeTooltipCollected,
+        usedItemIds,
+        currentLevel,
+        roomCompleted,
+      })
+    : 'uncollected';
 
   useEffect(() => {
     if (!pinnedClueId) return;
@@ -236,14 +256,25 @@ export default function InventoryDock({
         onClick={(e) => e.stopPropagation()}
         role="region"
         aria-label={`Inventaire d'exploration (${collectedItems.length} sur ${items.length}) et scanner`}
-        className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-slate-950/84 backdrop-blur-md border border-white/14 shadow-[0_14px_38px_rgba(0,0,0,0.75)] max-w-full"
+        className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-2xl bg-slate-950/60 backdrop-blur-xl border border-white/[0.11] shadow-[0_12px_36px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.08)] max-w-full"
       >
         <div className="flex items-center gap-1.5">
           {items.map((item) => {
             const isInFlight = inFlightItemIds.includes(item.id);
             const isCollected = collectedItems.includes(item.id) && !isInFlight;
+            const status = resolveInventoryItemStatus({
+              item,
+              isCollected,
+              usedItemIds,
+              currentLevel,
+              roomCompleted,
+            });
+            const isUsedOrResolved =
+              status === 'key-used' || status === 'clue-resolved';
+            const isClueActive = status === 'clue-active';
             const isJustLanded = justLandedId === item.id;
-            const isNew = newlyCollectedId === item.id && isCollected;
+            const isNew =
+              newlyCollectedId === item.id && isCollected && !isUsedOrResolved;
             const isKey = item.kind === 'key';
             const ItemIcon =
               item.kind === 'key'
@@ -280,24 +311,38 @@ export default function InventoryDock({
                   soundManager.playClick();
                   if (isCollected) {
                     setPinnedClueId(null);
-                    setInspectedItem(item);
+                    setHoveredSlotId(null);
                     onInspectCollected?.(item.id);
+                    if (onInspectItem) {
+                      onInspectItem(item);
+                    } else {
+                      setLocalInspectedItem(item);
+                    }
                   } else {
                     setPinnedClueId((prev) =>
                       prev === item.id ? null : item.id
                     );
                   }
                 }}
+                data-item-status={status}
                 aria-label={
                   isCollected
-                    ? item.name
+                    ? status === 'key-used'
+                      ? `${item.name} (Accès déverrouillé)`
+                      : status === 'clue-active'
+                      ? `${item.name} (Utile pour l'étape en cours)`
+                      : status === 'clue-resolved'
+                      ? `${item.name} (Exploité)`
+                      : item.name
                     : `Objet à chercher : ${item.searchClue}`
                 }
                 className={`group relative w-11 h-11 sm:w-12 sm:h-12 rounded-xl border flex items-center justify-center transition-all duration-200 cursor-pointer shrink-0 overflow-visible ${
                   isCollected
-                    ? isKey
-                      ? 'bg-gradient-to-b from-amber-400/18 to-amber-950/35 hover:from-amber-400/28 hover:to-amber-900/40 border-amber-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_4px_14px_rgba(251,191,36,0.18)]'
-                      : 'bg-gradient-to-b from-cyan-400/14 to-slate-900/60 hover:from-cyan-400/24 hover:to-slate-800/70 border-cyan-300/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_4px_14px_rgba(34,211,238,0.14)]'
+                    ? status === 'key-ready'
+                      ? 'bg-gradient-to-b from-amber-400/18 to-amber-950/35 hover:from-amber-400/28 hover:to-amber-900/40 border-amber-400/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_4px_14px_rgba(251,191,36,0.18)]'
+                      : isClueActive
+                      ? 'bg-gradient-to-b from-cyan-400/20 to-slate-900/60 hover:from-cyan-400/30 hover:to-slate-800/70 border-cyan-300/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_0_16px_rgba(34,211,238,0.2)]'
+                      : 'bg-gradient-to-b from-white/[0.08] to-slate-900/65 hover:from-white/[0.14] hover:to-slate-800/75 border-white/[0.16] hover:border-cyan-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_14px_rgba(0,0,0,0.3)]'
                     : 'bg-white/[0.025] hover:bg-white/[0.07] border-dashed border-white/15 hover:border-amber-400/45'
                 }`}
               >
@@ -377,137 +422,93 @@ export default function InventoryDock({
 
         <SlotPortalTooltip
           item={activeTooltipItem}
-          isCollected={activeTooltipCollected}
+          status={activeTooltipStatus}
           slotButtonRefs={localSlotButtonRefs}
           preferredPlacement={tooltipPlacement}
         />
 
         <span className="w-px h-6 bg-white/12 mx-0.5 shrink-0" aria-hidden="true" />
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            soundManager.playInspect();
-            onTriggerScanner();
-          }}
-          title="Surligner brièvement les zones interactives"
-          aria-label="Scanner la salle"
-          className={`h-11 sm:h-12 px-3 rounded-xl border font-mono text-[11px] font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
-            scannerActive
-              ? 'bg-cyan-500 text-slate-950 border-cyan-300'
-              : 'bg-white/[0.05] hover:bg-white/[0.11] text-cyan-300/95 border-white/12'
-          }`}
-        >
-          <ScanSearch className="w-4 h-4" />
-          <span className="hidden xs:inline sm:inline">
-            {scannerActive ? 'Scan…' : 'Scanner'}
-          </span>
-        </button>
+        {(() => {
+          const remainingClues = items.filter(
+            (it) => !collectedItems.includes(it.id) || inFlightItemIds.includes(it.id)
+          ).length;
+          const isPaidScan = scannerCostPoints > 0;
+          const clueSuffix =
+            remainingClues > 0
+              ? ` — ${remainingClues} indice${remainingClues > 1 ? 's' : ''} à repérer`
+              : ' — Surligner les zones interactives';
+          const costSuffix = isPaidScan
+            ? ` · -${scannerCostPoints} pts`
+            : isFirstFreeScan
+            ? ' · 1er scan gratuit'
+            : ' · Gratuit';
+
+          return (
+            <button
+              type="button"
+              disabled={scannerActive}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (scannerActive) return;
+                onTriggerScanner();
+              }}
+              data-testid="room-scanner-btn"
+              data-scanner-cost={scannerCostPoints}
+              title={`Scanner la salle (touche S)${costSuffix}${clueSuffix}`}
+              aria-label={
+                isPaidScan
+                  ? `Scanner la salle (coût ${scannerCostPoints} points${
+                      remainingClues > 0
+                        ? `, ${remainingClues} indice${remainingClues > 1 ? 's' : ''} restant${remainingClues > 1 ? 's' : ''}`
+                        : ''
+                    })`
+                  : isFirstFreeScan
+                  ? `Scanner la salle (1er scan gratuit, ${remainingClues} indice${remainingClues > 1 ? 's' : ''} restant${remainingClues > 1 ? 's' : ''})`
+                  : 'Scanner la salle (gratuit)'
+              }
+              className={`relative h-11 sm:h-12 px-3 rounded-xl border font-mono text-[11px] font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors shrink-0 whitespace-nowrap ${
+                scannerActive
+                  ? 'bg-cyan-500 text-slate-950 border-cyan-300 cursor-default'
+                  : isPaidScan
+                  ? 'bg-white/[0.05] hover:bg-white/[0.11] text-cyan-200 border-amber-400/25 hover:border-amber-300/45 cursor-pointer'
+                  : remainingClues > 0
+                  ? 'bg-white/[0.06] hover:bg-white/[0.12] text-cyan-200 border-cyan-400/25 shadow-[0_0_16px_rgba(34,211,238,0.12)] cursor-pointer'
+                  : 'bg-white/[0.05] hover:bg-white/[0.11] text-cyan-300/95 border-white/12 cursor-pointer'
+              }`}
+            >
+              <ScanSearch className="w-4 h-4 shrink-0" />
+              <span className="hidden xs:inline sm:inline">
+                {scannerActive ? 'Scan…' : 'Scanner'}
+              </span>
+              {!scannerActive && isPaidScan ? (
+                <span
+                  aria-hidden="true"
+                  className="text-[10px] font-mono tabular-nums text-amber-300/95"
+                >
+                  · -{scannerCostPoints} pts
+                </span>
+              ) : remainingClues > 0 && !scannerActive ? (
+                <span
+                  aria-hidden="true"
+                  className="text-[10px] font-mono tabular-nums text-amber-300/95"
+                >
+                  · {remainingClues}
+                </span>
+              ) : null}
+            </button>
+          );
+        })()}
       </div>
 
-      {/* Clean Single-Surface Item Inspection Modal with Illustrated Object Showcase */}
-      <AnimatePresence>
-        {inspectedItem && (
-          <motion.div
-            {...MODAL_BACKDROP_MOTION}
-            onClick={() => setInspectedItem(null)}
-            role="dialog"
-            aria-modal="true"
-            aria-label={inspectedItem.name}
-            className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
-          >
-            <motion.div
-              {...MODAL_PANEL_MOTION}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-slate-950/95 border border-white/12 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
-            >
-              <div className="flex items-start gap-4">
-                {inspectedItem.spriteUrl && (
-                  <div
-                    className={`w-20 h-20 rounded-2xl shrink-0 border flex items-center justify-center p-2 ${
-                      inspectedItem.kind === 'key'
-                        ? 'bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.22)_0%,rgba(15,23,42,0.85)_75%)] border-amber-400/35'
-                        : 'bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.2)_0%,rgba(15,23,42,0.85)_75%)] border-cyan-400/30'
-                    }`}
-                  >
-                    <img
-                      src={inspectedItem.spriteUrl}
-                      alt={inspectedItem.name}
-                      draggable={false}
-                      className="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]"
-                    />
-                  </div>
-                )}
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={`text-[10px] font-mono uppercase tracking-[0.16em] ${
-                        inspectedItem.kind === 'key'
-                          ? 'text-amber-300/95'
-                          : 'text-cyan-300/90'
-                      }`}
-                    >
-                      {inspectedItem.kind === 'key'
-                        ? 'Objet Clé'
-                        : inspectedItem.kind === 'clue'
-                        ? 'Indice Technique'
-                        : 'Archive Bassin'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setInspectedItem(null)}
-                      aria-label="Fermer"
-                      className="p-1 -mt-1 -mr-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <h3 className="text-lg font-bold text-white mt-0.5 leading-snug">
-                    {inspectedItem.name}
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    {inspectedItem.summary}
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-sm text-slate-200 leading-relaxed">
-                {inspectedItem.detail}
-              </p>
-
-              {inspectedItem.hintTip && (
-                <p className="border-l-2 border-amber-400/60 pl-3 text-xs text-amber-200/90 leading-relaxed">
-                  {inspectedItem.hintTip}
-                </p>
-              )}
-
-              {inspectedItem.glossaryTerms && inspectedItem.glossaryTerms.length > 0 && (
-                <div className="pt-3.5 border-t border-white/[0.08] flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-slate-400 mr-1">
-                    Glossaire :
-                  </span>
-                  {inspectedItem.glossaryTerms.map((term, i) => (
-                    <Fragment key={term}>
-                      {i > 0 && <span className="text-slate-600">·</span>}
-                      <TechTerm term={term} />
-                    </Fragment>
-                  ))}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setInspectedItem(null)}
-                className="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-colors"
-              >
-                Fermer
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Standalone fallback showcase if parent does not supply onInspectItem */}
+      {!onInspectItem && (
+        <ItemInspectionShowcase
+          item={localInspectedItem}
+          mode="inspect"
+          onClose={() => setLocalInspectedItem(null)}
+        />
+      )}
     </>
   );
 }

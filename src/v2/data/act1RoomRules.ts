@@ -60,7 +60,7 @@ export function getAct1RoomGuideMessage(state: Act1RoomState): {
       return {
         emotion: 'alert',
         message:
-          "Commencez par inspecter le bureau à gauche : récupérez le badge d'accès posé à côté de la tablette pour déverrouiller le premier relevé.",
+          "Commencez par fouiller le bureau à gauche : ouvrez le tiroir pour récupérer le badge d'accès de Clara et déverrouiller la tablette.",
       };
     }
     return {

@@ -175,7 +175,7 @@ export default function Outro({ elapsedSeconds, score, waterSaved, mistakeCount 
       {/* Full-Bleed Restored Eco-City Victory Backdrop */}
       <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
         <img
-          src="/chapters/outro.jpg"
+          src="/chapters/outro.webp"
           alt=""
           aria-hidden="true"
           className="w-full h-full object-cover object-center"

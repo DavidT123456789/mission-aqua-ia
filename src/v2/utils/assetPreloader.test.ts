@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ROOM_CONFIGS } from '../data/roomRegistry';
+import { ACT1_TO_ACT2_CINEMATIC, PROLOGUE_CINEMATIC } from '../data/act1Data';
+import { ACT2A_TO_2B_CINEMATIC } from '../data/act2CoreData';
+import { ACT2_TO_3_CINEMATIC } from '../data/act2GovData';
+import {
+  computePoolEvictions,
+  getCinematicAssetUrls,
+  getRoomAssetUrls,
+  getRoomPreloadPlan,
+  getStagedRoomPreloadPlan,
+  resolvePreloadBudget,
+} from './assetPreloader';
+
+const CINEMATICS = {
+  'act1-to-2': ACT1_TO_ACT2_CINEMATIC,
+  'act2a-to-2b': ACT2A_TO_2B_CINEMATIC,
+  'act2-to-3': ACT2_TO_3_CINEMATIC,
+};
+
+test('getRoomAssetUrls includes all far/mid/near planes and item sprites without duplicates', () => {
+  const salle2Urls = getRoomAssetUrls(ROOM_CONFIGS.salle2);
+  assert.equal(new Set(salle2Urls).size, salle2Urls.length);
+
+  assert.ok(salle2Urls.includes('/v2/rooms/salle2/far-alert.webp'));
+  assert.ok(salle2Urls.includes('/v2/rooms/salle2/far-stabilized.webp'));
+  assert.ok(salle2Urls.includes('/v2/rooms/salle2/mid-alert.webp'));
+  assert.ok(salle2Urls.includes('/v2/rooms/salle2/mid-stabilized.webp'));
+  assert.ok(salle2Urls.includes('/v2/rooms/salle2/near-alert.webp'));
+  assert.ok(salle2Urls.includes('/v2/rooms/salle2/near-stabilized.webp'));
+  assert.ok(salle2Urls.includes('/v2/rooms/salle2/prop-dossier-climat.webp'));
+  assert.ok(salle2Urls.includes('/v2/items/dossier-climat.webp'));
+});
+
+test('getRoomAssetUrls phase filtering isolates alert vs stabilized planes cleanly', () => {
+  const alertOnly = getRoomAssetUrls(ROOM_CONFIGS.salle1, 'alert');
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/far-alert.webp'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/mid-alert.webp'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/near-alert.webp?v=2'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-front.webp?v=3'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/drawer-desk-open.webp?v=2'));
+  assert.ok(alertOnly.includes('/v2/rooms/salle1/prop-badge-clara.webp'));
+  assert.ok(alertOnly.includes('/v2/items/badge-clara.webp'));
+  assert.ok(!alertOnly.includes('/v2/rooms/salle1/far-stabilized.webp'));
+  assert.ok(!alertOnly.includes('/v2/rooms/salle1/near-stabilized.webp?v=2'));
+
+  const stabOnly = getRoomAssetUrls(ROOM_CONFIGS.salle2, 'stabilized');
+  assert.ok(stabOnly.includes('/v2/rooms/salle2/far-stabilized.webp'));
+  assert.ok(stabOnly.includes('/v2/rooms/salle2/prop-dossier-climat-stabilized.webp'));
+  assert.ok(!stabOnly.includes('/v2/rooms/salle2/far-alert.webp'));
+});
+
+test('getStagedRoomPreloadPlan prioritizes visible phase and bounds speculative next-room load to alert phase only', () => {
+  const plan = getStagedRoomPreloadPlan('salle1', ROOM_CONFIGS, CINEMATICS);
+
+  // Critical: current room alert planes + props + sprites
+  assert.ok(plan.critical.includes('/v2/rooms/salle1/far-alert.webp'));
+  assert.ok(plan.critical.includes('/v2/rooms/salle1/near-alert.webp?v=2'));
+  assert.ok(!plan.critical.includes('/v2/rooms/salle1/far-stabilized.webp'));
+
+  // Deferred: current room stabilized planes
+  assert.ok(plan.deferred.includes('/v2/rooms/salle1/far-stabilized.webp'));
+  assert.ok(plan.deferred.includes('/v2/rooms/salle1/near-stabilized.webp?v=2'));
+
+  // Next: next cinematic + HYDRA portrait + next room alert planes ONLY (never next room stabilized!)
+  assert.ok(plan.next.includes('/v2/cinematics/act1-to-2-1.webp'));
+  assert.ok(plan.next.includes('/v2/characters/hydra-hostile.webp'));
+  assert.ok(plan.next.includes('/v2/rooms/salle2/far-alert.webp'));
+  assert.ok(plan.next.includes('/v2/rooms/salle2/prop-journal-baie.webp'));
+  assert.ok(!plan.next.includes('/v2/rooms/salle2/far-stabilized.webp'));
+  assert.ok(!plan.next.includes('/v2/rooms/salle2/mid-stabilized.webp'));
+
+  // Visiting a completed room prefers stabilized planes in critical
+  const visitPlan = getStagedRoomPreloadPlan('salle2', ROOM_CONFIGS, CINEMATICS, {
+    preferStabilized: true,
+  });
+  assert.ok(visitPlan.critical.includes('/v2/rooms/salle2/far-stabilized.webp'));
+  assert.ok(!visitPlan.critical.includes('/v2/rooms/salle2/far-alert.webp'));
+});
+
+test('getCinematicAssetUrls includes speaker portraits automatically', () => {
+  const prologueAssets = getCinematicAssetUrls(PROLOGUE_CINEMATIC);
+  assert.ok(prologueAssets.includes('/v2/cinematics/prologue-1.webp'));
+  assert.ok(prologueAssets.includes('/v2/characters/hydra-hostile.webp'));
+
+  const act2To3Assets = getCinematicAssetUrls(ACT2_TO_3_CINEMATIC);
+  assert.ok(act2To3Assets.includes('/v2/characters/hydra-synced.webp'));
+});
+
+test('getRoomPreloadPlan remains backward compatible and salle4 has no next preload', () => {
+  const plan1 = getRoomPreloadPlan('salle1', ROOM_CONFIGS, CINEMATICS);
+  assert.ok(plan1.eager.includes('/v2/rooms/salle1/near-stabilized.webp?v=2'));
+  assert.ok(plan1.background.includes('/v2/cinematics/act1-to-2-1.webp'));
+  assert.ok(plan1.background.includes('/v2/rooms/salle2/far-alert.webp'));
+
+  const plan4 = getRoomPreloadPlan('salle4', ROOM_CONFIGS, CINEMATICS);
+  assert.equal(plan4.background.length, 0);
+
+  const allCinematicUrls = [
+    ...PROLOGUE_CINEMATIC,
+    ...ACT1_TO_ACT2_CINEMATIC,
+    ...ACT2A_TO_2B_CINEMATIC,
+    ...ACT2_TO_3_CINEMATIC,
+  ].map((s) => s.imageUrl);
+
+  for (const url of allCinematicUrls) {
+    assert.ok(url.endsWith('.webp'), `Expected WebP cinematic URL, got ${url}`);
+    assert.ok(!url.includes('salle3-alert.jpg'), 'Legacy flat salle3-alert.jpg must not be referenced');
+  }
+});
+
+test('computePoolEvictions strictly caps decoded cache and protects pinned active URLs', () => {
+  const pinned = new Set(['a', 'b']);
+  const { nextOrder, evicted } = computePoolEvictions(['a', 'c', 'b', 'd'], 'e', 3, pinned);
+
+  // 'c' and 'd' are evicted (oldest non-pinned) to fit maxEntries=3 while keeping pinned 'a','b' and new 'e'
+  assert.deepEqual(evicted, ['c', 'd']);
+  assert.deepEqual(nextOrder, ['a', 'b', 'e']);
+
+  // Touching an existing entry moves it to most recent without evicting
+  const touched = computePoolEvictions(['x', 'y', 'z'], 'x', 3);
+  assert.deepEqual(touched.evicted, []);
+  assert.deepEqual(touched.nextOrder, ['y', 'z', 'x']);
+});
+
+test('resolvePreloadBudget reduces pool and disables idle prefetch on Save-Data or slow networks', () => {
+  const normal = resolvePreloadBudget({ saveData: false, effectiveType: '4g', deviceMemory: 8 });
+  assert.equal(normal.allowIdlePrefetch, true);
+  assert.equal(normal.maxDecodedImages, 20);
+
+  const saveData = resolvePreloadBudget({ saveData: true, effectiveType: '4g', deviceMemory: 8 });
+  assert.equal(saveData.allowIdlePrefetch, false);
+  assert.ok(saveData.maxDecodedImages < normal.maxDecodedImages);
+
+  const lowMem = resolvePreloadBudget({ deviceMemory: 2 });
+  assert.ok(lowMem.maxDecodedImages < normal.maxDecodedImages);
+});

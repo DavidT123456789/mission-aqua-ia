@@ -30,6 +30,7 @@ const KNOWN_API_PATHS = new Set(['/api/dev-auth', '/api/evaluate', '/api/generat
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
   const PORT = Number(process.env.PORT) || 3000;
   let activeGeminiRequests = 0;
   const devAuthFailureTimestamps: number[] = [];
@@ -47,13 +48,31 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
 
     const origin = req.headers.origin;
-    const host = req.headers.host;
     if (typeof origin === 'string') {
-      if (typeof host !== 'string') {
-        return res.status(403).json({ error: 'Origine non autorisée.' });
+      const secFetchSite = req.headers['sec-fetch-site'];
+      const allowedHosts = new Set<string>();
+      if (typeof req.headers.host === 'string' && req.headers.host.trim()) {
+        allowedHosts.add(req.headers.host.trim().toLowerCase());
       }
+      const forwardedHost = req.headers['x-forwarded-host'];
+      if (typeof forwardedHost === 'string' && forwardedHost.trim()) {
+        for (const h of forwardedHost.split(',')) {
+          const trimmed = h.trim().toLowerCase();
+          if (trimmed) allowedHosts.add(trimmed);
+        }
+      }
+      if (process.env.APP_URL) {
+        try {
+          allowedHosts.add(new URL(process.env.APP_URL).host.toLowerCase());
+        } catch {
+          // ignore malformed APP_URL
+        }
+      }
+
       try {
-        if (new URL(origin).host !== host) {
+        const originHost = new URL(origin).host.toLowerCase();
+        const isAllowed = allowedHosts.has(originHost) || secFetchSite === 'same-origin';
+        if (!isAllowed) {
           return res.status(403).json({ error: 'Origine non autorisée.' });
         }
       } catch {
@@ -75,7 +94,9 @@ async function startServer() {
 
   // API Routes
   app.post('/api/dev-auth', async (req, res) => {
-    const expectedPassword = process.env.DEV_PASSWORD?.trim() || 'dev123';
+    const rawDevPassword = process.env.DEV_PASSWORD?.trim();
+    const expectedPassword =
+      rawDevPassword && rawDevPassword !== 'MY_DEV_PASSWORD' ? rawDevPassword : 'dev123';
 
     const now = Date.now();
     while (devAuthFailureTimestamps.length > 0 && now - devAuthFailureTimestamps[0] > DEV_AUTH_WINDOW_MS) {
@@ -268,6 +289,16 @@ async function startServer() {
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'production') {
+    const devImageStaticOptions = {
+      setHeaders: (res: express.Response, filePath: string) => {
+        if (/\.(webp|png|jpe?g|svg)$/i.test(filePath)) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    };
+    app.use('/v2', express.static(path.join(process.cwd(), 'public', 'v2'), devImageStaticOptions));
+    app.use('/chapters', express.static(path.join(process.cwd(), 'public', 'chapters'), devImageStaticOptions));
+
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -275,8 +306,28 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          const normalized = filePath.replace(/\\/g, '/');
+          if (normalized.includes('/assets/')) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (
+            (normalized.includes('/v2/') || normalized.includes('/chapters/')) &&
+            /\.(webp|png|jpe?g|svg)$/i.test(normalized)
+          ) {
+            res.setHeader(
+              'Cache-Control',
+              'public, max-age=604800, stale-while-revalidate=86400'
+            );
+          } else if (normalized.endsWith('/index.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

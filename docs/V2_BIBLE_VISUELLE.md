@@ -12,6 +12,19 @@
 
 ---
 
+## 1 bis. Standard de Qualité & Compression des Assets (Règle Impérative)
+
+- **Niveau de référence** : tous les nouveaux assets haute définition intégrés au projet (salles, cinématiques, écrans clés) doivent rester au niveau de netteté et de piqué de la **page de présentation 2.5D** (`public/v2/title/hd-layer-*.webp`, résolution native **2805 × 1440 px**).
+- **Aucun redimensionnement destructif** : **ne jamais réduire la résolution native** des visuels propres fournis par l'auteur (pas de downscaling vers 1920 px ou 1344 px).
+- **Compression sans perte visible uniquement** :
+  - Privilégier le **WebP sans perte** (`-define webp:lossless=true`) lorsque le poids reste adapté au web, ou a minima un **WebP très haute fidélité sans perte visuelle** (`-quality 92` à `95`, `-define webp:alpha-quality=100`, `-define webp:sharp-yuv=true`, `-define webp:method=6`).
+  - Ne jamais appliquer de compression agressive susceptible de lisser les textures, créer des artefacts autour des contours ou ternir la transparence alpha.
+- **Préservation du piqué au rendu navigateur** :
+  - Sur les calques de parallaxe 2.5D (`ParallaxBackdrop25D`), appliquer la marge d'overscan par dimensions natives (`width` / `height` / `left` / `top`) et **non** par `transform: scale(...)`, afin d'éviter le flou de ré-échantillonnage GPU.
+  - Éviter les voiles sombres globaux sur le centre des illustrations (privilégier uniquement des dégradés localisés en haut/bas pour la lisibilité du texte).
+
+---
+
 ## 2. Architecture des 4 Salles (Plan V2 — Déployé)
 
 | Salle | Acte | Niveaux couverts | État initial | État final |

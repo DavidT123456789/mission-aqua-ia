@@ -22,6 +22,7 @@ class SoundManager {
   initialized: boolean = false;
   private lastClickAt: number = 0;
   private lastFeedbackAt: number = 0;
+  private lastHotspotHoverAt: number = 0;
   private ambienceNodes: {
     mode: RoomAmbienceMode;
     gain: GainNode;
@@ -228,6 +229,25 @@ class SoundManager {
   }
 
   /**
+   * Subtle, throttled point-and-click hotspot hover cue so interactive objects feel alive.
+   */
+  playHotspotHover() {
+    const now = this.getNowMs();
+    if (now - this.lastHotspotHoverAt < 140) return;
+    this.lastHotspotHoverAt = now;
+    if (!this.ensureReady(false)) return;
+    this.scheduleVoice({
+      freq: 880,
+      endFreq: 1180,
+      type: 'sine',
+      duration: 0.036,
+      vol: 0.022,
+      attack: 0.006,
+      filterFreq: 2400,
+    });
+  }
+
+  /**
    * Crisp, understated tactile UI click (suppressed automatically if a richer feedback sound just fired).
    */
   playClick() {
@@ -254,6 +274,36 @@ class SoundManager {
       duration: 0.026,
       vol: 0.07,
       attack: 0.002,
+    });
+  }
+
+  /**
+   * Muted double mechanical latch cue when clicking a locked door or puzzle station.
+   */
+  playLocked() {
+    this.markFeedback();
+    if (!this.ensureReady(true)) return;
+    this.scheduleVoice({
+      freq: 195,
+      endFreq: 150,
+      type: 'triangle',
+      delay: 0,
+      attack: 0.005,
+      duration: 0.075,
+      vol: 0.14,
+      filterFreq: 520,
+      filterEndFreq: 260,
+    });
+    this.scheduleVoice({
+      freq: 155,
+      endFreq: 120,
+      type: 'triangle',
+      delay: 0.08,
+      attack: 0.005,
+      duration: 0.095,
+      vol: 0.13,
+      filterFreq: 440,
+      filterEndFreq: 210,
     });
   }
 
@@ -561,6 +611,26 @@ class SoundManager {
   }
 
   /**
+   * Crisp magnetic slot-in click + bright confirmation ping when an item lands in the inventory dock.
+   */
+  playItemStow() {
+    this.markFeedback();
+    if (!this.ensureReady(true)) return;
+    this.scheduleVoice({
+      freq: 560,
+      endFreq: 310,
+      type: 'triangle',
+      delay: 0,
+      attack: 0.004,
+      duration: 0.04,
+      vol: 0.11,
+      filterFreq: 1600,
+    });
+    this.scheduleCrystalNote(783.99, 0.015, 0.15, 0.11, 0.18); // G5
+    this.scheduleCrystalNote(1046.5, 0.07, 0.22, 0.11, 0.22); // C6
+  }
+
+  /**
    * Hydraulic release + emerald chime when unlocking the blast door to the next act.
    */
   playDoorUnlock() {
@@ -580,6 +650,37 @@ class SoundManager {
     this.scheduleCrystalNote(523.25, 0.08, 0.22, 0.13, 0.18);
     this.scheduleCrystalNote(783.99, 0.18, 0.36, 0.15, 0.24);
     this.scheduleCrystalNote(1046.5, 0.28, 0.52, 0.16, 0.26);
+  }
+
+  /**
+   * Subtle metallic slide + latch click when opening or closing an interactive desk drawer.
+   */
+  playDrawerSlide(opening: boolean) {
+    this.markFeedback();
+    if (!this.ensureReady(true)) return;
+    // Soft metallic rail glide
+    this.scheduleVoice({
+      freq: opening ? 155 : 225,
+      endFreq: opening ? 235 : 130,
+      type: 'triangle',
+      delay: 0,
+      attack: 0.015,
+      duration: 0.16,
+      vol: 0.09,
+      filterFreq: opening ? 520 : 680,
+      filterEndFreq: opening ? 920 : 340,
+    });
+    // Crisp stop / latch click
+    this.scheduleVoice({
+      freq: opening ? 420 : 280,
+      endFreq: opening ? 240 : 150,
+      type: 'sine',
+      delay: opening ? 0.12 : 0.13,
+      attack: 0.004,
+      duration: 0.045,
+      vol: 0.1,
+      filterFreq: 1400,
+    });
   }
 
   private getAmbienceParams(mode: RoomAmbienceMode) {
@@ -713,14 +814,17 @@ class SoundManager {
     }
   }
 
-  stopAmbience() {
+  stopAmbience(fadeMs = 650) {
     this.pendingAmbienceMode = null;
     const nodes = this.ambienceNodes;
     this.ambienceNodes = null;
     if (!nodes || !this.ctx) return;
     try {
+      const safeFadeMs = Math.max(120, fadeMs);
+      const timeConstant = Math.max(0.05, safeFadeMs / 3400);
       const now = this.ctx.currentTime;
-      nodes.gain.gain.setTargetAtTime(0.0001, now, 0.15);
+      nodes.gain.gain.cancelScheduledValues(now);
+      nodes.gain.gain.setTargetAtTime(0.0001, now, timeConstant);
       setTimeout(() => {
         try {
           nodes.noiseSource.stop();
@@ -731,7 +835,7 @@ class SoundManager {
         } catch {
           /* ignore cleanup errors */
         }
-      }, 450);
+      }, safeFadeMs + 140);
     } catch {
       /* ignore */
     }

@@ -4,15 +4,19 @@ import type {
   NaiaPortraitEmotion,
   PlayableLevel,
   RoomAmbienceMode,
+  RoomDepthPlane,
   RoomHotspot,
   RoomId,
+  RoomInteractiveContainer,
   RoomState,
   StabilizationReport,
   StageVisualConfig,
 } from '../types';
 import {
   ACT1_HOTSPOTS,
+  ACT1_INTERACTIVE_CONTAINERS,
   ACT1_ITEMS,
+  ACT1_PARALLAX_PLANES,
   ACT1_STABILIZATION_REPORTS,
   ACT1_STAGE_VISUALS,
 } from './act1Data';
@@ -21,6 +25,7 @@ import {
   SALLE2_HOTSPOTS,
   SALLE2_HYDRA_MESSAGES,
   SALLE2_ITEMS,
+  SALLE2_PARALLAX_PLANES,
   SALLE2_STABILIZATION_REPORTS,
   SALLE2_STAGE_VISUALS,
   getSalle2GuideMessage,
@@ -29,6 +34,7 @@ import {
   SALLE3_HOTSPOTS,
   SALLE3_HYDRA_MESSAGES,
   SALLE3_ITEMS,
+  SALLE3_PARALLAX_PLANES,
   SALLE3_STABILIZATION_REPORTS,
   SALLE3_STAGE_VISUALS,
   getSalle3GuideMessage,
@@ -37,6 +43,7 @@ import {
   SALLE4_HOTSPOTS,
   SALLE4_HYDRA_MESSAGES,
   SALLE4_ITEMS,
+  SALLE4_PARALLAX_PLANES,
   SALLE4_STABILIZATION_REPORTS,
   SALLE4_STAGE_VISUALS,
   getSalle4GuideMessage,
@@ -51,6 +58,8 @@ export interface RoomConfig {
   endLevel: PlayableLevel;
   alertImageUrl: string;
   stabilizedImageUrl: string;
+  parallaxPlanes?: RoomDepthPlane[];
+  interactiveContainers?: RoomInteractiveContainer[];
   ambienceMode: RoomAmbienceMode;
   items: InventoryItem[];
   hotspots: RoomHotspot[];
@@ -75,8 +84,10 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     mapTitle: 'Station de Pompage',
     startLevel: 1,
     endLevel: 3,
-    alertImageUrl: '/v2/rooms/salle1-alert.jpg',
-    stabilizedImageUrl: '/v2/rooms/salle1-stabilized.jpg',
+    alertImageUrl: '/v2/rooms/salle1/far-alert.webp',
+    stabilizedImageUrl: '/v2/rooms/salle1/far-stabilized.webp',
+    parallaxPlanes: ACT1_PARALLAX_PLANES,
+    interactiveContainers: ACT1_INTERACTIVE_CONTAINERS,
     ambienceMode: 'pumping',
     items: ACT1_ITEMS,
     hotspots: ACT1_HOTSPOTS,
@@ -120,8 +131,9 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     mapTitle: 'Cœur du Datacenter',
     startLevel: 4,
     endLevel: 8,
-    alertImageUrl: '/v2/rooms/salle2-alert.jpg',
-    stabilizedImageUrl: '/v2/rooms/salle2-stabilized.jpg',
+    alertImageUrl: '/v2/rooms/salle2/far-alert.webp',
+    stabilizedImageUrl: '/v2/rooms/salle2/far-stabilized.webp',
+    parallaxPlanes: SALLE2_PARALLAX_PLANES,
     ambienceMode: 'datacenter',
     items: SALLE2_ITEMS,
     hotspots: SALLE2_HOTSPOTS,
@@ -142,8 +154,9 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     mapTitle: 'Gouvernance & Audit',
     startLevel: 9,
     endLevel: 10,
-    alertImageUrl: '/v2/rooms/salle3-alert.jpg',
-    stabilizedImageUrl: '/v2/rooms/salle3-stabilized.jpg',
+    alertImageUrl: '/v2/rooms/salle3/far-alert.webp',
+    stabilizedImageUrl: '/v2/rooms/salle3/far-stabilized.webp',
+    parallaxPlanes: SALLE3_PARALLAX_PLANES,
     ambienceMode: 'governance',
     items: SALLE3_ITEMS,
     hotspots: SALLE3_HOTSPOTS,
@@ -164,8 +177,9 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     mapTitle: 'Observatoire Symbiose',
     startLevel: 11,
     endLevel: 13,
-    alertImageUrl: '/v2/rooms/salle4-alert.jpg',
-    stabilizedImageUrl: '/v2/rooms/salle4-stabilized.jpg',
+    alertImageUrl: '/v2/rooms/salle4/far-alert.webp',
+    stabilizedImageUrl: '/v2/rooms/salle4/far-stabilized.webp',
+    parallaxPlanes: SALLE4_PARALLAX_PLANES,
     ambienceMode: 'symbiose',
     items: SALLE4_ITEMS,
     hotspots: SALLE4_HOTSPOTS,

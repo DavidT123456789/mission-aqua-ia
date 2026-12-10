@@ -72,9 +72,11 @@ export default function GameOver({
       {/* Full-Bleed Crisis Game Over Backdrop (moody crimson-slate scrim) */}
       <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
         <img
-          src="/chapters/gameover.jpg"
+          src="/chapters/gameover.webp"
           alt=""
           aria-hidden="true"
+          decoding="async"
+          fetchPriority="high"
           className="w-full h-full object-cover object-center"
         />
         <div className="absolute inset-0 bg-slate-950/42" />

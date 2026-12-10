@@ -170,23 +170,116 @@ describe('roomRules & 4-room V2 registry', () => {
     }
   });
 
-  it('defines existing transparent item sprites and valid empty-room patches across all 4 rooms', () => {
+  it('defines existing transparent item sprites, 3-plane parallax assets, and welded sceneProps across all 4 rooms', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
+    assert.equal(
+      fs.existsSync(path.join(publicDir, 'v2/rooms/patches')),
+      false,
+      'Legacy public/v2/rooms/patches directory should be deleted'
+    );
+
+    const removablePropIds: string[] = [];
+    const fixedItemIds: string[] = [];
+
     for (const roomId of ROOM_ORDER) {
       const cfg = ROOM_CONFIGS[roomId];
+      assert.ok(
+        cfg.parallaxPlanes && cfg.parallaxPlanes.length === 3,
+        `Room ${roomId} must define 3 parallax planes`
+      );
+      const planeIds = new Set(cfg.parallaxPlanes.map((p) => p.id));
+
+      assert.deepEqual(
+        cfg.parallaxPlanes.map((p) => p.id),
+        ['far', 'mid', 'near'],
+        `Expected ordered [far, mid, near] parallax planes in ${roomId}`
+      );
+      for (let i = 1; i < cfg.parallaxPlanes.length; i++) {
+        assert.ok(
+          cfg.parallaxPlanes[i].depth > cfg.parallaxPlanes[i - 1].depth,
+          `Expected strictly increasing parallax depth in ${roomId}`
+        );
+      }
+      for (const plane of cfg.parallaxPlanes) {
+        const alertPath = path.join(publicDir, plane.alertSrc.split('?')[0].replace(/^\//, ''));
+        const stabPath = path.join(publicDir, plane.stabilizedSrc.split('?')[0].replace(/^\//, ''));
+        assert.ok(fs.existsSync(alertPath), `Missing alert parallax plane ${alertPath}`);
+        assert.ok(fs.existsSync(stabPath), `Missing stabilized parallax plane ${stabPath}`);
+      }
+      for (const hotspot of cfg.hotspots) {
+        assert.ok(
+          hotspot.layer && planeIds.has(hotspot.layer),
+          `Hotspot ${hotspot.id} in multi-plane room ${roomId} must declare a valid layer`
+        );
+      }
+      for (const mask of cfg.stageVisuals.revealMasks) {
+        if (mask.layers) {
+          assert.ok(mask.layers.length > 0, `Empty revealMask.layers in ${roomId}`);
+          for (const layerId of mask.layers) {
+            assert.ok(planeIds.has(layerId), `Invalid revealMask layer ${layerId} in ${roomId}`);
+          }
+        }
+      }
+
       for (const item of cfg.items) {
         assert.ok(item.spriteUrl, `Missing spriteUrl on ${item.id}`);
         const spritePath = path.join(publicDir, item.spriteUrl.replace(/^\//, ''));
         assert.ok(fs.existsSync(spritePath), `Missing sprite file ${spritePath}`);
 
-        if (item.emptyPatch) {
-          const p = item.emptyPatch;
-          assert.ok(p.left >= 0 && p.left < 100 && p.top >= 0 && p.top < 100);
-          assert.ok(p.width > 0 && p.height > 0);
-          const alertPath = path.join(publicDir, p.alertSrc.replace(/^\//, ''));
-          const stabPath = path.join(publicDir, p.stabilizedSrc.replace(/^\//, ''));
-          assert.ok(fs.existsSync(alertPath), `Missing alert patch ${alertPath}`);
-          assert.ok(fs.existsSync(stabPath), `Missing stabilized patch ${stabPath}`);
+        if (item.sceneProp) {
+          removablePropIds.push(item.id);
+          const sp = item.sceneProp;
+          assert.ok(sp.left >= 0 && sp.left < 100 && sp.top >= 0 && sp.top < 100);
+          assert.ok(sp.width > 0 && sp.height > 0);
+          const propPath = path.join(publicDir, sp.src.replace(/^\//, ''));
+          assert.ok(fs.existsSync(propPath), `Missing sceneProp file ${propPath}`);
+          if (sp.stabilizedSrc) {
+            const stabPropPath = path.join(publicDir, sp.stabilizedSrc.replace(/^\//, ''));
+            assert.ok(fs.existsSync(stabPropPath), `Missing stabilized sceneProp ${stabPropPath}`);
+          }
+          assert.ok(planeIds.has(sp.layer), `sceneProp ${item.id} references unknown layer ${sp.layer}`);
+          // Hotspot and sceneProp must be welded to the exact same parallax plane
+          const matchingHotspot = cfg.hotspots.find((h) => h.itemId === item.id);
+          assert.ok(matchingHotspot, `Missing hotspot for sceneProp item ${item.id}`);
+          assert.equal(
+            matchingHotspot.layer,
+            sp.layer,
+            `Hotspot ${matchingHotspot.id} layer (${matchingHotspot.layer}) must match sceneProp layer (${sp.layer})`
+          );
+        } else {
+          fixedItemIds.push(item.id);
+        }
+      }
+    }
+
+    assert.equal(removablePropIds.length, 11, `Expected 11 removable sceneProps, got ${removablePropIds.length}`);
+    assert.deepEqual(
+      fixedItemIds.sort(),
+      ['compteur-mw', 'journal-03h', 'note-vannes'],
+      'Expected exactly the 3 fixed architectural items without sceneProp'
+    );
+  });
+
+  it('prevents higher parallax layer hotspots from intercepting clicks on lower layer hotspots', () => {
+    const rank: Record<string, number> = { far: 0, mid: 1, near: 2 };
+    for (const roomId of ROOM_ORDER) {
+      const cfg = ROOM_CONFIGS[roomId];
+      for (const lower of cfg.hotspots) {
+        for (const higher of cfg.hotspots) {
+          if (lower.id === higher.id) continue;
+          if (rank[higher.layer ?? 'far'] <= rank[lower.layer ?? 'far']) continue;
+          const hw = (higher.width ?? 10) / 2;
+          const hh = (higher.height ?? 12) / 2;
+          const coversCenter =
+            lower.x >= higher.x - hw &&
+            lower.x <= higher.x + hw &&
+            lower.y >= higher.y - hh &&
+            lower.y <= higher.y + hh;
+          assert.equal(
+            coversCenter,
+            false,
+            `Higher-layer hotspot ${higher.id} (${higher.layer}) overlaps center of ${lower.id} (${lower.layer}) in ${roomId}`
+          );
         }
       }
     }

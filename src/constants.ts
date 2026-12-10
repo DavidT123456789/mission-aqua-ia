@@ -8,6 +8,7 @@ export function formatMissionClock(elapsedSeconds: number): string {
 export const MAX_LIVES = 3;
 export const HEART_COST_POINTS = 150;
 export const MISTAKE_SCORE_PENALTY = 30;
+export const SCANNER_EXTRA_COST_POINTS = 15;
 export const LAB_REOPEN_PENALTY_POINTS = 50;
 export const TERM_DISCOVERY_DELAY_MS = 2500; // 2,5 s de lecture avant validation dans le glossaire
 export const TERM_DISCOVERY_POINTS = 15;

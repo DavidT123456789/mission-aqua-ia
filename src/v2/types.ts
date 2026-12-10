@@ -43,19 +43,67 @@ export interface CinematicSlide {
 
 export type InventoryItemKind = 'key' | 'clue' | 'lore';
 
-export interface ItemEmptyPatch {
+export type DepthLayerId = 'far' | 'mid' | 'near';
+
+export interface RoomDepthPlane {
+  id: DepthLayerId;
+  /** Facteur de parallaxe relatif (ex: far=0.25, mid=0.60, near=1.0) */
+  depth: number;
+  /** Visuel du plan en état alerte (RGBA transparent natif pour mid/near) */
+  alertSrc: string;
+  /** Visuel du plan en état stabilisé (RGBA transparent natif pour mid/near) */
+  stabilizedSrc: string;
+  /** Échelle d'overscan optionnelle (sinon calculée automatiquement) */
+  scale?: number;
+}
+
+export interface ItemSceneProp {
+  /** Plan de profondeur auquel le sprite posé est soudé (zéro glissement parallaxe) */
+  layer: DepthLayerId;
   /** Position horizontale du coin haut-gauche en % dans le conteneur 16:9 */
   left: number;
   /** Position verticale du coin haut-gauche en % dans le conteneur 16:9 */
   top: number;
-  /** Largeur du patch en % */
+  /** Largeur du sprite posé en % */
   width: number;
-  /** Hauteur du patch en % */
+  /** Hauteur du sprite posé en % */
   height: number;
-  /** Patch de décor vide (fond sans l'objet) pour l'état alerte */
-  alertSrc: string;
-  /** Patch de décor vide (fond sans l'objet) pour l'état stabilisé */
-  stabilizedSrc: string;
+  /** Sprite RGBA transparent natif (perspective exacte + ombre de contact douce) */
+  src: string;
+  /** Variante optionnelle en état stabilisé si l'ambiance lumineuse diffère */
+  stabilizedSrc?: string;
+  /** Rotation légère optionnelle en degrés */
+  rotateDeg?: number;
+  /** Teinte du halo au survol avant collecte */
+  hoverGlow?: 'cyan' | 'amber';
+  /** ID d'un contenant ouvrable (ex: tiroir) qui doit être ouvert pour afficher ce sprite */
+  containedIn?: string;
+}
+
+export interface RoomInteractiveContainer {
+  id: string;
+  label: string;
+  closedSubtitle: string;
+  openSubtitle: string;
+  layer: DepthLayerId;
+  /** Visuel plein cadre RGBA du plan lorsqu'il est ouvert */
+  openPlaneSrc: string;
+  /** Visuel plein cadre RGBA de la façade mobile (entrouverture au survol) */
+  closedFrontSrc: string;
+  /** Polygone CSS (clip-path) de la cavité sombre révélée pendant l'entrouverture */
+  recessClipPath: string;
+  /** Décalage de l'entrouverture au survol en % de la scène 16:9 */
+  peekShiftPct: { x: number; y: number };
+  /** Zone cliquable quand le contenant est fermé (% de la scène 16:9) */
+  closedHitbox: { x: number; y: number; width: number; height: number };
+  /** Zone cliquable quand ouvert avec un objet non collecté dedans (poignée/façade) */
+  openWithItemHitbox: { x: number; y: number; width: number; height: number };
+  /** Zone cliquable quand ouvert et vide */
+  openEmptyHitbox: { x: number; y: number; width: number; height: number };
+  /** Objets dissimulés à l'intérieur */
+  containedItemIds: string[];
+  /** Teinte du halo au survol */
+  hoverGlow?: 'cyan' | 'amber';
 }
 
 export interface InventoryItem {
@@ -65,14 +113,18 @@ export interface InventoryItem {
   kind: InventoryItemKind;
   /** Sprite transparent fidèle au décor (HUD, animation d'envol, modale d'inspection) */
   spriteUrl?: string;
-  /** Patch de décor vide affiché une fois l'objet physiquement ramassé dans la salle */
-  emptyPatch?: ItemEmptyPatch;
+  /** Architecture inversée : sprite RGBA posé sur un décor nativement vide, retiré au clic */
+  sceneProp?: ItemSceneProp;
   searchClue: string;
   summary: string;
   detail: string;
   relatedLevel?: PlayableLevel;
   hintTip?: string;
   glossaryTerms?: string[];
+  /** Libellé du bouton d'action lors du déverrouillage d'un terminal par un objet clé */
+  useActionLabel?: string;
+  /** Libellé discret affiché dans l'en-tête du terminal une fois l'objet clé validé */
+  activeBadgeLabel?: string;
 }
 
 export interface StabilizationReport {
@@ -90,6 +142,8 @@ export interface RoomHotspot {
   label: string;
   subtitle: string;
   kind: HotspotKind;
+  /** Plan de profondeur auquel la zone cliquable est soudée en parallaxe 2.5D */
+  layer?: DepthLayerId;
   /** Position horizontale en % dans le conteneur 16:9 verrouillé */
   x: number;
   /** Position verticale en % dans le conteneur 16:9 verrouillé */
@@ -108,6 +162,8 @@ export interface RoomHotspot {
   requiresItemId?: string;
   /** Niveau minimum requis pour afficher/activer l'objectif */
   unlockAtLevel?: PlayableLevel;
+  /** ID d'un contenant ouvrable (ex: tiroir) qui doit être ouvert pour activer cette zone */
+  containedIn?: string;
 }
 
 export type HotspotStatus =
@@ -134,11 +190,14 @@ export interface Act1RoomState {
 export interface StageRevealMask {
   minStage: number;
   maskImage: string;
+  /** Plans de profondeur concernés par ce masque de révélation (tous si omis) */
+  layers?: DepthLayerId[];
   glow?: {
     left: string;
     top: string;
     sizeClass: string;
     colorClass: string;
+    layer?: DepthLayerId;
   };
 }
 
@@ -149,6 +208,8 @@ export interface StageAmbientEffect {
   delay: string;
   duration: string;
   kind: 'steam' | 'sunray';
+  /** Plan de profondeur auquel l'effet ambiant est rattaché */
+  layer?: DepthLayerId;
   /** Si défini, l'effet disparaît dès que stage >= fadeOutAtStage */
   fadeOutAtStage?: number;
   /** Si défini, l'effet apparaît dès que stage >= fadeInAtStage */
@@ -160,6 +221,8 @@ export interface StageBeacon {
   top: string;
   sizeClass: string;
   resolveAtStage: number;
+  /** Plan de profondeur auquel la balise lumineuse est rattachée */
+  layer?: DepthLayerId;
   alertClass?: string;
   resolvedClass?: string;
   pulseOnAlert?: boolean;

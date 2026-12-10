@@ -47,7 +47,22 @@ export async function onRequest(context: {
 
   if (!isApi) {
     const response = await next();
-    return withSecurityHeaders(response, false);
+    const secured = withSecurityHeaders(response, false);
+    if (
+      request.method === "GET" &&
+      (url.pathname.startsWith("/v2/") || url.pathname.startsWith("/chapters/")) &&
+      /\.(webp|png|jpe?g|svg)$/i.test(url.pathname) &&
+      secured.ok
+    ) {
+      const headers = new Headers(secured.headers);
+      headers.set("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400");
+      return new Response(secured.body, {
+        status: secured.status,
+        statusText: secured.statusText,
+        headers,
+      });
+    }
+    return secured;
   }
 
   if (request.method !== "POST") {

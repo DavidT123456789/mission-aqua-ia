@@ -78,7 +78,7 @@ export default function HydraLog({
       <div className="flex items-center gap-1.5 shrink-0 font-mono">
         {status === 'hostile' && !emblemFailed ? (
           <img
-            src="/v2/characters/hydra-hostile.jpg"
+            src="/v2/characters/hydra-hostile.webp"
             alt=""
             aria-hidden="true"
             onError={() => setEmblemFailed(true)}

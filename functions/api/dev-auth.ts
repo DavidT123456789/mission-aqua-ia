@@ -19,7 +19,9 @@ export async function onRequestPost({
   request: Request;
   env: Record<string, string | undefined>;
 }) {
-  const expectedPassword = env.DEV_PASSWORD?.trim() || "dev123";
+  const rawDevPassword = env.DEV_PASSWORD?.trim();
+  const expectedPassword =
+    rawDevPassword && rawDevPassword !== "MY_DEV_PASSWORD" ? rawDevPassword : "dev123";
 
   const parsedBody = await readBoundedJsonObject(request);
   if (parsedBody.ok === false) {

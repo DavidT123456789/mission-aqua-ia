@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Clock, Pause, Plus, Star, Heart, FastForward, Rewind, Menu, X, Volume2, VolumeX, BookOpen, Layers, ChevronDown, ChevronUp, Eye, EyeOff, FileText, Home, ArrowLeft, Check, Lock } from 'lucide-react';
+import { Clock, Pause, Plus, Star, Heart, FastForward, Rewind, Menu, X, Volume2, VolumeX, BookOpen, Layers, ChevronDown, ChevronUp, Eye, EyeOff, FileText, Home, ArrowLeft, Check, Lock, Maximize2, Minimize2 } from 'lucide-react';
 import {
   LEVEL_NAMES,
   formatMissionClock,
@@ -16,6 +16,7 @@ import { getLevelIcon } from './levelIcons';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
 import { computeViewportClampedTooltip } from '../v2/utils/tooltipPosition';
 import { ROOM_CONFIGS, ROOM_ORDER, getRoomForLevel } from '../v2/data/roomRegistry';
+import { getRoomAssetUrls, preloadImageUrls } from '../v2/utils/assetPreloader';
 import type { RoomId } from '../v2/types';
 
 interface HudTooltipProps {
@@ -185,10 +186,35 @@ export default function HUD({
   const [showDevAnswer, setShowDevAnswer] = useState(false);
   const [isMissionMapOpen, setIsMissionMapOpen] = useState(false);
   const [glossaryPlusOnes, setGlossaryPlusOnes] = useState<number[]>([]);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(false);
   const missionMapRef = useRef<HTMLDivElement>(null);
   
   const [scoreDiffs, setScoreDiffs] = useState<{id: number, diff: number}[]>([]);
   const prevScoreRef = useRef(score);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const supported = Boolean(
+      document.fullscreenEnabled && document.documentElement?.requestFullscreen
+    );
+    setCanFullscreen(supported);
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    syncFullscreen();
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  const handleToggleFullscreen = () => {
+    if (typeof document === 'undefined' || !canFullscreen) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+  };
 
   useEffect(() => {
     setShowDevAnswer(false);
@@ -253,16 +279,26 @@ export default function HUD({
   const LevelIcon = getLevelIcon(level);
 
   const isActiveMissionHud = level > 0 && level < 14 && lives > 0;
+  const floatingClusterClass =
+    'bg-slate-950/60 backdrop-blur-xl border border-white/[0.11] shadow-[0_8px_28px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]';
 
   return (
     <>
+    {/* Subtle edge-feather scrim on full-screen rooms so floating HUD always reads crisply without a hard header bar */}
+    {!hideHeader && immersiveRoom && (
+      <div
+        aria-hidden="true"
+        className="fixed top-0 inset-x-0 h-24 bg-gradient-to-b from-slate-950/65 via-slate-950/20 to-transparent pointer-events-none z-40"
+      />
+    )}
+
     {!hideHeader && (
-    <header className={`fixed top-0 left-0 right-0 px-3 py-2.5 md:px-5 md:py-3 z-50 ${
+    <header className={`fixed top-0 left-0 right-0 z-50 ${
       level === 0
-        ? 'bg-transparent'
+        ? 'px-3 py-2.5 md:px-5 md:py-3 bg-transparent pointer-events-none'
         : immersiveRoom
-        ? 'bg-slate-950/60 backdrop-blur-md border-b border-white/[0.06]'
-        : 'bg-slate-950/70 backdrop-blur-xl border-b border-white/[0.06]'
+        ? 'px-3 pt-3 sm:px-5 sm:pt-3.5 bg-transparent pointer-events-none'
+        : 'px-3 py-2.5 md:px-5 md:py-3 bg-slate-950/70 backdrop-blur-xl border-b border-white/[0.06]'
     }`}>
 
       <div className={`w-full relative z-[70] ${
@@ -271,131 +307,100 @@ export default function HUD({
           : 'flex flex-wrap justify-between items-center gap-2 lg:gap-3'
       }`}>
         
-        {/* Left: Home Control, Active Level Title & Dev Badge */}
-        <div className={`${isActiveMissionHud && !isDevMode ? 'hidden sm:flex' : 'flex'} items-center gap-2 lg:gap-2.5 min-w-0 max-w-full xl:justify-self-start`}>
-          {level > 0 && (
-            isActiveMissionHud ? (
-              <HudTooltip
-                content="Retour à l'accueil"
-                hideOnMobile
-                className="hidden sm:flex items-center shrink-0"
-                contentClassName="text-center px-2"
-              >
-                <button
-                  type="button"
-                  className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md border border-white/10 hover:border-white/20 text-slate-300 hover:text-white transition-colors shadow-lg cursor-pointer relative shrink-0"
-                  onClick={onGoHome}
-                  aria-label="Retour à l'accueil"
+        {/* Left: Minimalist Floating Mission & Room Context Cluster */}
+        <div className={`${isActiveMissionHud && !isDevMode ? 'hidden sm:flex' : 'flex'} items-center gap-2 min-w-0 max-w-full xl:justify-self-start pointer-events-auto`}>
+          {level > 0 && isActiveMissionHud && immersiveRoom && displayedRoom ? (
+            <div ref={missionMapRef} className="relative flex items-center gap-2 min-w-0">
+              <div className={`flex items-center h-9 rounded-xl ${floatingClusterClass} min-w-0`}>
+                <HudTooltip
+                  content="Retour à l'accueil"
+                  hideOnMobile
+                  className="flex items-center h-full shrink-0"
+                  contentClassName="text-center px-2"
                 >
-                  <Home className="w-3.5 h-3.5 shrink-0" />
-                </button>
-              </HudTooltip>
-            ) : (
-              <HudTooltip
-                content="Retour à l'accueil"
-                className="flex items-center shrink-0"
-                contentClassName="text-[10px] md:text-xs text-center px-2"
-              >
-                <button
-                  type="button"
-                  className="flex items-center gap-2 group/logo cursor-pointer relative bg-transparent border-0 p-0 rounded shrink-0"
-                  onClick={onGoHome}
-                  aria-label="Retour à l'accueil"
-                >
-                  <span className="font-bold tracking-[0.16em] uppercase text-xs lg:text-[13px] text-slate-100/90 group-hover/logo:text-white transition-colors whitespace-nowrap inline">
-                    <span className="text-cyan-400/90">MISSION </span>AQUA IA
-                  </span>
-                </button>
-              </HudTooltip>
-            )
-          )}
+                  <button
+                    type="button"
+                    className="flex items-center justify-center w-9 h-full rounded-l-xl text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+                    onClick={onGoHome}
+                    aria-label="Retour à l'accueil"
+                  >
+                    <Home className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                </HudTooltip>
 
-          {level > 0 && level < 14 && displayedRoom && (
-            <div ref={missionMapRef} className="hidden md:flex items-center gap-2 min-w-0 relative">
-              <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={() => setIsMissionMapOpen((prev) => !prev)}
-                aria-expanded={isMissionMapOpen}
-                aria-label="Ouvrir la Carte de Mission par Salle"
-                className="flex items-center gap-2.5 h-8 px-2 -mx-1 rounded-lg hover:bg-white/[0.05] transition-colors cursor-pointer min-w-0"
-              >
-                {immersiveRoom && (roomLabel || displayedRoom.hudLabel) ? (
-                  <span className="font-sans font-semibold text-[13px] lg:text-sm text-slate-100 tracking-tight truncate">
+                <span className="hidden md:block w-px h-4 bg-white/[0.12] shrink-0" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() => setIsMissionMapOpen((prev) => !prev)}
+                  aria-expanded={isMissionMapOpen}
+                  aria-label="Ouvrir la Carte de Mission par Salle"
+                  title={
+                    visitingRoom
+                      ? `${displayedRoom.hudLabel} (visite) — Ouvrir la carte de mission`
+                      : `Niveau ${level}/13 · ${LEVEL_NAMES[level] ?? ''} — Ouvrir la carte de mission`
+                  }
+                  className="hidden md:flex items-center gap-2.5 h-full px-3 rounded-r-xl hover:bg-white/[0.06] transition-colors cursor-pointer min-w-0"
+                >
+                  <span className="font-sans font-semibold text-[13px] text-slate-100 tracking-tight truncate max-w-[230px] lg:max-w-[280px]">
                     {visitingRoom ? displayedRoom.hudLabel : roomLabel ?? displayedRoom.hudLabel}
                   </span>
-                ) : (
-                  <span className="flex items-center gap-2 min-w-0">
-                    <LevelIcon
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        currentAct?.id === 3 || level === 13 ? 'text-emerald-300/90' : 'text-cyan-300/90'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className="text-xs font-mono text-cyan-300/90 shrink-0">
-                      {displayedRoom.hudLabel}
-                    </span>
-                    <span className="text-slate-600 text-xs shrink-0" aria-hidden="true">·</span>
-                    <span className="font-sans font-semibold text-[13px] lg:text-sm text-slate-100 tracking-tight truncate max-w-[190px] lg:max-w-[260px]">
-                      {LEVEL_NAMES[level] || 'Laboratoire'}
-                    </span>
+
+                  {/* Modern Segmented Step Bars */}
+                  <span className="flex items-center gap-1 shrink-0">
+                    {Array.from(
+                      { length: displayedRoom.endLevel - displayedRoom.startLevel + 1 },
+                      (_, idx) => {
+                        const stepLevel = displayedRoom.startLevel + idx;
+                        const isDone =
+                          visitingRoom !== null || stepLevel <= completedCount;
+                        const isActive =
+                          visitingRoom === null &&
+                          stepLevel === level &&
+                          stepLevel > completedCount;
+                        const dotTitle = isDone
+                          ? `${LEVEL_NAMES[stepLevel]} (stabilisé)`
+                          : isActive
+                          ? `${LEVEL_NAMES[stepLevel]} (en cours)`
+                          : 'Étape à débloquer';
+                        return (
+                          <span
+                            key={stepLevel}
+                            title={dotTitle}
+                            className={`h-[3px] rounded-full transition-all duration-300 ${
+                              isActive
+                                ? 'w-4 bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.65)]'
+                                : isDone
+                                ? 'w-2.5 bg-emerald-400'
+                                : 'w-2 bg-white/20'
+                            }`}
+                          />
+                        );
+                      }
+                    )}
                   </span>
-                )}
 
-                {/* Discreet per-Room step dots */}
-                <span className="flex items-center gap-1 shrink-0">
-                  {Array.from(
-                    { length: displayedRoom.endLevel - displayedRoom.startLevel + 1 },
-                    (_, idx) => {
-                      const stepLevel = displayedRoom.startLevel + idx;
-                      const isDone =
-                        visitingRoom !== null || stepLevel <= completedCount;
-                      const isActive =
-                        visitingRoom === null &&
-                        stepLevel === level &&
-                        stepLevel > completedCount;
-                      const dotTitle = isDone
-                        ? `${LEVEL_NAMES[stepLevel]} (stabilisé)`
-                        : isActive
-                        ? `${LEVEL_NAMES[stepLevel]} (en cours)`
-                        : 'Étape à débloquer';
-                      return (
-                        <span
-                          key={stepLevel}
-                          title={dotTitle}
-                          className={`rounded-full transition-colors ${
-                            isActive
-                              ? 'w-2 h-2 bg-cyan-300'
-                              : isDone
-                              ? 'w-1.5 h-1.5 bg-emerald-400'
-                              : 'w-1.5 h-1.5 bg-white/20'
-                          }`}
-                        />
-                      );
-                    }
-                  )}
-                </span>
-
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
-                    isMissionMapOpen ? 'rotate-180 text-white' : ''
-                  }`}
-                />
-              </button>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
+                      isMissionMapOpen ? 'rotate-180 text-white' : ''
+                    }`}
+                  />
+                </button>
+              </div>
 
               {visitingRoom !== null && onExitVisitMode && (
                 <button
                   type="button"
                   onClick={onExitVisitMode}
                   aria-label={`Reprendre la mission (Niveau ${level})`}
-                  className="inline-flex items-center gap-1 h-7 px-2 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-[10.5px] font-mono font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer"
+                  className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 backdrop-blur-xl border border-cyan-400/45 text-cyan-100 text-[11px] font-mono font-semibold transition-colors shrink-0 whitespace-nowrap cursor-pointer shadow-lg"
                 >
-                  <ArrowLeft className="w-3 h-3 shrink-0" />
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                   <span>Reprendre · N{level}</span>
                 </button>
               )}
 
-              {/* Mission Map Dropdown (4 Salles, Single Surface, Zero Box-in-Box) */}
+              {/* Mission Map Dropdown */}
               <AnimatePresence>
                 {isMissionMapOpen && (
                   <motion.div
@@ -403,7 +408,7 @@ export default function HUD({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 4, scale: 0.98 }}
                     transition={{ duration: 0.14 }}
-                    className="absolute top-full left-2 mt-2 w-80 sm:w-[350px] rounded-2xl bg-slate-950 border border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-4 z-[120]"
+                    className="absolute top-full left-0 mt-2 w-80 sm:w-[350px] rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.85)] p-4 z-[120]"
                   >
                     <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
                       <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-slate-400">
@@ -475,12 +480,12 @@ export default function HUD({
                                   return (
                                     <span
                                       key={stepLevel}
-                                      className={`rounded-full ${
+                                      className={`h-[3px] rounded-full ${
                                         active
-                                          ? 'w-2 h-2 bg-cyan-300'
+                                          ? 'w-4 bg-cyan-300'
                                           : done
-                                          ? 'w-1.5 h-1.5 bg-emerald-400'
-                                          : 'w-1.5 h-1.5 bg-white/15'
+                                          ? 'w-2.5 bg-emerald-400'
+                                          : 'w-2 bg-white/15'
                                       }`}
                                     />
                                   );
@@ -490,6 +495,12 @@ export default function HUD({
                               {canVisit && onVisitRoom && (
                                 <button
                                   type="button"
+                                  onMouseEnter={() => {
+                                    preloadImageUrls(getRoomAssetUrls(cfg, 'stabilized'), 'normal');
+                                  }}
+                                  onFocus={() => {
+                                    preloadImageUrls(getRoomAssetUrls(cfg, 'stabilized'), 'normal');
+                                  }}
                                   onClick={() => {
                                     setIsMissionMapOpen(false);
                                     onVisitRoom(cfg.id);
@@ -527,6 +538,79 @@ export default function HUD({
                 )}
               </AnimatePresence>
             </div>
+          ) : (
+            <>
+              {level > 0 && (
+                isActiveMissionHud ? (
+                  <HudTooltip
+                    content="Retour à l'accueil"
+                    hideOnMobile
+                    className="hidden sm:flex items-center shrink-0"
+                    contentClassName="text-center px-2"
+                  >
+                    <button
+                      type="button"
+                      className="flex items-center justify-center w-8 h-8 rounded-xl bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md border border-white/10 hover:border-white/20 text-slate-300 hover:text-white transition-colors shadow-lg cursor-pointer relative shrink-0"
+                      onClick={onGoHome}
+                      aria-label="Retour à l'accueil"
+                    >
+                      <Home className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  </HudTooltip>
+                ) : (
+                  <HudTooltip
+                    content="Retour à l'accueil"
+                    className="flex items-center shrink-0"
+                    contentClassName="text-[10px] md:text-xs text-center px-2"
+                  >
+                    <button
+                      type="button"
+                      className="flex items-center gap-2 group/logo cursor-pointer relative bg-transparent border-0 p-0 rounded shrink-0"
+                      onClick={onGoHome}
+                      aria-label="Retour à l'accueil"
+                    >
+                      <span className="font-bold tracking-[0.16em] uppercase text-xs lg:text-[13px] text-slate-100/90 group-hover/logo:text-white transition-colors whitespace-nowrap inline">
+                        <span className="text-cyan-400/90">MISSION </span>AQUA IA
+                      </span>
+                    </button>
+                  </HudTooltip>
+                )
+              )}
+
+              {level > 0 && level < 14 && displayedRoom && (
+                <div ref={missionMapRef} className="hidden md:flex items-center gap-2 min-w-0 relative">
+                  <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => setIsMissionMapOpen((prev) => !prev)}
+                    aria-expanded={isMissionMapOpen}
+                    aria-label="Ouvrir la Carte de Mission par Salle"
+                    className="flex items-center gap-2.5 h-8 px-2 -mx-1 rounded-lg hover:bg-white/[0.05] transition-colors cursor-pointer min-w-0"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <LevelIcon
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          currentAct?.id === 3 || level === 13 ? 'text-emerald-300/90' : 'text-cyan-300/90'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="text-xs font-mono text-cyan-300/90 shrink-0">
+                        {displayedRoom.hudLabel}
+                      </span>
+                      <span className="text-slate-600 text-xs shrink-0" aria-hidden="true">·</span>
+                      <span className="font-sans font-semibold text-[13px] lg:text-sm text-slate-100 tracking-tight truncate max-w-[190px] lg:max-w-[260px]">
+                        {LEVEL_NAMES[level] || 'Laboratoire'}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
+                        isMissionMapOpen ? 'rotate-180 text-white' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+              )}
+            </>
           )}
 
           {isDevMode && (
@@ -535,22 +619,23 @@ export default function HUD({
               className="relative cursor-pointer flex items-center"
               contentClassName="text-[10px] md:text-xs text-center"
             >
-              <span 
-                className="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-slate-400 hover:border-rose-400/40 hover:text-rose-300 transition-colors"
+              <button
+                type="button"
+                className="font-mono text-[10px] font-semibold uppercase tracking-wider h-9 px-2.5 rounded-xl bg-indigo-950/65 backdrop-blur-xl border border-indigo-400/30 text-indigo-200 hover:border-rose-400/45 hover:text-rose-200 transition-colors cursor-pointer"
                 onClick={(e) => {
                   e.stopPropagation();
                   if (setIsDevMode) setIsDevMode(false);
                 }}
               >
                 PROF
-              </span>
+              </button>
             </HudTooltip>
           )}
         </div>
-        {/* Center: Unified Diegetic Status Pill (matches Interlude HUD) */}
+        {/* Center: Minimalist Floating Vitals, Clock & Score Cluster */}
         {isActiveMissionHud && (
-          <div className="flex items-center justify-center gap-1.5 sm:gap-2 mx-auto sm:mx-0 xl:justify-self-center">
-            <div className="flex items-center gap-1.5 sm:gap-2.5 h-8 px-2 sm:px-3 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/10 shadow-lg">
+          <div className="flex items-center justify-center gap-1.5 sm:gap-2 mx-auto sm:mx-0 xl:justify-self-center pointer-events-auto">
+            <div className={`flex items-center gap-2 sm:gap-3 h-9 px-3 rounded-xl ${floatingClusterClass}`}>
               {/* Lives */}
               <div className="flex items-center gap-1" aria-label={`${lives} vie${lives > 1 ? 's' : ''} restante${lives > 1 ? 's' : ''}`}>
                 {[...Array(3)].map((_, i) => (
@@ -697,78 +782,80 @@ export default function HUD({
               </HudTooltip>
             </div>
 
-            {/* Mobile Level Pill (shown from sm to md; on < sm it's inside the mobile menu to avoid overflow) */}
+            {/* Mobile Level Readout (shown from sm to md; on < sm it's inside the mobile menu to avoid overflow) */}
             <div
-              className="hidden sm:flex md:hidden items-center gap-1 bg-slate-950/65 px-2.5 h-8 rounded-full border border-white/10 text-[11px] font-mono font-semibold text-slate-200"
+              className={`hidden sm:flex md:hidden items-center gap-1 px-2.5 h-9 rounded-xl text-[11px] font-mono font-semibold text-slate-200 tabular-nums ${floatingClusterClass}`}
               aria-label={`Niveau ${level} sur 13`}
             >
               <span>{level}/13</span>
             </div>
 
-            {/* Mobile Mute Button */}
-            <button
-              type="button"
-              onClick={onToggleMute}
-              className={`md:hidden w-8 h-8 flex items-center justify-center rounded-full border transition-colors ${
-                isMuted
-                  ? 'bg-rose-950/60 border-rose-400/35 text-rose-300'
-                  : 'bg-slate-950/65 border-white/10 text-slate-300'
-              }`}
-              aria-label={isMuted ? "Activer le son" : "Couper le son"}
-            >
-              {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-
-            {/* Mobile Menu Toggle */}
-            <button 
-              type="button"
-              className="md:hidden text-slate-200 w-8 h-8 flex items-center justify-center rounded-full bg-slate-950/65 border border-white/10 hover:bg-white/10 transition-colors"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              aria-expanded={isMobileMenuOpen}
-              aria-label="Menu"
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                {isMobileMenuOpen ? (
-                  <motion.span
-                    key="menu-close"
-                    initial={{ opacity: 0, rotate: -90, scale: 0.8 }}
-                    animate={{ opacity: 1, rotate: 0, scale: 1, transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
-                    exit={{ opacity: 0, rotate: 90, scale: 0.8, transition: { duration: 0.12 } }}
-                    className="inline-flex"
-                  >
-                    <X className="w-4 h-4" />
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="menu-open"
-                    initial={{ opacity: 0, rotate: 90, scale: 0.8 }}
-                    animate={{ opacity: 1, rotate: 0, scale: 1, transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
-                    exit={{ opacity: 0, rotate: -90, scale: 0.8, transition: { duration: 0.12 } }}
-                    className="inline-flex"
-                  >
-                    <Menu className="w-4 h-4" />
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </button>
+            {/* Mobile Mute & Menu Unified Strip */}
+            <div className={`md:hidden flex items-center h-9 rounded-xl ${floatingClusterClass}`}>
+              <button
+                type="button"
+                onClick={onToggleMute}
+                className={`w-9 h-full flex items-center justify-center rounded-l-xl transition-colors ${
+                  isMuted
+                    ? 'bg-rose-950/55 text-rose-300'
+                    : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                }`}
+                aria-label={isMuted ? "Activer le son" : "Couper le son"}
+              >
+                {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+              </button>
+              <span className="w-px h-4 bg-white/[0.12]" aria-hidden="true" />
+              <button 
+                type="button"
+                className="text-slate-200 w-9 h-full flex items-center justify-center rounded-r-xl hover:bg-white/[0.07] transition-colors"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                aria-expanded={isMobileMenuOpen}
+                aria-label="Menu"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {isMobileMenuOpen ? (
+                    <motion.span
+                      key="menu-close"
+                      initial={{ opacity: 0, rotate: -90, scale: 0.8 }}
+                      animate={{ opacity: 1, rotate: 0, scale: 1, transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
+                      exit={{ opacity: 0, rotate: 90, scale: 0.8, transition: { duration: 0.12 } }}
+                      className="inline-flex"
+                    >
+                      <X className="w-4 h-4" />
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="menu-open"
+                      initial={{ opacity: 0, rotate: 90, scale: 0.8 }}
+                      animate={{ opacity: 1, rotate: 0, scale: 1, transition: { duration: 0.16, ease: EASE_OUT_EXPO } }}
+                      exit={{ opacity: 0, rotate: -90, scale: 0.8, transition: { duration: 0.12 } }}
+                      className="inline-flex"
+                    >
+                      <Menu className="w-4 h-4" />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Right: Utility Actions */}
-        <div className={`${isActiveMissionHud ? 'hidden md:flex' : 'flex'} items-center gap-1.5 lg:gap-2 xl:justify-self-end`}>
-          {level > 0 && level < 14 && (
-            <div className="hidden md:flex items-center gap-1.5 lg:gap-2">
+        {/* Right: Minimalist Floating Utility Cluster */}
+        <div className={`${isActiveMissionHud ? 'hidden md:flex' : 'flex'} items-center gap-1.5 lg:gap-2 xl:justify-self-end pointer-events-auto`}>
+          {isActiveMissionHud && immersiveRoom ? (
+            <div className={`flex items-center h-9 rounded-xl ${floatingClusterClass}`}>
               <HudTooltip
                 content="Ouvrir le glossaire"
-                className="relative flex items-center"
+                className="relative flex items-center h-full"
                 contentClassName="px-2"
               >
                 <button 
+                  type="button"
                   onClick={() => { setShowGlossary(true); }}
-                  className="relative flex items-center gap-1.5 bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md text-slate-200 hover:text-white h-8 px-3 rounded-full border border-white/10 hover:border-white/20 text-xs font-medium transition-colors shadow-lg cursor-pointer"
+                  className="relative flex items-center gap-1.5 h-full px-3 rounded-l-xl text-slate-200 hover:text-white hover:bg-white/[0.08] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                   aria-label={`Ouvrir le glossaire (${discoveredCount} sur ${totalTerms} termes découverts)`}
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-emerald-300/85 shrink-0" />
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-300/90 shrink-0" />
                   <span className="hidden lg:inline">Glossaire</span>
                   <span className="font-mono text-[11px] tabular-nums text-slate-400">
                     {discoveredCount}/{totalTerms}
@@ -790,69 +877,158 @@ export default function HUD({
                   </AnimatePresence>
                 </button>
               </HudTooltip>
+
+              <span className="w-px h-4 bg-white/[0.12] shrink-0" aria-hidden="true" />
+
+              <HudTooltip
+                content={isMuted ? "Activer le son" : "Couper le son"}
+                hideOnMobile
+                className="relative flex items-center h-full"
+                contentClassName="px-2"
+              >
+                <button
+                  type="button"
+                  onClick={onToggleMute}
+                  className={`flex items-center justify-center w-9 h-full transition-colors cursor-pointer ${
+                    canFullscreen ? '' : 'rounded-r-xl'
+                  } ${
+                    isMuted
+                      ? 'bg-rose-950/55 text-rose-300 hover:bg-rose-900/55'
+                      : 'text-slate-300 hover:text-white hover:bg-white/[0.08]'
+                  }`}
+                  aria-label={isMuted ? "Activer le son" : "Couper le son"}
+                >
+                  {isMuted ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
+                </button>
+              </HudTooltip>
+
+              {canFullscreen && (
+                <>
+                  <span className="w-px h-4 bg-white/[0.12] shrink-0" aria-hidden="true" />
+                  <HudTooltip
+                    content={isFullscreen ? "Quitter le plein écran" : "Mode plein écran"}
+                    hideOnMobile
+                    className="relative flex items-center h-full"
+                    contentClassName="px-2"
+                  >
+                    <button
+                      type="button"
+                      onClick={handleToggleFullscreen}
+                      className="flex items-center justify-center w-9 h-full rounded-r-xl text-slate-300 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                      aria-label={isFullscreen ? "Quitter le plein écran" : "Passer en plein écran"}
+                      aria-pressed={isFullscreen}
+                    >
+                      {isFullscreen ? (
+                        <Minimize2 className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                    </button>
+                  </HudTooltip>
+                </>
+              )}
             </div>
-          )}
+          ) : (
+            <>
+              {level > 0 && level < 14 && (
+                <div className="hidden md:flex items-center gap-1.5 lg:gap-2">
+                  <HudTooltip
+                    content="Ouvrir le glossaire"
+                    className="relative flex items-center"
+                    contentClassName="px-2"
+                  >
+                    <button 
+                      onClick={() => { setShowGlossary(true); }}
+                      className="relative flex items-center gap-1.5 bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md text-slate-200 hover:text-white h-8 px-3 rounded-xl border border-white/10 hover:border-white/20 text-xs font-medium transition-colors shadow-lg cursor-pointer"
+                      aria-label={`Ouvrir le glossaire (${discoveredCount} sur ${totalTerms} termes découverts)`}
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-emerald-300/85 shrink-0" />
+                      <span className="hidden lg:inline">Glossaire</span>
+                      <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                        {discoveredCount}/{totalTerms}
+                      </span>
 
-          {level === 14 && (
-            <HudTooltip
-              content="Ouvrir le glossaire"
-              hideOnMobile
-              className="relative flex items-center"
-              contentClassName="px-2"
-            >
-              <button
-                onClick={() => setShowGlossary(true)}
-                className="relative flex items-center gap-1.5 bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md text-slate-200 hover:text-white h-8 px-3 rounded-full border border-white/10 hover:border-white/20 text-xs font-medium transition-colors shadow-lg cursor-pointer"
-                aria-label={`Ouvrir le glossaire (${discoveredCount} sur ${totalTerms} termes découverts)`}
-              >
-                <BookOpen className="w-3.5 h-3.5 text-emerald-300/85 shrink-0" />
-                <span className="hidden sm:inline">Glossaire</span>
-                <span className="font-mono text-[11px] tabular-nums text-slate-400">
-                  {discoveredCount}/{totalTerms}
-                </span>
-              </button>
-            </HudTooltip>
-          )}
+                      <AnimatePresence>
+                        {glossaryPlusOnes.map(id => (
+                          <motion.div
+                            key={id}
+                            initial={{ opacity: 0, y: 0, scale: 0.5 }}
+                            animate={{ opacity: 1, y: -25, scale: 1.15 }}
+                            exit={{ opacity: 0, y: -35, scale: 0.85 }}
+                            transition={{ duration: 0.8, ease: "easeOut" }}
+                            className="absolute top-0 left-1/2 -translate-x-1/2 text-emerald-300 font-bold font-mono text-base drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none z-50"
+                          >
+                            +1
+                          </motion.div>
+                        ))}
+                      </AnimatePresence>
+                    </button>
+                  </HudTooltip>
+                </div>
+              )}
 
-          {/* Mute Toggle (Always visible on desktop, and visible on mobile when outside active levels) */}
-          <motion.div
-            initial={level === 0 ? { opacity: 0, y: -8 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: level === 0 ? 0.36 : 0, ease: EASE_OUT_EXPO }}
-            className={`relative ${(level > 0 && level < 14 && lives > 0) ? 'hidden md:block' : 'block'}`}
-          >
-            <HudTooltip
-              content={isMuted ? "Activer le son" : "Couper le son"}
-              hideOnMobile
-              contentClassName="px-2"
-            >
-              <button
-                type="button"
-                onClick={onToggleMute}
-                className={`flex items-center justify-center gap-1.5 h-8 ${level === 0 ? 'px-3' : 'w-8'} rounded-full backdrop-blur-md border transition-colors shadow-lg cursor-pointer ${
-                  isMuted
-                    ? 'bg-rose-950/60 border-rose-400/35 text-rose-300 hover:bg-rose-900/60'
-                    : 'bg-slate-950/65 border-white/10 text-slate-300 hover:text-white hover:border-white/25 hover:bg-white/[0.08]'
-                }`}
-                aria-label={isMuted ? "Activer le son" : "Couper le son"}
+              {level === 14 && (
+                <HudTooltip
+                  content="Ouvrir le glossaire"
+                  hideOnMobile
+                  className="relative flex items-center"
+                  contentClassName="px-2"
+                >
+                  <button
+                    onClick={() => setShowGlossary(true)}
+                    className="relative flex items-center gap-1.5 bg-slate-950/65 hover:bg-white/[0.09] backdrop-blur-md text-slate-200 hover:text-white h-8 px-3 rounded-xl border border-white/10 hover:border-white/20 text-xs font-medium transition-colors shadow-lg cursor-pointer"
+                    aria-label={`Ouvrir le glossaire (${discoveredCount} sur ${totalTerms} termes découverts)`}
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-emerald-300/85 shrink-0" />
+                    <span className="hidden sm:inline">Glossaire</span>
+                    <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                      {discoveredCount}/{totalTerms}
+                    </span>
+                  </button>
+                </HudTooltip>
+              )}
+
+              {/* Mute Toggle (Always visible on desktop, and visible on mobile when outside active levels) */}
+              <motion.div
+                initial={level === 0 ? { opacity: 0, y: -8 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: level === 0 ? 0.36 : 0, ease: EASE_OUT_EXPO }}
+                className={`relative ${(level > 0 && level < 14 && lives > 0) ? 'hidden md:block' : 'block'}`}
               >
-                {isMuted ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
-                {level === 0 && (
-                  <span className="text-xs font-mono font-semibold uppercase tracking-wider">
-                    {isMuted ? 'Muet' : 'Son'}
-                  </span>
-                )}
-              </button>
-            </HudTooltip>
-          </motion.div>
+                <HudTooltip
+                  content={isMuted ? "Activer le son" : "Couper le son"}
+                  hideOnMobile
+                  contentClassName="px-2"
+                >
+                  <button
+                    type="button"
+                    onClick={onToggleMute}
+                    className={`flex items-center justify-center gap-1.5 h-8 ${level === 0 ? 'px-3 rounded-xl' : 'w-8 rounded-xl'} backdrop-blur-md border transition-colors shadow-lg cursor-pointer ${
+                      isMuted
+                        ? 'bg-rose-950/60 border-rose-400/35 text-rose-300 hover:bg-rose-900/60'
+                        : 'bg-slate-950/65 border-white/10 text-slate-300 hover:text-white hover:border-white/25 hover:bg-white/[0.08]'
+                    }`}
+                    aria-label={isMuted ? "Activer le son" : "Couper le son"}
+                  >
+                    {isMuted ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
+                    {level === 0 && (
+                      <span className="text-xs font-mono font-semibold uppercase tracking-wider">
+                        {isMuted ? 'Muet' : 'Son'}
+                      </span>
+                    )}
+                  </button>
+                </HudTooltip>
+              </motion.div>
+            </>
+          )}
         </div>
       </div>
 
       {/* Mobile Expanded Menu */}
       <Collapsible
         isOpen={isMobileMenuOpen && level > 0 && level < 14}
-        className="md:hidden"
-        innerClassName="mt-3 pt-3 border-t border-white/[0.08] flex flex-col gap-2.5"
+        className="md:hidden pointer-events-auto"
+        innerClassName="mt-2.5 p-3 rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-white/12 shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col gap-2.5"
       >
         <div className="flex gap-2">
           <button 
@@ -919,7 +1095,9 @@ export default function HUD({
           initial={{ opacity: 0, y: 12, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.24, ease: EASE_OUT_EXPO } }}
           exit={{ opacity: 0, y: 12, scale: 0.95, transition: { duration: 0.16, ease: EASE_IN_OUT } }}
-          className="fixed right-3 bottom-3 z-[60] flex flex-col items-end gap-2 font-sans"
+          className={`fixed right-4 z-[60] flex flex-col items-end gap-2 font-sans ${
+            immersiveRoom ? 'bottom-20' : 'bottom-3'
+          }`}
         >
           <AnimatePresence mode="wait" initial={false}>
           {isProfCollapsed ? (

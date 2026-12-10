@@ -59,8 +59,12 @@ interface MissionRoom25DProps {
   visitMode?: boolean;
   levelAttemptKey: number;
   collectedItems: string[];
+  usedItemIds?: string[];
+  roomScanCount?: number;
   midActHealCueKey?: number;
   onCollectItem: (itemId: string) => void;
+  onUseItem?: (itemId: string) => void;
+  onRoomScan?: (costPoints: number) => void;
   onPuzzleScore: (points: number, water: number) => void;
   onPuzzleMistake: () => void;
   onPuzzleComplete: (solvedLevel: PlayableLevel) => void;
@@ -88,8 +92,12 @@ export default function MissionRoom25D({
   visitMode = false,
   levelAttemptKey,
   collectedItems,
+  usedItemIds = [],
+  roomScanCount = 0,
   midActHealCueKey = 0,
   onCollectItem,
+  onUseItem,
+  onRoomScan,
   onPuzzleScore,
   onPuzzleMistake,
   onPuzzleComplete,
@@ -114,8 +122,12 @@ export default function MissionRoom25D({
       visitMode={visitMode}
       levelAttemptKey={levelAttemptKey}
       collectedItems={collectedItems}
+      usedItemIds={usedItemIds}
+      roomScanCount={roomScanCount}
       midActHealCueKey={midActHealCueKey}
       onCollectItem={onCollectItem}
+      onUseItem={onUseItem}
+      onRoomScan={onRoomScan}
       onPuzzleComplete={onPuzzleComplete}
       onExitRoom={onExitRoom}
       onReturnToActiveMission={onReturnToActiveMission}

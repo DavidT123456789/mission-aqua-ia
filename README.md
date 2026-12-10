@@ -54,6 +54,7 @@ Un escape game éducatif sur l'intelligence artificielle et la consommation d'ea
 - **Frontend** : React + TypeScript + Tailwind CSS
 - **Backend** : Express.js (serveur proxy pour l'API Gemini)
 - **IA** : Google Gemini API (évaluation d'idées + génération d'images)
+- **Assets & qualité visuelle** : conserver la **résolution native** des visuels HD fournis (au standard de la page d'accueil `2805 × 1440 px`) avec compression WebP **sans perte** (ou sans perte visible : qualité ≥ 92 %, `sharp-yuv`, alpha 100 %) — voir la règle complète dans [docs/V2_BIBLE_VISUELLE.md](./docs/V2_BIBLE_VISUELLE.md).
 - **Déploiement** : Cloudflare Pages (via `functions/api/`)
 
 ## 📁 Structure

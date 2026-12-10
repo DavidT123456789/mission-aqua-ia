@@ -297,6 +297,7 @@ export function NaiaAvatar({
   onActivate,
   ariaLabel,
   ariaExpanded,
+  statusNote,
 }: {
   emotion?: NaiaEmotion;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -309,6 +310,7 @@ export function NaiaAvatar({
   onActivate?: (e: React.MouseEvent | React.KeyboardEvent) => void;
   ariaLabel?: string;
   ariaExpanded?: boolean;
+  statusNote?: string;
 }) {
   const gradId = useId();
   const prefersReducedMotion = useReducedMotion();
@@ -703,7 +705,7 @@ export function NaiaAvatar({
                   </span>
                 </div>
                 <p className="text-xs text-slate-200/90 leading-snug font-normal">
-                  {pal.statusNote}
+                  {statusNote ?? pal.statusNote}
                 </p>
 
                 {onToggleSpeech && (
@@ -775,6 +777,7 @@ interface NaiaDialogueProps {
   variant?: 'default' | 'deck' | 'minimal';
   deckActionSlot?: React.ReactNode;
   deckFooterSlot?: React.ReactNode;
+  avatarStatusNote?: string;
 }
 
 export default function NaiaDialogue({
@@ -791,6 +794,7 @@ export default function NaiaDialogue({
   variant = 'default',
   deckActionSlot,
   deckFooterSlot,
+  avatarStatusNote,
 }: NaiaDialogueProps) {
   const hintCtx = useNaiaHints();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -1320,6 +1324,7 @@ export default function NaiaDialogue({
                   isMuted={isAudioMuted}
                   tooltipBoundaryRef={rootRef}
                   onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
+                  statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
                 />
               </motion.div>
 
@@ -1381,6 +1386,7 @@ export default function NaiaDialogue({
             isMuted={isAudioMuted}
             tooltipBoundaryRef={rootRef}
             onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
+            statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
           />
           <div className="flex-1 min-w-0 flex flex-col gap-0.5">
             {hasSegmentedControl && speakerHeaderBar}
@@ -1422,6 +1428,7 @@ export default function NaiaDialogue({
             isSpeaking={isSpeaking}
             isMuted={isAudioMuted}
             onToggleSpeech={speechAvailable ? handleToggleSpeech : undefined}
+            statusNote={activeChannel === 'briefing' ? avatarStatusNote : undefined}
           />
         </motion.div>
 
