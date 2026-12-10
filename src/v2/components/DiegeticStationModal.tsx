@@ -390,7 +390,7 @@ export default function DiegeticStationModal({
                 )}
 
                 {hydraMessage && (
-                  <div className="relative">
+                  <div className="sm:relative">
                     <button
                       type="button"
                       onMouseEnter={() => setHoveredPopover('hydra')}

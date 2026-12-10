@@ -41,7 +41,7 @@ function HudTooltip({
     top: number;
     left: number;
     arrowLeft: number;
-    placement: 'bottom' | 'top' | 'right';
+    placement: 'bottom' | 'top';
     ready: boolean;
   }>({
     top: 0,
@@ -75,17 +75,41 @@ function HudTooltip({
         { width: window.innerWidth, height: window.innerHeight },
         { preferredPlacement: 'bottom', gap: 10, margin: 12 }
       );
-      setPos({ ...next, ready: true });
+      setPos((prev) =>
+        prev.ready &&
+        prev.top === next.top &&
+        prev.left === next.left &&
+        prev.arrowLeft === next.arrowLeft &&
+        prev.placement === next.placement
+          ? prev
+          : { ...next, ready: true }
+      );
     };
 
     update();
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && tooltipRef.current) {
+      ro = new ResizeObserver(update);
+      ro.observe(tooltipRef.current);
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, { passive: true, capture: true });
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
+      ro?.disconnect();
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, { capture: true });
+      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, hideOnMobile, content]);
+  }, [open, hideOnMobile]);
 
   return (
     <div
@@ -95,7 +119,15 @@ function HudTooltip({
         if (e.pointerType !== 'touch') setOpen(true);
       }}
       onPointerLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
+      onFocus={(e) => {
+        try {
+          if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) {
+            setOpen(true);
+          }
+        } catch {
+          setOpen(true);
+        }
+      }}
       onBlur={() => setOpen(false)}
     >
       {children}

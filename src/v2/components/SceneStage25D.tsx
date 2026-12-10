@@ -131,6 +131,12 @@ function getPropHoverFilter(
 interface HotspotLabelPillProps {
   hotspot: RoomHotspot;
   stageRef: React.RefObject<HTMLDivElement | null>;
+  stageLayoutKey: string;
+  topCropRatio?: number;
+  planeDepth?: number;
+  parallaxDisabled?: boolean;
+  parallaxX?: MotionValue<number>;
+  parallaxY?: MotionValue<number>;
   pillClassName: string;
   subText: string | null;
 }
@@ -138,55 +144,79 @@ interface HotspotLabelPillProps {
 function HotspotLabelPill({
   hotspot,
   stageRef,
+  stageLayoutKey,
+  topCropRatio = 0,
+  planeDepth = 0,
+  parallaxDisabled = true,
+  parallaxX,
+  parallaxY,
   pillClassName,
   subText,
 }: HotspotLabelPillProps) {
-  const anchor = getHotspotTooltipAnchor(hotspot);
+  const anchor = getHotspotTooltipAnchor(hotspot, { topCropRatio });
   const anchorRef = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState({ dx: 0, dy: 0 });
 
   useLayoutEffect(() => {
-    const measure = () => {
-      const stageEl = stageRef.current;
-      const anchorEl = anchorRef.current;
-      if (!stageEl || !anchorEl) return;
-      const stageRect = stageEl.getBoundingClientRect();
-      const rawRect = anchorEl.getBoundingClientRect();
-      if (stageRect.width === 0 || rawRect.width === 0) return;
-      const scale = anchorEl.offsetWidth > 0 ? rawRect.width / anchorEl.offsetWidth : 1;
-      const visibleLeft = Math.max(stageRect.left, 0);
-      const visibleRight = Math.min(stageRect.right, window.innerWidth);
-      const visibleTop = Math.max(stageRect.top, 56);
-      const visibleBottom = Math.min(stageRect.bottom, window.innerHeight);
-      const visibleBounds = {
-        left: visibleLeft,
-        right: visibleRight,
-        top: visibleTop,
-        bottom: visibleBottom,
-        width: Math.max(0, visibleRight - visibleLeft),
-        height: Math.max(0, visibleBottom - visibleTop),
-      };
-      const next = clampTooltipRectToBounds(rawRect, visibleBounds, {
-        scale,
-        padX: 16,
-        padY: 12,
-      });
-      setOffset((prev) => (prev.dx === next.dx && prev.dy === next.dy ? prev : next));
+    const stageEl = stageRef.current;
+    const anchorEl = anchorRef.current;
+    if (!stageEl || !anchorEl) return;
+    const stageRect = stageEl.getBoundingClientRect();
+    const rawRect = anchorEl.getBoundingClientRect();
+    if (stageRect.width === 0 || rawRect.width === 0) return;
+
+    const scale = anchorEl.offsetWidth > 0 ? rawRect.width / anchorEl.offsetWidth : 1;
+    const shiftX = parallaxDisabled || !parallaxX ? 0 : parallaxX.get();
+    const shiftY = parallaxDisabled || !parallaxY ? 0 : parallaxY.get();
+    const restRect = {
+      left: rawRect.left - shiftX,
+      right: rawRect.right - shiftX,
+      top: rawRect.top - shiftY,
+      bottom: rawRect.bottom - shiftY,
+      width: rawRect.width,
+      height: rawRect.height,
     };
 
-    measure();
-
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && stageRef.current) {
-      ro = new ResizeObserver(measure);
-      ro.observe(stageRef.current);
-    }
-    window.addEventListener('resize', measure);
-    return () => {
-      ro?.disconnect();
-      window.removeEventListener('resize', measure);
+    const visibleLeft = Math.max(stageRect.left, 0);
+    const visibleRight = Math.min(stageRect.right, window.innerWidth);
+    const visibleTop = Math.max(stageRect.top, 56);
+    const visibleBottom = Math.min(stageRect.bottom, window.innerHeight);
+    const visibleBounds = {
+      left: visibleLeft,
+      right: visibleRight,
+      top: visibleTop,
+      bottom: visibleBottom,
+      width: Math.max(0, visibleRight - visibleLeft),
+      height: Math.max(0, visibleBottom - visibleTop),
     };
-  }, [hotspot.id, hotspot.x, hotspot.y, hotspot.width, hotspot.height, hotspot.label, subText, anchor.className, stageRef]);
+
+    const maxTravelX = parallaxDisabled ? 0 : 0.5 * MULTI_PLANE_MAX_SHIFT_X * planeDepth;
+    const maxTravelY = parallaxDisabled ? 0 : 0.5 * MULTI_PLANE_MAX_SHIFT_Y * planeDepth;
+    const padX = 10 + Math.ceil(maxTravelX);
+    const padY = 10 + Math.ceil(maxTravelY);
+
+    const next = clampTooltipRectToBounds(restRect, visibleBounds, {
+      scale,
+      padX,
+      padY,
+    });
+    setOffset((prev) => (prev.dx === next.dx && prev.dy === next.dy ? prev : next));
+  }, [
+    hotspot.id,
+    hotspot.x,
+    hotspot.y,
+    hotspot.width,
+    hotspot.height,
+    hotspot.label,
+    subText,
+    anchor.className,
+    stageRef,
+    stageLayoutKey,
+    planeDepth,
+    parallaxDisabled,
+    parallaxX,
+    parallaxY,
+  ]);
 
   return (
     <div
@@ -322,6 +352,8 @@ interface HotspotButtonListProps {
   zoomOrigin: { x: number; y: number } | null;
   prefersReducedMotion: boolean;
   stageRef: React.RefObject<HTMLDivElement | null>;
+  stageLayoutKey?: string;
+  topCropRatio?: number;
   renderLabels?: boolean;
 }
 
@@ -338,6 +370,8 @@ function HotspotButtonList({
   zoomOrigin,
   prefersReducedMotion,
   stageRef,
+  stageLayoutKey = '',
+  topCropRatio = 0,
   renderLabels = true,
 }: HotspotButtonListProps) {
   return (
@@ -426,6 +460,8 @@ function HotspotButtonList({
               <HotspotLabelPill
                 hotspot={hotspot}
                 stageRef={stageRef}
+                stageLayoutKey={stageLayoutKey}
+                topCropRatio={topCropRatio}
                 pillClassName={tone.pill}
                 subText={tone.subText}
               />
@@ -454,31 +490,52 @@ interface DepthPlaneTooltipLayerProps {
   scannerActive: boolean;
   zoomOrigin: { x: number; y: number } | null;
   stageRef: React.RefObject<HTMLDivElement | null>;
+  stageLayoutKey: string;
+  topCropRatio: number;
 }
 
-/**
- * Renders hotspot label pills in a dedicated top stacking layer (above far/mid/near planes)
- * while mirroring the exact parallax transform of their owning depth plane, so tooltips
- * never clip behind holograms or foreground surfaces.
- */
-function DepthPlaneTooltipLayer({
+interface VisibleContainerEntry {
+  container: RoomInteractiveContainer;
+  isOpen: boolean;
+  hasUncollectedItem: boolean;
+  isHovered: boolean;
+  isHighlighted: boolean;
+}
+
+interface VisibleHotspotEntry {
+  hotspot: RoomHotspot;
+  status: HotspotStatus;
+  isHovered: boolean;
+  isHighlighted: boolean;
+}
+
+interface DepthPlaneTooltipMotionOverlayProps {
+  plane: RoomDepthPlane;
+  smoothX: MotionValue<number>;
+  smoothY: MotionValue<number>;
+  uniformScale: number;
+  parallaxDisabled: boolean;
+  visibleContainers: VisibleContainerEntry[];
+  visibleHotspots: VisibleHotspotEntry[];
+  hoveredId: string | null;
+  stageRef: React.RefObject<HTMLDivElement | null>;
+  stageLayoutKey: string;
+  topCropRatio: number;
+}
+
+function DepthPlaneTooltipMotionOverlay({
   plane,
   smoothX,
   smoothY,
   uniformScale,
   parallaxDisabled,
-  planeHotspots,
-  planeContainers,
-  itemsById,
-  collectedSet,
-  openContainerSet,
-  getStatus,
+  visibleContainers,
+  visibleHotspots,
   hoveredId,
-  highlightedHotspotId,
-  scannerActive,
-  zoomOrigin,
   stageRef,
-}: DepthPlaneTooltipLayerProps) {
+  stageLayoutKey,
+  topCropRatio,
+}: DepthPlaneTooltipMotionOverlayProps) {
   const x = useTransform(smoothX, (nx) =>
     parallaxDisabled ? 0 : computeLayerOffset(nx, MULTI_PLANE_MAX_SHIFT_X, plane.depth)
   );
@@ -486,11 +543,10 @@ function DepthPlaneTooltipLayer({
     parallaxDisabled ? 0 : computeLayerOffset(ny, MULTI_PLANE_MAX_SHIFT_Y, plane.depth)
   );
 
-  if ((planeHotspots.length === 0 && planeContainers.length === 0) || zoomOrigin) return null;
   const hasHovered =
     hoveredId !== null &&
-    (planeHotspots.some((h) => h.id === hoveredId) ||
-      planeContainers.some((c) => c.id === hoveredId));
+    (visibleHotspots.some((e) => e.hotspot.id === hoveredId) ||
+      visibleContainers.some((e) => e.container.id === hoveredId));
   const activeScale = parallaxDisabled ? 1 : uniformScale;
   const overscanPct = activeScale * 100;
   const offsetPct = -((activeScale - 1) * 50);
@@ -511,87 +567,62 @@ function DepthPlaneTooltipLayer({
         hasHovered ? 'z-[37]' : 'z-[36]'
       }`}
     >
-      {planeContainers.map((container) => {
-        const isOpen = openContainerSet.has(container.id);
-        const hasUncollectedItem = container.containedItemIds.some(
-          (id) => !collectedSet.has(id)
-        );
-        const isHovered = hoveredId === container.id;
-        const isHighlighted = highlightedHotspotId === container.id;
-        const isScanTarget = scannerActive && !isOpen && hasUncollectedItem;
-        const showLabel = isHovered || isHighlighted || isScanTarget;
-        if (!showLabel) return null;
+      {visibleContainers.map(
+        ({ container, isOpen, hasUncollectedItem, isHovered, isHighlighted }) => {
+          const hitbox = !isOpen
+            ? container.closedHitbox
+            : hasUncollectedItem
+            ? container.openWithItemHitbox
+            : container.openEmptyHitbox;
+          const tone = getZoneTone(
+            hasUncollectedItem && !isOpen ? 'active-objective' : 'available'
+          );
+          const syntheticHotspot: RoomHotspot = {
+            id: container.id,
+            label: container.label,
+            subtitle: isOpen ? container.openSubtitle : container.closedSubtitle,
+            kind: 'item',
+            layer: container.layer,
+            x: hitbox.x,
+            y: hitbox.y,
+            width: hitbox.width,
+            height: hitbox.height,
+          };
 
-        const hitbox = !isOpen
-          ? container.closedHitbox
-          : hasUncollectedItem
-          ? container.openWithItemHitbox
-          : container.openEmptyHitbox;
-        const tone = getZoneTone(hasUncollectedItem && !isOpen ? 'active-objective' : 'available');
-        const syntheticHotspot: RoomHotspot = {
-          id: container.id,
-          label: container.label,
-          subtitle: isOpen ? container.openSubtitle : container.closedSubtitle,
-          kind: 'item',
-          layer: container.layer,
-          x: hitbox.x,
-          y: hitbox.y,
-          width: hitbox.width,
-          height: hitbox.height,
-        };
-
-        return (
-          <div
-            key={`tooltip-container-${container.id}`}
-            style={{
-              left: `${hitbox.x}%`,
-              top: `${hitbox.y}%`,
-              width: `${hitbox.width}%`,
-              height: `${hitbox.height}%`,
-            }}
-            className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 ${
-              isHovered ? 'z-30' : isHighlighted ? 'z-20' : 'z-10'
-            }`}
-          >
-            <HotspotLabelPill
-              hotspot={syntheticHotspot}
-              stageRef={stageRef}
-              pillClassName={
-                hasUncollectedItem && !isOpen
-                  ? tone.pill
-                  : 'bg-slate-950/92 border-slate-500/45 text-slate-100'
-              }
-              subText={isOpen ? container.openSubtitle : container.closedSubtitle}
-            />
-          </div>
-        );
-      })}
-      {planeHotspots.map((hotspot) => {
-        if (hotspot.containedIn && !openContainerSet.has(hotspot.containedIn)) {
-          return null;
+          return (
+            <div
+              key={`tooltip-container-${container.id}`}
+              style={{
+                left: `${hitbox.x}%`,
+                top: `${hitbox.y}%`,
+                width: `${hitbox.width}%`,
+                height: `${hitbox.height}%`,
+              }}
+              className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 ${
+                isHovered ? 'z-30' : isHighlighted ? 'z-20' : 'z-10'
+              }`}
+            >
+              <HotspotLabelPill
+                hotspot={syntheticHotspot}
+                stageRef={stageRef}
+                stageLayoutKey={stageLayoutKey}
+                topCropRatio={topCropRatio}
+                planeDepth={plane.depth}
+                parallaxDisabled={parallaxDisabled}
+                parallaxX={x}
+                parallaxY={y}
+                pillClassName={
+                  hasUncollectedItem && !isOpen
+                    ? tone.pill
+                    : 'bg-slate-950/92 border-slate-500/45 text-slate-100'
+                }
+                subText={isOpen ? container.openSubtitle : container.closedSubtitle}
+              />
+            </div>
+          );
         }
-        const status = getStatus(hotspot);
-        const itemDef =
-          hotspot.kind === 'item' && hotspot.itemId
-            ? itemsById.get(hotspot.itemId)
-            : undefined;
-        const isPhysicalRemovable = Boolean(itemDef?.sceneProp);
-        if (status === 'collected' && isPhysicalRemovable) {
-          return null;
-        }
-
-        const isHighlighted = highlightedHotspotId === hotspot.id;
-        const isHovered = hoveredId === hotspot.id;
-        const isExitReady =
-          hotspot.kind === 'exit' && status === 'active-objective';
-        const isScanTarget =
-          scannerActive &&
-          status !== 'completed' &&
-          status !== 'collected' &&
-          status !== 'locked';
-        const showLabel = isHovered || isHighlighted || isScanTarget || isExitReady;
-
-        if (!showLabel) return null;
+      )}
+      {visibleHotspots.map(({ hotspot, status, isHovered, isHighlighted }) => {
         const tone = getZoneTone(status);
 
         return (
@@ -610,6 +641,12 @@ function DepthPlaneTooltipLayer({
             <HotspotLabelPill
               hotspot={hotspot}
               stageRef={stageRef}
+              stageLayoutKey={stageLayoutKey}
+              topCropRatio={topCropRatio}
+              planeDepth={plane.depth}
+              parallaxDisabled={parallaxDisabled}
+              parallaxX={x}
+              parallaxY={y}
               pillClassName={tone.pill}
               subText={tone.subText}
             />
@@ -617,6 +654,104 @@ function DepthPlaneTooltipLayer({
         );
       })}
     </motion.div>
+  );
+}
+
+/**
+ * Renders hotspot label pills in a dedicated top stacking layer (above far/mid/near planes)
+ * while mirroring the exact parallax transform of their owning depth plane, so tooltips
+ * never clip behind holograms or foreground surfaces. Unmounted completely when idle.
+ */
+function DepthPlaneTooltipLayer({
+  plane,
+  smoothX,
+  smoothY,
+  uniformScale,
+  parallaxDisabled,
+  planeHotspots,
+  planeContainers,
+  itemsById,
+  collectedSet,
+  openContainerSet,
+  getStatus,
+  hoveredId,
+  highlightedHotspotId,
+  scannerActive,
+  zoomOrigin,
+  stageRef,
+  stageLayoutKey,
+  topCropRatio,
+}: DepthPlaneTooltipLayerProps) {
+  if ((planeHotspots.length === 0 && planeContainers.length === 0) || zoomOrigin) {
+    return null;
+  }
+
+  const visibleContainers: VisibleContainerEntry[] = [];
+  for (const container of planeContainers) {
+    const isOpen = openContainerSet.has(container.id);
+    const hasUncollectedItem = container.containedItemIds.some(
+      (id) => !collectedSet.has(id)
+    );
+    const isHovered = hoveredId === container.id;
+    const isHighlighted = highlightedHotspotId === container.id;
+    const isScanTarget = scannerActive && !isOpen && hasUncollectedItem;
+    if (isHovered || isHighlighted || isScanTarget) {
+      visibleContainers.push({
+        container,
+        isOpen,
+        hasUncollectedItem,
+        isHovered,
+        isHighlighted,
+      });
+    }
+  }
+
+  const visibleHotspots: VisibleHotspotEntry[] = [];
+  for (const hotspot of planeHotspots) {
+    if (hotspot.containedIn && !openContainerSet.has(hotspot.containedIn)) {
+      continue;
+    }
+    const status = getStatus(hotspot);
+    const itemDef =
+      hotspot.kind === 'item' && hotspot.itemId
+        ? itemsById.get(hotspot.itemId)
+        : undefined;
+    const isPhysicalRemovable = Boolean(itemDef?.sceneProp);
+    if (status === 'collected' && isPhysicalRemovable) {
+      continue;
+    }
+    const isHighlighted = highlightedHotspotId === hotspot.id;
+    const isHovered = hoveredId === hotspot.id;
+    const isExitReady =
+      hotspot.kind === 'exit' && status === 'active-objective';
+    const isScanTarget =
+      scannerActive &&
+      status !== 'completed' &&
+      status !== 'collected' &&
+      status !== 'locked';
+    if (isHovered || isHighlighted || isScanTarget || isExitReady) {
+      visibleHotspots.push({ hotspot, status, isHovered, isHighlighted });
+    }
+  }
+
+  if (visibleContainers.length === 0 && visibleHotspots.length === 0) {
+    return null;
+  }
+
+  return (
+    <DepthPlaneTooltipMotionOverlay
+      plane={plane}
+      smoothX={smoothX}
+      smoothY={smoothY}
+      uniformScale={uniformScale}
+      parallaxDisabled={parallaxDisabled}
+      visibleContainers={visibleContainers}
+      visibleHotspots={visibleHotspots}
+      hoveredId={hoveredId}
+      stageRef={stageRef}
+      stageLayoutKey={stageLayoutKey}
+      topCropRatio={topCropRatio}
+    />
   );
 }
 
@@ -1075,6 +1210,7 @@ export default function SceneStage25D({
   const prefersReducedMotion = Boolean(useReducedMotion());
   const stageRef = useRef<HTMLDivElement>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [fallbackStageSize, setFallbackStageSize] = useState({ width: 0, height: 0 });
   const [viewportLayout, setViewportLayout] = useState(() =>
     typeof window !== 'undefined'
       ? computeFullScreenStageLayout(window.innerWidth, window.innerHeight)
@@ -1092,6 +1228,36 @@ export default function SceneStage25D({
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [fullScreen]);
+
+  useEffect(() => {
+    if (fullScreen || typeof window === 'undefined') return;
+    const el = stageRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+      setFallbackStageSize((prev) =>
+        prev.width === w && prev.height === h ? prev : { width: w, height: h }
+      );
+    };
+    updateSize();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateSize);
+      ro.observe(el);
+    }
+    window.addEventListener('resize', updateSize);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
+  }, [fullScreen]);
+
+  const stageLayoutKey = fullScreen
+    ? `${viewportLayout.stageWidth}x${viewportLayout.stageHeight}`
+    : `${fallbackStageSize.width}x${fallbackStageSize.height}`;
+  const topCropRatio = fullScreen ? viewportLayout.topCropRatio : 0;
 
   // Smooth spring normalized pointer [-0.5, 0.5] driving all depth planes at 60fps without React re-renders
   const pointerX = useMotionValue(0);
@@ -1314,6 +1480,8 @@ export default function SceneStage25D({
                 scannerActive={scannerActive}
                 zoomOrigin={zoomOrigin}
                 stageRef={stageRef}
+                stageLayoutKey={stageLayoutKey}
+                topCropRatio={topCropRatio}
               />
             ))}
           </>
@@ -1339,6 +1507,8 @@ export default function SceneStage25D({
               zoomOrigin={zoomOrigin}
               prefersReducedMotion={prefersReducedMotion}
               stageRef={stageRef}
+              stageLayoutKey={stageLayoutKey}
+              topCropRatio={topCropRatio}
             />
           </div>
         )}

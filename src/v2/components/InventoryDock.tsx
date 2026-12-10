@@ -62,7 +62,11 @@ function SlotPortalTooltip({
         }
       );
 
-      setPos({ top: next.top, left: next.left, ready: true });
+      setPos((prev) =>
+        prev.ready && prev.top === next.top && prev.left === next.left
+          ? prev
+          : { top: next.top, left: next.left, ready: true }
+      );
     };
 
     update();
@@ -94,7 +98,7 @@ function SlotPortalTooltip({
     <AnimatePresence>
       {item && (
         <motion.div
-          key={`${item.id}-${status}`}
+          key="slot-portal-tooltip"
           ref={tooltipRef}
           role="tooltip"
           initial={{ opacity: 0, y: 4, scale: 0.96 }}
@@ -298,11 +302,21 @@ export default function InventoryDock({
                     ? { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
                     : SPRING_SNAPPY
                 }
-                onMouseEnter={() => setHoveredSlotId(item.id)}
-                onMouseLeave={() => {
+                onPointerEnter={(e) => {
+                  if (e.pointerType !== 'touch') setHoveredSlotId(item.id);
+                }}
+                onPointerLeave={() => {
                   if (hoveredSlotId === item.id) setHoveredSlotId(null);
                 }}
-                onFocus={() => setHoveredSlotId(item.id)}
+                onFocus={(e) => {
+                  try {
+                    if (e.currentTarget.matches(':focus-visible')) {
+                      setHoveredSlotId(item.id);
+                    }
+                  } catch {
+                    setHoveredSlotId(item.id);
+                  }
+                }}
                 onBlur={() => {
                   if (hoveredSlotId === item.id) setHoveredSlotId(null);
                 }}

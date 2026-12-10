@@ -9,28 +9,17 @@ export interface RectLike {
   height: number;
 }
 
-export type HotspotTooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
+export type HotspotTooltipPlacement = 'top' | 'bottom';
 
 export function getHotspotTooltipAnchor(
-  hotspot: Pick<RoomHotspot, 'x' | 'y' | 'width' | 'height'>
+  hotspot: Pick<RoomHotspot, 'x' | 'y' | 'width' | 'height'>,
+  options?: { topCropRatio?: number }
 ): { placement: HotspotTooltipPlacement; className: string } {
   const halfH = (hotspot.height ?? 12) / 2;
   const topEdge = hotspot.y - halfH;
+  const visibleTopPct = Math.max(0, Math.min(0.4, options?.topCropRatio ?? 0)) * 100;
 
-  if (hotspot.y > 84) {
-    if (hotspot.x > 65) {
-      return {
-        placement: 'left',
-        className: 'right-full mr-2 top-1/2 -translate-y-1/2',
-      };
-    }
-    return {
-      placement: 'right',
-      className: 'left-full ml-2 top-1/2 -translate-y-1/2',
-    };
-  }
-
-  const placeBelow = topEdge < 14 || hotspot.y < 24;
+  const placeBelow = topEdge - visibleTopPct < 14 || hotspot.y - visibleTopPct < 24;
   const verticalClass = placeBelow ? 'top-full mt-2' : 'bottom-full mb-2';
   const placement: HotspotTooltipPlacement = placeBelow ? 'bottom' : 'top';
 
@@ -94,43 +83,24 @@ export function computeViewportClampedTooltip(
   tooltipSize: { width: number; height: number },
   viewport: { width: number; height: number },
   options?: {
-    preferredPlacement?: 'bottom' | 'top' | 'right';
+    preferredPlacement?: 'bottom' | 'top';
     gap?: number;
     margin?: number;
-    anchorRightOfRect?: RectLike | null;
   }
 ): {
   top: number;
   left: number;
   arrowLeft: number;
-  placement: 'bottom' | 'top' | 'right';
+  placement: 'bottom' | 'top';
 } {
-  const preferredPlacement = options?.preferredPlacement ?? 'bottom';
+  const verticalPreference: 'bottom' | 'top' =
+    options?.preferredPlacement === 'top' ? 'top' : 'bottom';
   const gap = options?.gap ?? 8;
   const margin = options?.margin ?? 12;
-  const anchorRightOfRect = options?.anchorRightOfRect ?? null;
 
   const triggerCenterX = triggerRect.left + triggerRect.width / 2;
   const maxArrowX = Math.max(14, tooltipSize.width - 14);
 
-  if (preferredPlacement === 'right') {
-    const rightAnchor = anchorRightOfRect ? anchorRightOfRect.right : triggerRect.right;
-    const candidateLeft = rightAnchor + gap;
-    if (candidateLeft + tooltipSize.width <= viewport.width - margin) {
-      const rawTop = triggerRect.top + triggerRect.height / 2 - tooltipSize.height / 2;
-      const maxTop = Math.max(margin, viewport.height - tooltipSize.height - margin);
-      const top = Math.max(margin, Math.min(maxTop, rawTop));
-      return {
-        top: roundOffset(top),
-        left: roundOffset(candidateLeft),
-        arrowLeft: roundOffset(Math.max(14, Math.min(maxArrowX, triggerCenterX - candidateLeft))),
-        placement: 'right',
-      };
-    }
-  }
-
-  const verticalPreference: 'bottom' | 'top' =
-    preferredPlacement === 'top' ? 'top' : 'bottom';
   const spaceTop = triggerRect.top - margin;
   const spaceBottom = viewport.height - triggerRect.bottom - margin;
 
