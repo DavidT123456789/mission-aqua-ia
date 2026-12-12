@@ -221,26 +221,26 @@ test('Cloudflare middleware and handlers enforce security, ENT iframe compatibil
   });
   assert.equal(res413.status, 413);
 
-  // /api/dev-auth defaults to 'dev123' when DEV_PASSWORD is unset, and rejects wrong passwords with 401
-  const devDefault200 = await cfDevAuth({
+  // /api/dev-auth returns 503 when DEV_PASSWORD is unset, and rejects wrong passwords with 401 when configured
+  const devUnconfigured503 = await cfDevAuth({
     request: new Request('https://aqua.example/api/dev-auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: 'dev123' }),
+      body: JSON.stringify({ password: 'any-password' }),
     }),
     env: {},
   });
-  assert.equal(devDefault200.status, 200);
+  assert.equal(devUnconfigured503.status, 503);
 
-  const devDefault401 = await cfDevAuth({
+  const devWrong401 = await cfDevAuth({
     request: new Request('https://aqua.example/api/dev-auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: 'wrong' }),
     }),
-    env: {},
+    env: { DEV_PASSWORD: 'secret-prof-password' },
   });
-  assert.equal(devDefault401.status, 401);
+  assert.equal(devWrong401.status, 401);
 
   // /api/dev-auth succeeds with matching DEV_PASSWORD
   const dev200 = await cfDevAuth({
@@ -293,13 +293,15 @@ test('Cloudflare middleware and handlers enforce security, ENT iframe compatibil
   assert.ok(genData.imageUrl.startsWith('data:image/svg+xml'));
 });
 
-test('getActForLevel maps levels 1..13 to Acts 1, 2, 3', () => {
+test('getActForLevel maps levels 1..13 to Acts 1, 2, 3, 4', () => {
   assert.equal(getActForLevel(1)?.id, 1);
   assert.equal(getActForLevel(3)?.id, 1);
   assert.equal(getActForLevel(4)?.id, 2);
-  assert.equal(getActForLevel(10)?.id, 2);
-  assert.equal(getActForLevel(11)?.id, 3);
-  assert.equal(getActForLevel(13)?.id, 3);
+  assert.equal(getActForLevel(8)?.id, 2);
+  assert.equal(getActForLevel(9)?.id, 3);
+  assert.equal(getActForLevel(10)?.id, 3);
+  assert.equal(getActForLevel(11)?.id, 4);
+  assert.equal(getActForLevel(13)?.id, 4);
   assert.equal(getActForLevel(0), undefined);
   assert.equal(getActForLevel(14), undefined);
 });

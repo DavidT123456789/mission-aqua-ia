@@ -88,6 +88,10 @@ export const TERMS_DICTIONARY: Record<string, { title: string; definition: strin
   'Latence': {
     title: 'Latence (Temps de réponse)',
     definition: 'Délai entre l\'envoi d\'une demande et la réception du résultat (mesuré en millisecondes, ms). Plus la latence est faible, plus le système réagit vite.'
+  },
+  'Chaleur fatale': {
+    title: 'Chaleur fatale (Chaleur perdue)',
+    definition: 'Chaleur résiduelle inévitablement produite par le fonctionnement des machines (comme les serveurs). Au lieu de la gaspiller dans l\'air, on peut la récupérer pour chauffer des logements ou des piscines.'
   }
 };
 

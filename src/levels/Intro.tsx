@@ -14,7 +14,7 @@ import {
   pinActiveImageUrls,
   preloadImageUrls,
 } from '../v2/utils/assetPreloader';
-import { LEVEL_NAMES } from '../constants';
+import { LEVEL_NAMES, MISSION_ACTS, TOTAL_PLAYABLE_LEVELS, OUTRO_LEVEL } from '../constants';
 import { EASE_OUT_EXPO, EASE_IN_OUT } from '../utils/motion';
 
 const TITLE_HD_COMPOSITE = '/v2/title/hd-composite.webp';
@@ -69,7 +69,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
   );
 
   const savedResumeRoom =
-    hasSavedGame && savedGameInfo && savedGameInfo.level >= 1 && savedGameInfo.level <= 13
+    hasSavedGame && savedGameInfo && savedGameInfo.level >= 1 && savedGameInfo.level <= TOTAL_PLAYABLE_LEVELS
       ? getRoomForLevel(
           savedGameInfo.isActCheckpointOver && savedGameInfo.actCheckpointLevel
             ? savedGameInfo.actCheckpointLevel
@@ -158,7 +158,7 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
     }
   }, [hasSavedGame]);
 
-  const isFinished = savedGameInfo?.level === 14;
+  const isFinished = savedGameInfo?.level === OUTRO_LEVEL;
   const savedAgentLabel = savedGameInfo?.nickname
     ? savedGameInfo.nickname.toLowerCase().startsWith('agent')
       ? savedGameInfo.nickname
@@ -339,8 +339,8 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                 }}
                 className="text-xs sm:text-sm font-medium text-slate-200/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
               >
-                Escape game · <span className="font-mono text-white">3 actes</span> ·{' '}
-                <span className="font-mono text-white">13 niveaux</span>
+                Escape game · <span className="font-mono text-white">{MISSION_ACTS.length} actes</span> ·{' '}
+                <span className="font-mono text-white">{TOTAL_PLAYABLE_LEVELS} niveaux</span>
               </motion.p>
             </div>
 
@@ -451,8 +451,8 @@ export default function Intro({ onStart, hasSavedGame, savedGameInfo, onLoadGame
                                 {isFinished
                                   ? `${savedGameInfo.nickname ? `${savedGameInfo.nickname} · ` : ''}${savedGameInfo.score} pts`
                                   : savedGameInfo.isActCheckpointOver && savedGameInfo.actCheckpointLevel
-                                  ? `${savedGameInfo.actCheckpointLabel ? `${savedGameInfo.actCheckpointLabel} · ` : ''}Niveau ${savedGameInfo.actCheckpointLevel}/13 : ${LEVEL_NAMES[savedGameInfo.actCheckpointLevel] || `Mission ${savedGameInfo.actCheckpointLevel}`}`
-                                  : `Niveau ${savedGameInfo.level}/13 : ${LEVEL_NAMES[savedGameInfo.level] || `Mission ${savedGameInfo.level}`}`}
+                                  ? `${savedGameInfo.actCheckpointLabel ? `${savedGameInfo.actCheckpointLabel} · ` : ''}Niveau ${savedGameInfo.actCheckpointLevel}/${TOTAL_PLAYABLE_LEVELS} : ${LEVEL_NAMES[savedGameInfo.actCheckpointLevel] || `Mission ${savedGameInfo.actCheckpointLevel}`}`
+                                  : `Niveau ${savedGameInfo.level}/${TOTAL_PLAYABLE_LEVELS} : ${LEVEL_NAMES[savedGameInfo.level] || `Mission ${savedGameInfo.level}`}`}
                               </div>
                             )}
                             {savedGameInfo && (

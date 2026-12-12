@@ -1,3 +1,4 @@
+import { getActById, type ActId } from '../../constants';
 import type {
   HydraTone,
   InventoryItem,
@@ -51,7 +52,7 @@ import {
 
 export interface RoomConfig {
   id: RoomId;
-  actId: 1 | 2 | 3;
+  actId: ActId;
   hudLabel: string;
   mapTitle: string;
   startLevel: PlayableLevel;
@@ -76,14 +77,24 @@ export interface RoomConfig {
   };
 }
 
+function getRoomLevelRange(actId: ActId): {
+  startLevel: PlayableLevel;
+  endLevel: PlayableLevel;
+} {
+  const { startLevel, endLevel } = getActById(actId);
+  return {
+    startLevel: startLevel as PlayableLevel,
+    endLevel: endLevel as PlayableLevel,
+  };
+}
+
 export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
   salle1: {
     id: 'salle1',
     actId: 1,
     hudLabel: 'Acte I · Station de Pompage',
     mapTitle: 'Station de Pompage',
-    startLevel: 1,
-    endLevel: 3,
+    ...getRoomLevelRange(1),
     alertImageUrl: '/v2/rooms/salle1/far-alert.webp',
     stabilizedImageUrl: '/v2/rooms/salle1/far-stabilized.webp',
     parallaxPlanes: ACT1_PARALLAX_PLANES,
@@ -129,8 +140,7 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     actId: 2,
     hudLabel: 'Acte II · Cœur HYDRA',
     mapTitle: 'Cœur du Datacenter',
-    startLevel: 4,
-    endLevel: 8,
+    ...getRoomLevelRange(2),
     alertImageUrl: '/v2/rooms/salle2/far-alert.webp',
     stabilizedImageUrl: '/v2/rooms/salle2/far-stabilized.webp',
     parallaxPlanes: SALLE2_PARALLAX_PLANES,
@@ -144,16 +154,15 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
     exitLockedMessage:
       "L'ascenseur vers la Salle de Gouvernance reste verrouillé tant que les 5 systèmes du Cœur HYDRA ne sont pas stabilisés.",
     visitMessage:
-      'Vous revisitez le Cœur du Datacenter HYDRA (100 % assaini). Consultez vos rapports ou cliquez sur la porte vitrée pour reprendre votre mission.',
+      'Vous revisitez le Cœur du Datacenter HYDRA (100 % assaini). Consultez vos rapports ou cliquez sur l’ascenseur panoramique pour reprendre votre mission.',
     getGuideMessage: getSalle2GuideMessage,
   },
   salle3: {
     id: 'salle3',
-    actId: 2,
-    hudLabel: 'Acte II · Gouvernance & Audit',
+    actId: 3,
+    hudLabel: 'Acte III · Gouvernance & Audit',
     mapTitle: 'Gouvernance & Audit',
-    startLevel: 9,
-    endLevel: 10,
+    ...getRoomLevelRange(3),
     alertImageUrl: '/v2/rooms/salle3/far-alert.webp',
     stabilizedImageUrl: '/v2/rooms/salle3/far-stabilized.webp',
     parallaxPlanes: SALLE3_PARALLAX_PLANES,
@@ -172,11 +181,10 @@ export const ROOM_CONFIGS: Record<RoomId, RoomConfig> = {
   },
   salle4: {
     id: 'salle4',
-    actId: 3,
-    hudLabel: 'Acte III · Observatoire Symbiose',
+    actId: 4,
+    hudLabel: 'Acte IV · Observatoire Symbiose',
     mapTitle: 'Observatoire Symbiose',
-    startLevel: 11,
-    endLevel: 13,
+    ...getRoomLevelRange(4),
     alertImageUrl: '/v2/rooms/salle4/far-alert.webp',
     stabilizedImageUrl: '/v2/rooms/salle4/far-stabilized.webp',
     parallaxPlanes: SALLE4_PARALLAX_PLANES,

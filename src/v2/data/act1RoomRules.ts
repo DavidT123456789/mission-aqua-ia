@@ -81,6 +81,6 @@ export function getAct1RoomGuideMessage(state: Act1RoomState): {
   return {
     emotion: 'thinking',
     message:
-      "Le refroidissement est régulé, mais une fuite souterraine vide encore le bassin. Ouvrez la table holographique au centre-droit pour localiser le secteur touché.",
+      "Le refroidissement est régulé, mais une fuite souterraine vide encore le réseau municipal. Ouvrez la table holographique au centre-droit pour localiser le secteur touché.",
   };
 }

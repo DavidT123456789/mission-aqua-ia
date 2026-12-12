@@ -32,7 +32,7 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake, diegetic
       { id: 2, text: <>Compenser le pompage local pour le <TechTerm term="Machine Learning">machine learning</TechTerm> en plantant des arbres dans un autre pays.</>, good: false },
       { id: 3, text: <>Autoriser un appoint ponctuel sur le réseau d'eau potable lors des pics de calcul des <TechTerm term="Serveur">serveurs</TechTerm>, sur simple déclaration.</>, good: false },
       { id: 4, text: <>Interdiction d'entraîner des <TechTerm term="LLM">LLM</TechTerm> géants pour des tâches simples.</>, good: true },
-      { id: 5, text: <>Réutilisation obligatoire de la chaleur fatale des <TechTerm term="Datacenter">datacenters</TechTerm>.</>, good: true },
+      { id: 5, text: <>Réutilisation obligatoire de la <TechTerm term="Chaleur fatale">chaleur fatale</TechTerm> des <TechTerm term="Datacenter">datacenters</TechTerm>.</>, good: true },
       { id: 6, text: <>Remplacer l'étude d'impact préalable des infrastructures <TechTerm term="Cloud">cloud</TechTerm> par un bilan publié 3 ans après l'ouverture.</>, good: false },
       { id: 7, text: <>Évaluation du coût écologique avant chaque déploiement d'<TechTerm term="Algorithme">algorithme</TechTerm> majeur.</>, good: true },
       { id: 8, text: <>Remplacer les quotas d'eau de l'<TechTerm term="IA Générative">IA générative</TechTerm> par un label « Éco-IA » auto-déclaré sans contrôle.</>, good: false },
@@ -102,7 +102,7 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake, diegetic
                   title: 'CHARTE ADOPTÉE',
                   message: (
                     <>
-                      Vous avez déjoué les faux-semblants du <strong>greenwashing</strong> pour imposer des règles locales réelles et mesurables. Place à l'<strong>Acte III : le mode Symbiose</strong> !
+                      Vous avez déjoué les faux-semblants du <strong>greenwashing</strong> pour imposer des règles locales réelles et mesurables. Place à l'<strong>Acte IV : le mode Symbiose</strong> !
                     </>
                   ),
                 }
@@ -236,7 +236,7 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake, diegetic
               onClick={onComplete}
               tone="emerald"
               label="OUVRIR LE PONT SYMBIOSE"
-              sublabel="Charte adoptée — Acte III prêt"
+              sublabel="Charte adoptée — Acte IV prêt"
               icon={<ArrowRight className="w-4 h-4 shrink-0" />}
               showEnterKey
               hotkeyEnter
@@ -264,7 +264,7 @@ export default function Level10({ onComplete, onScoreUpdate, onMistake, diegetic
                   title="CHARTE ADOPTÉE"
                   description={
                     <>
-                      La charte est adoptée ! Vous avez su déjouer les faux-semblants du <strong>greenwashing</strong> (compensation à l'étranger, labels auto-déclarés) pour imposer des règles locales réelles et mesurables. Place maintenant à l'<strong>Acte III : le mode Symbiose</strong> pour mettre l'IA au service de la planète !
+                      La charte est adoptée ! Vous avez su déjouer les faux-semblants du <strong>greenwashing</strong> (compensation à l'étranger, labels auto-déclarés) pour imposer des règles locales réelles et mesurables. Place maintenant à l'<strong>Acte IV : le mode Symbiose</strong> pour mettre l'IA au service de la planète !
                     </>
                   }
                   buttonLabel="PASSER EN MODE SYMBIOSE"

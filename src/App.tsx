@@ -1,14 +1,17 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'motion/react';
-import { GraduationCap, BookOpen, X, Lock, FileText } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import HUD from './components/HUD';
+import GlossaryModal from './components/GlossaryModal';
+import TeacherAccessModal from './components/TeacherAccessModal';
 import { NaiaHintContext } from './components/NaiaContext';
 import { soundManager } from './utils/soundManager';
 import { safeGetItem, safeSetItem, safeRemoveItem } from './utils/safeStorage';
-import { EASE_OUT_EXPO, MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION } from './utils/motion';
+import { EASE_OUT_EXPO } from './utils/motion';
 import {
   LEVEL_NAMES,
+  TOTAL_PLAYABLE_LEVELS,
+  OUTRO_LEVEL,
   HEART_COST_POINTS,
   MISTAKE_SCORE_PENALTY,
   TERM_DISCOVERY_POINTS,
@@ -138,10 +141,19 @@ function resolveLegacyElapsedSeconds(raw: {
 function parseActCheckpoint(raw: unknown): ActCheckpoint | null {
   if (!raw || typeof raw !== 'object') return null;
   const candidate = raw as Partial<ActCheckpoint> & { timeLeft?: unknown; extraTimeBought?: unknown };
-  if (candidate.actId !== 1 && candidate.actId !== 2 && candidate.actId !== 3) return null;
-  if (typeof candidate.level !== 'number' || candidate.level < 1 || candidate.level > 13) return null;
+  if (
+    candidate.actId !== 1 &&
+    candidate.actId !== 2 &&
+    candidate.actId !== 3 &&
+    candidate.actId !== 4
+  ) {
+    return null;
+  }
+  if (typeof candidate.level !== 'number' || candidate.level < 1 || candidate.level > TOTAL_PLAYABLE_LEVELS) return null;
+  const matchedAct = getActForLevel(candidate.level);
+  if (!matchedAct) return null;
   return {
-    actId: candidate.actId,
+    actId: matchedAct.id,
     level: candidate.level,
     score: typeof candidate.score === 'number' ? Math.max(0, candidate.score) : 0,
     baseNetworkWater:
@@ -161,7 +173,7 @@ function buildSavedGameInfo(data: {
   nickname?: string;
   actCheckpoint?: ActCheckpoint | null;
 }): SavedGameInfo {
-  const isPermanentFail = data.level < 14 && data.lives <= 0 && data.secondChanceUsed;
+  const isPermanentFail = data.level < OUTRO_LEVEL && data.lives <= 0 && data.secondChanceUsed;
   const currentAct = getActForLevel(data.level);
   const isActCheckpointOver = Boolean(isPermanentFail && currentAct && currentAct.id > 1);
   const cp =
@@ -174,7 +186,7 @@ function buildSavedGameInfo(data: {
     score: data.score,
     elapsedSeconds: data.elapsedSeconds,
     nickname: data.nickname || '',
-    isLockedOut: data.level < 14 && data.lives <= 0 && !data.secondChanceUsed,
+    isLockedOut: data.level < OUTRO_LEVEL && data.lives <= 0 && !data.secondChanceUsed,
     isActCheckpointOver,
     actCheckpointLabel: isActCheckpointOver ? currentAct?.label : undefined,
     actCheckpointLevel: isActCheckpointOver ? cp?.level ?? currentAct?.startLevel : undefined,
@@ -244,7 +256,6 @@ export default function App() {
   const [roomReadyToExit, setRoomReadyToExit] = useState<RoomId | null>(null);
   const [activeCinematic, setActiveCinematic] = useState<CinematicPreviewId | null>(null);
   const [visitingRoom, setVisitingRoom] = useState<RoomId | null>(null);
-  const [midActHealCueKey, setMidActHealCueKey] = useState(0);
 
   // Persistence & Sound State
   const [isMuted, setIsMuted] = useState(() => safeGetItem('hydrosave_muted') === 'true');
@@ -341,18 +352,18 @@ export default function App() {
     if (level === 0) {
       preloadLevel(1);
       preloadLevel(2);
-      if (savedGameInfo?.level && savedGameInfo.level > 0 && savedGameInfo.level <= 14) {
+      if (savedGameInfo?.level && savedGameInfo.level > 0 && savedGameInfo.level <= OUTRO_LEVEL) {
         preloadLevel(savedGameInfo.level);
         preloadLevel(savedGameInfo.level + 1);
       }
       if (
         savedGameInfo?.actCheckpointLevel &&
         savedGameInfo.actCheckpointLevel > 0 &&
-        savedGameInfo.actCheckpointLevel <= 14
+        savedGameInfo.actCheckpointLevel <= OUTRO_LEVEL
       ) {
         preloadLevel(savedGameInfo.actCheckpointLevel);
       }
-    } else if (level >= 1 && level < 14) {
+    } else if (level >= 1 && level < OUTRO_LEVEL) {
       preloadLevel(level + 1);
       preloadLevel(level + 2);
       preloadGameOver().catch(() => {});
@@ -362,10 +373,10 @@ export default function App() {
   useEffect(() => {
     if (level === 0) {
       document.title = 'Mission Aqua IA';
-    } else if (level === 14) {
+    } else if (level === OUTRO_LEVEL) {
       document.title = 'Mission Aqua IA : Mission Réussie !';
     } else {
-      document.title = `Mission Aqua IA · Niveau ${level}/13 : ${LEVEL_NAMES[level] || `Mission ${level}`}`;
+      document.title = `Mission Aqua IA · Niveau ${level}/${TOTAL_PLAYABLE_LEVELS} : ${LEVEL_NAMES[level] || `Mission ${level}`}`;
     }
   }, [level]);
 
@@ -622,7 +633,7 @@ export default function App() {
   const leaderboardRecordedRef = useRef(false);
 
   useEffect(() => {
-    if (level < 14) {
+    if (level < OUTRO_LEVEL) {
       leaderboardRecordedRef.current = false;
       return;
     }
@@ -671,7 +682,6 @@ export default function App() {
     setRoomReadyToExit(null);
     setActiveCinematic(null);
     setVisitingRoom(null);
-    setMidActHealCueKey(0);
     discoveredTermsRef.current = [];
     window.dispatchEvent(new CustomEvent('resetDiscoveredTerms'));
   };
@@ -747,7 +757,7 @@ export default function App() {
       const loadedPermanentFail = loadedLevel < 14 && loadedLives <= 0 && loadedSecondChanceUsed;
       const loadedAct = getActForLevel(loadedLevel);
 
-      // Si la sauvegarde provient d'un Game Over en Acte II ou III, restaurer directement le point de contrôle d'acte
+      // Si la sauvegarde provient d'un Game Over en Acte II, III ou IV, restaurer directement le point de contrôle d'acte
       if (loadedPermanentFail && loadedAct && loadedAct.id > 1) {
         const cp: ActCheckpoint =
           loadedCheckpoint && loadedCheckpoint.actId === loadedAct.id
@@ -844,9 +854,6 @@ export default function App() {
   const [showDevModal, setShowDevModal] = useState(false);
   const [showTeacherKit, setShowTeacherKit] = useState(false);
   const [skipTitleSplash, setSkipTitleSplash] = useState(false);
-  const [devPassword, setDevPassword] = useState('');
-  const [devError, setDevError] = useState<string | null>(null);
-  const [isDevLoading, setIsDevLoading] = useState(false);
   const footerClickTimesRef = useRef<number[]>([]);
 
   const handleFooterCreditClick = () => {
@@ -891,7 +898,7 @@ export default function App() {
   const hasLives = lives > 0;
 
   useEffect(() => {
-    if (!isActive || isTabHidden || showTeacherKit || activeCinematic !== null || visitingRoom !== null || !hasLives || level <= 0 || level >= 13) {
+    if (!isActive || isTabHidden || showTeacherKit || activeCinematic !== null || visitingRoom !== null || !hasLives || level <= 0 || level >= TOTAL_PLAYABLE_LEVELS) {
       return;
     }
     const interval = setInterval(() => {
@@ -909,8 +916,6 @@ export default function App() {
         setShowGlossary(false);
         setShowDevModal(false);
         setShowTeacherKit(false);
-        setDevError(null);
-        setDevPassword('');
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -966,7 +971,6 @@ export default function App() {
     setRoomReadyToExit(null);
     setActiveCinematic(null);
     setVisitingRoom(null);
-    setMidActHealCueKey(0);
     soundManager.playStart();
   };
 
@@ -1044,13 +1048,9 @@ export default function App() {
       const room = ROOM_CONFIGS[roomId];
       if (solvedLevel < room.endLevel) {
         const next = (solvedLevel + 1) as PlayableLevel;
-        const { nextLives, restoreKind } = getLevelTransitionLifeRecovery(next, lives);
+        const { nextLives } = getLevelTransitionLifeRecovery(next, lives);
         if (nextLives !== lives) {
           setLives(nextLives);
-        }
-        if (restoreKind === 'plus_one') {
-          soundManager.playHeartRestore();
-          setMidActHealCueKey((k) => k + 1);
         }
         progressSnapshotRef.current = {
           ...progressSnapshotRef.current,
@@ -1199,47 +1199,6 @@ export default function App() {
     });
   };
 
-  const handleDevSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!devPassword.trim() || isDevLoading) return;
-    setIsDevLoading(true);
-    setDevError(null);
-    try {
-      const res = await fetch('/api/dev-auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: devPassword })
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        if (res.status === 401) {
-          setDevError('Mot de passe incorrect.');
-        } else if (res.status === 503) {
-          setDevError(data?.error || 'Mode enseignant non configuré sur le serveur.');
-        } else {
-          setDevError("Service d'authentification indisponible.");
-        }
-        soundManager.playError();
-        return;
-      }
-      if (data?.answers && typeof data.answers === 'object') {
-        setDevAnswers(data.answers);
-        setShowDevModal(false);
-        setDevPassword('');
-        setDevError(null);
-        soundManager.playBadgeUnlock();
-      } else {
-        setDevError("Réponse invalide du serveur d'authentification.");
-        soundManager.playError();
-      }
-    } catch {
-      setDevError("Serveur d'authentification inaccessible.");
-      soundManager.playError();
-    } finally {
-      setIsDevLoading(false);
-    }
-  };
-
   const restoreIfGameOverDev = () => {
     if (lives <= 0) setLives(3);
   };
@@ -1252,11 +1211,11 @@ export default function App() {
     if (targetLevel <= 2) {
       setBaseNetworkWater(0);
       setDevWaterBonus(false);
-    } else if (targetLevel >= 13) {
+    } else if (targetLevel >= TOTAL_PLAYABLE_LEVELS) {
       setBaseNetworkWater(86);
-      if (targetLevel === 14 && !finalEvaluation) {
+      if (targetLevel === OUTRO_LEVEL && !finalEvaluation) {
         setDevWaterBonus(true);
-      } else if (targetLevel === 13) {
+      } else if (targetLevel === TOTAL_PLAYABLE_LEVELS) {
         setDevWaterBonus(false);
       }
     } else {
@@ -1302,7 +1261,7 @@ export default function App() {
   };
 
   const skipLevelDev = () => {
-    if (level >= 14) return;
+    if (level >= OUTRO_LEVEL) return;
     restoreIfGameOverDev();
     setRoomReadyToExit(null);
     setActiveCinematic(null);
@@ -1312,21 +1271,21 @@ export default function App() {
       setLevel(1);
       return;
     }
-    if (level === 13) {
+    if (level === TOTAL_PLAYABLE_LEVELS) {
       setDevWaterBonus(true);
     }
     handleScoreUpdate(200, NETWORK_WATER_BY_LEVEL[level] ?? 0, false);
-    if (level === 13) {
+    if (level === TOTAL_PLAYABLE_LEVELS) {
       soundManager.playVictory();
       triggerCelebration(140);
-      jumpToLevelDev(14);
+      jumpToLevelDev(OUTRO_LEVEL);
       return;
     }
     jumpToLevelDev(level + 1);
   };
 
   const buyHeart = useCallback(() => {
-    if (level > 0 && level < 13 && score >= HEART_COST_POINTS && lives > 0 && lives < 3) {
+    if (level > 0 && level < TOTAL_PLAYABLE_LEVELS && score >= HEART_COST_POINTS && lives > 0 && lives < 3) {
       setScore((s) => {
         const next = s - HEART_COST_POINTS;
         scoreRef.current = next;
@@ -1357,7 +1316,7 @@ export default function App() {
     activeRoom && lives > 0 && activeCinematic === null
   );
   const isVisitingRoom25D = Boolean(
-    visitingRoom && level >= 1 && level < 14 && lives > 0 && activeCinematic === null
+    visitingRoom && level >= 1 && level < OUTRO_LEVEL && lives > 0 && activeCinematic === null
   );
   const isViewingRoom25D = isActiveRoom25D || isVisitingRoom25D;
   const displayedRoomConfig = visitingRoom
@@ -1403,7 +1362,7 @@ export default function App() {
 
   // Warm Game Over backdrop only when player is down to their last life
   useEffect(() => {
-    if (lives === 1 && level > 0 && level < 13) {
+    if (lives === 1 && level > 0 && level < TOTAL_PLAYABLE_LEVELS) {
       return preloadImageUrls(['/chapters/gameover.webp'], 'idle');
     }
   }, [lives, level]);
@@ -1424,7 +1383,7 @@ export default function App() {
       }
     >
       {/* Decorative background elements (skipped for Intro/2.5D Rooms/GameOver/Outro which have dedicated backdrops) */}
-      {level > 0 && level < 14 && lives > 0 && !isViewingRoom25D && activeCinematic === null && <Background level={level} />}
+      {level > 0 && level < OUTRO_LEVEL && lives > 0 && !isViewingRoom25D && activeCinematic === null && <Background level={level} />}
       {/* Success Flash Overlay */}
       <AnimatePresence>
         {isSuccessFlash && !prefersReducedMotion && (
@@ -1489,7 +1448,7 @@ export default function App() {
         completedCountOverride={completedCountOverride}
         visitingRoom={visitingRoom}
         onVisitRoom={(targetRoomId) => {
-          if (level >= 1 && level < 14) setVisitingRoom(targetRoomId);
+          if (level >= 1 && level < OUTRO_LEVEL) setVisitingRoom(targetRoomId);
         }}
         onExitVisitMode={() => setVisitingRoom(null)}
       />
@@ -1497,165 +1456,27 @@ export default function App() {
       {/* Glossary Modal */}
       <AnimatePresence>
         {showGlossary && (
-          <motion.div
-            {...MODAL_BACKDROP_MOTION}
-            onClick={() => setShowGlossary(false)}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm"
-          >
-            <motion.div 
-              {...MODAL_PANEL_MOTION}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl max-w-3xl w-full max-h-[84vh] flex flex-col overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)]"
-            >
-              <div className="flex justify-between items-center bg-slate-900/95 px-5 py-4 border-b border-white/10 shrink-0">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-lg sm:text-xl font-bold text-emerald-400 flex items-center gap-2">
-                    <BookOpen className="w-5 h-5 sm:w-6 sm:h-6" />
-                    GLOSSAIRE TECHNIQUE
-                  </h2>
-                  <span className="text-xs font-mono bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                    {discoveredTerms.filter(t => t in TERMS_DICTIONARY).length}/{Object.keys(TERMS_DICTIONARY).length}
-                  </span>
-                </div>
-                <button onClick={() => setShowGlossary(false)} className="text-slate-400 hover:text-white transition-colors p-1.5 hover:bg-slate-800 rounded-full">
-                  <X className="w-5 h-5 sm:w-6 sm:h-6" />
-                </button>
-              </div>
-              
-              <div className="overflow-y-auto overscroll-contain flex-1 p-5">
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {Object.entries(TERMS_DICTIONARY).map(([term, item]) => {
-                    const isDiscovered = discoveredTerms.includes(term) || isDevMode;
-                    return (
-                      <div key={term} className={`border p-3.5 rounded-xl transition-all ${
-                        isDiscovered 
-                          ? 'bg-slate-950/50 border-emerald-500/30' 
-                          : 'bg-slate-900/20 border-slate-800 opacity-50 grayscale'
-                      }`}>
-                        <div className="flex justify-between items-start mb-1">
-                          <h3 className={`text-sm font-bold ${isDiscovered ? 'text-emerald-400' : 'text-slate-600'}`}>
-                            {isDiscovered ? item.title : '???'} ({term})
-                          </h3>
-                          {!isDiscovered && <Lock className="w-3 h-3 text-slate-700 shrink-0 mt-1" />}
-                        </div>
-                        <p className={`text-xs sm:text-sm leading-relaxed ${isDiscovered ? 'text-slate-300' : 'text-slate-700 italic'}`}>
-                          {isDiscovered
-                            ? item.definition
-                            : level < 14
-                            ? `Survolez ou cliquez sur ce terme dans la mission (2,5 s) pour débloquer sa définition (+${TERM_DISCOVERY_POINTS} pts).`
-                            : 'Survolez ou cliquez sur ce terme dans la mission pour débloquer sa définition.'}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              
-              <div className="bg-slate-900/95 px-5 py-3.5 border-t border-white/10 shrink-0">
-                <button 
-                  onClick={() => setShowGlossary(false)}
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-bold text-sm transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] hover:shadow-[0_0_18px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.25)]"
-                >
-                  RETOUR À LA MISSION
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+          <GlossaryModal
+            key="glossary-modal"
+            discoveredTerms={discoveredTerms}
+            isDevMode={isDevMode}
+            level={level}
+            onClose={() => setShowGlossary(false)}
+          />
         )}
       </AnimatePresence>
 
-      {/* Progress Bar (Top edge under header) */}
-      {/* Dev Mode Modal */}
+      {/* Teacher Access Modal */}
       <AnimatePresence>
         {showDevModal && (
-          <motion.div
-            {...MODAL_BACKDROP_MOTION}
-            onClick={() => { setShowDevModal(false); setDevError(null); setDevPassword(''); }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4"
-          >
-            <motion.div
-              {...MODAL_PANEL_MOTION}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl p-6 max-w-sm w-full shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)]"
-            >
-              <div className="flex justify-between items-center mb-4">
-                <div className="flex items-center gap-2 text-indigo-400 font-bold">
-                  <GraduationCap className="w-5 h-5" />
-                  MODE ENSEIGNANT
-                </div>
-                <button onClick={() => { setShowDevModal(false); setDevError(null); setDevPassword(''); }} className="text-slate-400 hover:text-white">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              {isDevMode ? (
-                <div className="space-y-2.5">
-                  <p className="text-slate-300 text-sm mb-4">
-                    Le mode enseignant est actuellement activé. Vous pouvez consulter les réponses attendues et naviguer librement entre les niveaux.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowDevModal(false);
-                      setShowTeacherKit(true);
-                    }}
-                    className="w-full flex items-center justify-center gap-2 bg-indigo-950/70 hover:bg-indigo-900/70 text-indigo-200 font-bold py-2 rounded-lg transition-colors border border-indigo-500/40 text-sm"
-                  >
-                    <FileText className="w-4 h-4" />
-                    <span>Ouvrir le Kit Enseignant</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsDevMode(false);
-                      setShowDevModal(false);
-                    }}
-                    className="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 rounded-lg transition-colors border border-slate-600 text-sm"
-                  >
-                    DÉSACTIVER LE MODE ENSEIGNANT
-                  </button>
-                </div>
-              ) : (
-                <div>
-                  <form onSubmit={handleDevSubmit}>
-                    <input
-                      type="password"
-                      value={devPassword}
-                      onChange={(e) => {
-                        setDevPassword(e.target.value);
-                        if (devError) setDevError(null);
-                      }}
-                      placeholder="Mot de passe..."
-                      className={`w-full bg-slate-950 border ${devError ? 'border-red-500' : 'border-slate-700'} rounded-lg px-4 py-2 text-white focus:outline-none focus:border-indigo-500 mb-4`}
-                      autoFocus
-                    />
-                    {devError && <p className="text-red-500 text-xs mb-4">{devError}</p>}
-                    <button
-                      type="submit"
-                      disabled={isDevLoading}
-                      className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold py-2 rounded-lg transition-colors"
-                    >
-                      {isDevLoading ? 'VÉRIFICATION...' : 'ACTIVER'}
-                    </button>
-                  </form>
-                  <div className="mt-4 pt-3.5 border-t border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowDevModal(false);
-                        setDevError(null);
-                        setDevPassword('');
-                        setShowTeacherKit(true);
-                      }}
-                      className="w-full flex items-center justify-center gap-2 bg-slate-950/70 hover:bg-indigo-950/60 text-slate-300 hover:text-indigo-200 border border-white/10 hover:border-indigo-500/40 font-semibold py-2 px-3 rounded-lg text-xs transition-colors"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-indigo-400" />
-                      <span>Kit Enseignant (déroulé, programmes, débat)</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </motion.div>
-          </motion.div>
+          <TeacherAccessModal
+            key="teacher-access-modal"
+            isDevMode={isDevMode}
+            onAuthenticated={(answers) => setDevAnswers(answers)}
+            onDisableDevMode={() => setIsDevMode(false)}
+            onOpenTeacherKit={() => setShowTeacherKit(true)}
+            onClose={() => setShowDevModal(false)}
+          />
         )}
       </AnimatePresence>
 
@@ -1687,10 +1508,10 @@ export default function App() {
           <CinematicPlayer
             key="act2a-to-2b-cinematic"
             title="Transition · Vers la Gouvernance"
-            subtitle="Cœur HYDRA assaini · Salle d'Audit & Charte"
+            subtitle="Acte II terminé · Entrée dans l'Acte III"
             slides={ACT2A_TO_2B_CINEMATIC}
             nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle3, 'alert')}
-            finalCtaLabel="ENTRER EN GOUVERNANCE"
+            finalCtaLabel="ENTRER DANS L'ACTE III"
             isMuted={isMuted}
             onToggleMute={() => setIsMuted((m) => !m)}
             onComplete={() => handleCompleteCinematic('act2a-to-2b')}
@@ -1700,10 +1521,10 @@ export default function App() {
           <CinematicPlayer
             key="act2-to-3-cinematic"
             title="Transition · Vers le Mode Symbiose"
-            subtitle="Acte II terminé · Entrée dans l'Acte III"
+            subtitle="Acte III terminé · Entrée dans l'Acte IV"
             slides={ACT2_TO_3_CINEMATIC}
             nextRoomAssets={getRoomAssetUrls(ROOM_CONFIGS.salle4, 'alert')}
-            finalCtaLabel="ENTRER DANS L'ACTE III"
+            finalCtaLabel="ENTRER DANS L'ACTE IV"
             isMuted={isMuted}
             onToggleMute={() => setIsMuted((m) => !m)}
             onComplete={() => handleCompleteCinematic('act2-to-3')}
@@ -1714,7 +1535,7 @@ export default function App() {
       {/* Main Content Area */}
       <motion.main 
         className={`w-full relative ${
-          level > 0 && level < 14 && lives > 0
+          level > 0 && level < OUTRO_LEVEL && lives > 0
             ? isViewingRoom25D
               ? 'flex-1 h-full p-0'
               : 'flex-1 pt-14 md:pt-[68px] pb-6'
@@ -1727,7 +1548,7 @@ export default function App() {
       >
         <Suspense fallback={<LevelLoadingFallback />}>
         <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo(0, 0)}>
-          {level > 0 && lives === 0 && level !== 14 ? (
+          {level > 0 && lives === 0 && level !== OUTRO_LEVEL ? (
             <GameOver
               key="gameover"
               onRetry={startGame}
@@ -1807,7 +1628,7 @@ export default function App() {
                 saveFinalImageSafely(imgUrl);
               }}
             />
-          ) : activeRoom && level >= 1 && level <= 13 ? (
+          ) : activeRoom && level >= 1 && level <= TOTAL_PLAYABLE_LEVELS ? (
             <MissionRoom25D
               key={`room-${activeRoom.id}`}
               roomId={activeRoom.id}
@@ -1817,7 +1638,6 @@ export default function App() {
               collectedItems={collectedItems}
               usedItemIds={usedItemIds}
               roomScanCount={roomScanCounts[activeRoom.id] ?? 0}
-              midActHealCueKey={midActHealCueKey}
               onCollectItem={handleCollectItem}
               onUseItem={handleUseItem}
               onRoomScan={(costPoints) => handleRoomScan(activeRoom.id, costPoints)}
@@ -1842,7 +1662,7 @@ export default function App() {
                 saveFinalImageSafely(imgUrl);
               }}
             />
-          ) : level === 14 ? (
+          ) : level === OUTRO_LEVEL ? (
             <Outro 
               key="outro" 
               elapsedSeconds={elapsedSeconds} 
@@ -1922,9 +1742,11 @@ const Background = React.memo(({ level }: { level: number }) => {
   const actBackdrop =
     level <= 3
       ? '/chapters/acte-1.webp'
-      : level <= 10
+      : level <= 8
       ? '/chapters/acte-2.webp'
-      : '/chapters/acte-3.webp';
+      : level <= 10
+      ? '/chapters/acte-3.webp'
+      : '/chapters/acte-4.webp';
 
   return (
     <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-slate-950 select-none">

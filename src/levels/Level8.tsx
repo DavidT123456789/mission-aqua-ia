@@ -150,7 +150,7 @@ export default function Level8({ onComplete, onScoreUpdate, onMistake, diegeticM
           message={
             phase === 1 ? (
               <>
-                Les entraînements lourds sont délocalisés à Luleå, mais les <TechTerm term="Serveur">serveurs</TechTerm> locaux restés en ville dissipent encore une chaleur immense.
+                Les entraînements lourds sont délocalisés à Luleå, mais les <TechTerm term="Serveur">serveurs</TechTerm> locaux restés en ville dégagent encore une <TechTerm term="Chaleur fatale">chaleur fatale</TechTerm> immense.
               </>
             ) : (
               <>
@@ -165,7 +165,7 @@ export default function Level8({ onComplete, onScoreUpdate, onMistake, diegeticM
                   title: 'RÉSEAU DE CHALEUR RACCORDÉ',
                   message: (
                     <>
-                      En raccordant le <TechTerm term="Datacenter">datacenter</TechTerm> au réseau de chaleur urbain en boucle fermée, zéro eau n'est évaporée et 85 % de la chaleur est valorisée !
+                      En raccordant le <TechTerm term="Datacenter">datacenter</TechTerm> au réseau de chaleur urbain en boucle fermée, zéro eau n'est évaporée et 85 % de la <TechTerm term="Chaleur fatale">chaleur fatale</TechTerm> est valorisée !
                     </>
                   ),
                 }

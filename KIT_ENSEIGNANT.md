@@ -9,8 +9,8 @@ Fiche synthétique **sans corrigés** pour préparer, animer et débriefer **Mis
 ## 1. Déroulé de séance (1 h ou 2 h)
 
 ### 2 séances (2 × 55 min · Recommandé)
-- **Séance 1 (55 min · Actes I & II) :** Lancement *(5 min)* · **Niveaux 1 à 10** en autonomie *(40 min)* · mini-bilan sur les biais (N9) et le greenwashing (N10) *(10 min)*.
-- **Séance 2 (55 min · Acte III, Bonus & Débat) :** Reprise sur le même poste *(5 min)* · **Niveaux 11 à 13**, défis bonus et export du **dossier A4** *(35 min)* · débat oral collectif *(15 min)*.
+- **Séance 1 (55 min · Actes I à III) :** Lancement *(5 min)* · **Niveaux 1 à 10** en autonomie *(40 min)* · mini-bilan sur les biais (N9) et le greenwashing (N10) *(10 min)*.
+- **Séance 2 (55 min · Acte IV, Bonus & Débat) :** Reprise sur le même poste *(5 min)* · **Niveaux 11 à 13**, défis bonus et export du **dossier A4** *(35 min)* · débat oral collectif *(15 min)*.
 - *Coupure naturelle :* fin du Niveau 10 (sauvegarde automatique dans le navigateur du poste).
 
 ### 1 séance (55 min · Express)
@@ -22,14 +22,15 @@ Fiche synthétique **sans corrigés** pour préparer, animer et débriefer **Mis
 ### Repères pratiques en classe
 - **Binômes conseillés** (2 élèves par poste) pour stimuler l'argumentation et la lecture active.
 - **Chrono de mission indicatif (N1 à N12)** : mesure le temps actif sans limite bloquante ni Game Over de temps ; il se met automatiquement en pause hors onglet, pendant les écrans de transition et tout le Niveau 13.
-- **Vies & filet anti-blocage** : 3 vies au départ, indices méthodologiques gratuits débloqués dans NAÏA en cas d'erreur, achat d'un cœur possible (150 pts), 1 **Seconde chance** par partie (reprise au même niveau avec 2/3 vies) et **points de contrôle d'acte** à l'entrée de l'Acte II (N4) et de l'Acte III (N11) avec restauration 3/3 vies (+1 vie au N8).
+- **Vies & filet anti-blocage** : 3 vies au départ, indices méthodologiques gratuits débloqués dans NAÏA en cas d'erreur, achat d'un cœur possible (150 pts), 1 **Seconde chance** par partie (reprise au même niveau avec 2/3 vies) et **points de contrôle d'acte** à l'entrée de l'Acte II (N4), de l'Acte III (N9) et de l'Acte IV (N11) avec restauration 3/3 vies.
 - **Son facultatif** : casques ou mode muet, tout ce que dit **NAÏA** reste lisible à l'écran.
 - **Sauvegarde locale & export A4** : reprise exacte sur le même poste entre deux séances ; l'attestation / dossier A4 final propose un export PNG en mode clair **« éco-encre »** pour l'impression.
 
-### Vue d'ensemble des 3 actes (sans corrigés)
+### Vue d'ensemble des 4 actes (sans corrigés)
 - **Acte I — Urgence Hydrique (N1–N3) :** N1 Le Coût Caché · N2 Refroidissement · N3 Détection de Fuites.
-- **Acte II — IA Sobre (N4–N10) :** N4 Stratégie d'Implantation · N5 Optimisation Temporelle · N6 Sobriété Algorithmique · N7 Cycle de Vie du Matériel · N8 Valorisation Thermique · N9 Hygiène & Équité des Données · N10 La Charte Éthique.
-- **Acte III — Mode Symbiose (N11–N13) :** N11 L'Algorithme d'Arrosage · N12 L'Équilibre Global · N13 L'Innovation Lab.
+- **Acte II — Infrastructure Sobre (N4–N8) :** N4 Stratégie d'Implantation · N5 Optimisation Temporelle · N6 Sobriété Algorithmique · N7 Cycle de Vie du Matériel · N8 Valorisation Thermique.
+- **Acte III — Gouvernance & Éthique (N9–N10) :** N9 Hygiène & Équité des Données · N10 La Charte Éthique.
+- **Acte IV — Mode Symbiose (N11–N13) :** N11 L'Algorithme d'Arrosage · N12 L'Équilibre Global · N13 L'Innovation Lab.
 - **Écran final (chrono arrêté) :** 2 défis bonus *(Coût des puces GPU & Effet rebond)* + attestation / dossier A4.
 
 ---

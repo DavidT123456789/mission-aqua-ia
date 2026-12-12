@@ -1,11 +1,10 @@
 import {
   MAX_LIVES,
-  MID_ACT_TWO_HEAL_LEVEL,
   getActForLevel,
   type ActCheckpoint,
 } from '../constants';
 
-export type LifeRestoreKind = 'none' | 'plus_one' | 'full';
+export type LifeRestoreKind = 'none' | 'full';
 
 export interface LevelTransitionLifeRecovery {
   nextLives: number;
@@ -13,18 +12,19 @@ export interface LevelTransitionLifeRecovery {
 }
 
 /**
- * Returns true when entering `level` opens a recoverable Act Checkpoint (Act II at N4, Act III at N11).
+ * Returns true when entering `level` opens a recoverable Act Checkpoint
+ * (Act II at N4, Act III at N9, Act IV at N11).
  */
 export function isActCheckpointEntry(level: number): boolean {
   const act = getActForLevel(level);
-  return Boolean(act && (act.id === 2 || act.id === 3) && level === act.startLevel);
+  return Boolean(act && act.id > 1 && level === act.startLevel);
 }
 
 /**
  * Computes life recovery when transitioning into `nextLevel`.
- * - Entering Act II (N4) or Act III (N11): restores lives to 3/3 (aligns checkpoint entry with checkpoint resume, removing suicide-reset exploits).
- * - Entering N8 (mid-Act II): grants a single +1 life recovery if below max.
- * - All other levels (including N3 and N12): no automatic heal.
+ * - Entering Act II (N4), Act III (N9), or Act IV (N11): restores lives to 3/3
+ *   (aligns checkpoint entry with checkpoint resume, removing suicide-reset exploits).
+ * - All other levels: no automatic heal.
  */
 export function getLevelTransitionLifeRecovery(
   nextLevel: number,
@@ -36,14 +36,6 @@ export function getLevelTransitionLifeRecovery(
     return {
       nextLives: MAX_LIVES,
       restoreKind: clamped < MAX_LIVES ? 'full' : 'none',
-    };
-  }
-
-  if (nextLevel === MID_ACT_TWO_HEAL_LEVEL) {
-    const nextLives = Math.min(MAX_LIVES, clamped + 1);
-    return {
-      nextLives,
-      restoreKind: nextLives > clamped ? 'plus_one' : 'none',
     };
   }
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { LEVEL_NAMES, getActForLevel } from '../constants';
+import { LEVEL_NAMES, getActForLevel, type ActId } from '../constants';
 
 interface LevelHeaderProps {
   level: number;
@@ -9,7 +9,7 @@ interface LevelHeaderProps {
   compact?: boolean;
 }
 
-const ACT_THEMES: Record<1 | 2 | 3, { iconClass: string; kickerClass: string }> = {
+const ACT_THEMES: Record<ActId, { iconClass: string; kickerClass: string }> = {
   1: {
     iconClass: 'text-cyan-300/90',
     kickerClass: 'text-cyan-300/90',
@@ -19,6 +19,10 @@ const ACT_THEMES: Record<1 | 2 | 3, { iconClass: string; kickerClass: string }> 
     kickerClass: 'text-cyan-300/90',
   },
   3: {
+    iconClass: 'text-cyan-300/90',
+    kickerClass: 'text-cyan-300/90',
+  },
+  4: {
     iconClass: 'text-emerald-300/90',
     kickerClass: 'text-emerald-300/90',
   },

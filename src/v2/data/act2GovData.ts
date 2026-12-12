@@ -35,7 +35,7 @@ export const ACT2_TO_3_CINEMATIC: CinematicSlide[] = [
   {
     id: 'act2-to-3-1',
     imageUrl: '/v2/cinematics/act2-to-3-1.webp',
-    fallbackImageUrl: '/chapters/acte-3.webp',
+    fallbackImageUrl: '/chapters/acte-4.webp',
     speaker: 'naia',
     emotion: 'happy',
     speakerLabel: 'NAÏA · Charte Ratifiée',
@@ -45,7 +45,7 @@ export const ACT2_TO_3_CINEMATIC: CinematicSlide[] = [
   {
     id: 'act2-to-3-2',
     imageUrl: '/v2/cinematics/act2-to-3-2.webp',
-    fallbackImageUrl: '/chapters/acte-3.webp',
+    fallbackImageUrl: '/chapters/acte-4.webp',
     speaker: 'hydra',
     hydraTone: 'synced',
     speakerLabel: 'HYDRA · Mode Symbiose',
@@ -55,11 +55,11 @@ export const ACT2_TO_3_CINEMATIC: CinematicSlide[] = [
   {
     id: 'act2-to-3-3',
     imageUrl: '/v2/cinematics/act2-to-3-3.webp',
-    fallbackImageUrl: '/chapters/acte-3.webp',
+    fallbackImageUrl: '/chapters/acte-4.webp',
     speaker: 'naia',
     emotion: 'happy',
-    speakerLabel: 'NAÏA · Acte III : Mode Symbiose',
-    text: "Dernière étape dans l'Observatoire Solarpunk : programmons l'irrigation sobre, équilibrons les ressources du territoire et brevetons une innovation utile.",
+    speakerLabel: 'NAÏA · Acte IV : Mode Symbiose',
+    text: "Dernière étape dans l'Observatoire Symbiose : programmons l'irrigation sobre, équilibrons les ressources du territoire et brevetons une innovation utile.",
     camera: 'zoom-in',
   },
 ];
@@ -210,7 +210,7 @@ export const SALLE3_HOTSPOTS: RoomHotspot[] = [
   {
     id: 'exit-symbiose-observatory',
     label: 'Passerelle vers Symbiose',
-    subtitle: "Rejoindre l'Acte III",
+    subtitle: "Rejoindre l'Acte IV",
     kind: 'exit',
     layer: 'far',
     x: 87.5,
@@ -258,7 +258,8 @@ export const SALLE3_STABILIZATION_REPORTS: Record<9 | 10, StabilizationReport> =
 export const SALLE3_STAGE_VISUALS: StageVisualConfig = {
   altText: 'Salle de Gouvernance & Audit',
   maxStage: 2,
-  globalCrossfadeByStage: [0, 0.42, 1],
+  // Keep global crossfade at 0 until Stage 2 so the terrace doors stay solidly sealed until the Charter is ratified
+  globalCrossfadeByStage: [0, 0, 1],
   revealMasks: [
     {
       minStage: 1,
@@ -330,6 +331,6 @@ export function getSalle3GuideMessage(state: RoomState): {
   return {
     emotion: 'thinking',
     message:
-      "Les données sont propres et équitables ! Approchez-vous du pupitre central pour sceller la Charte municipale de l'IA Responsable.",
+      "Les données sont propres et équitables ! Approchez-vous du pupitre de la Charte pour sceller la Charte municipale de l'IA Responsable.",
   };
 }

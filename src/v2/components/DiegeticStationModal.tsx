@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { MODAL_BACKDROP_MOTION, MODAL_PANEL_MOTION } from '../../utils/motion';
 import { soundManager } from '../../utils/soundManager';
+import { UI_SURFACES } from '../../utils/uiTheme';
 import type { HydraTone, InventoryItem, StationThemeVariant } from '../types';
 
 export type { StationThemeVariant };
@@ -49,92 +50,27 @@ interface DiegeticStationModalProps {
   children: React.ReactNode;
 }
 
+const STATION_FRAME_BASE =
+  'bg-[#070b18]/[0.96] backdrop-blur-xl shadow-[0_32px_90px_rgba(0,0,0,0.86)]';
+
 const VARIANT_STYLES: Record<
   StationThemeVariant,
   {
-    frame: string;
-    headerBar: string;
-    accentDot: string;
+    border: string;
     maxWidth: string;
   }
 > = {
-  tablet: {
-    frame:
-      'border-cyan-400/25 bg-slate-950/95 shadow-[0_0_0_1px_rgba(34,211,238,0.08),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-cyan-400',
-    maxWidth: 'max-w-[860px]',
-  },
-  valves: {
-    frame:
-      'border-amber-500/25 bg-slate-950/95 shadow-[0_0_0_1px_rgba(245,158,11,0.08),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-amber-400',
-    maxWidth: 'max-w-5xl',
-  },
-  holotable: {
-    frame:
-      'border-sky-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(56,189,248,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-sky-400',
-    maxWidth: 'max-w-5xl',
-  },
-  datacenter: {
-    frame:
-      'border-cyan-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(6,182,212,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-cyan-400',
-    maxWidth: 'max-w-5xl',
-  },
-  workbench: {
-    frame:
-      'border-amber-400/25 bg-slate-950/95 shadow-[0_0_45px_rgba(245,158,11,0.10),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-amber-400',
-    maxWidth: 'max-w-5xl',
-  },
-  thermal: {
-    frame:
-      'border-orange-400/25 bg-slate-950/95 shadow-[0_0_45px_rgba(251,146,60,0.10),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-orange-400',
-    maxWidth: 'max-w-5xl',
-  },
-  governance: {
-    frame:
-      'border-indigo-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(129,140,248,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-indigo-400',
-    maxWidth: 'max-w-5xl',
-  },
-  charter: {
-    frame:
-      'border-emerald-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(16,185,129,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-emerald-400',
-    maxWidth: 'max-w-5xl',
-  },
-  agritech: {
-    frame:
-      'border-emerald-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(16,185,129,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-emerald-400',
-    maxWidth: 'max-w-6xl',
-  },
-  symbiose: {
-    frame:
-      'border-teal-400/30 bg-slate-950/95 shadow-[0_0_50px_rgba(45,212,191,0.12),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-teal-400',
-    maxWidth: 'max-w-5xl',
-  },
-  lab: {
-    frame:
-      'border-emerald-400/35 bg-slate-950/95 shadow-[0_0_55px_rgba(16,185,129,0.14),0_32px_90px_rgba(0,0,0,0.88)]',
-    headerBar: 'border-b border-white/[0.08] bg-slate-900/55',
-    accentDot: 'bg-amber-300',
-    maxWidth: 'max-w-6xl',
-  },
+  tablet: { border: 'border-cyan-400/20', maxWidth: 'max-w-[860px]' },
+  valves: { border: 'border-amber-400/20', maxWidth: 'max-w-5xl' },
+  holotable: { border: 'border-sky-400/20', maxWidth: 'max-w-5xl' },
+  datacenter: { border: 'border-cyan-400/20', maxWidth: 'max-w-5xl' },
+  workbench: { border: 'border-amber-400/20', maxWidth: 'max-w-5xl' },
+  thermal: { border: 'border-orange-400/20', maxWidth: 'max-w-5xl' },
+  governance: { border: 'border-indigo-400/20', maxWidth: 'max-w-5xl' },
+  charter: { border: 'border-emerald-400/20', maxWidth: 'max-w-5xl' },
+  agritech: { border: 'border-emerald-400/20', maxWidth: 'max-w-6xl' },
+  symbiose: { border: 'border-teal-400/20', maxWidth: 'max-w-5xl' },
+  lab: { border: 'border-emerald-400/25', maxWidth: 'max-w-6xl' },
 };
 
 export default function DiegeticStationModal({
@@ -301,15 +237,15 @@ export default function DiegeticStationModal({
         {...MODAL_PANEL_MOTION}
         onClick={(e) => e.stopPropagation()}
         data-testid="station-modal-frame"
-        className={`w-full ${style.maxWidth} max-h-full flex flex-col rounded-2xl sm:rounded-3xl border overflow-visible transition-colors duration-300 ${
+        className={`w-full ${style.maxWidth} max-h-full flex flex-col rounded-2xl sm:rounded-3xl border overflow-visible transition-colors duration-300 ${STATION_FRAME_BASE} ${
           isSolved
-            ? 'border-emerald-400/35 bg-slate-950/95 shadow-[0_0_45px_rgba(16,185,129,0.12),0_32px_90px_rgba(0,0,0,0.88)]'
-            : style.frame
+            ? 'border-emerald-400/35 shadow-[0_0_40px_rgba(16,185,129,0.10),0_32px_90px_rgba(0,0,0,0.86)]'
+            : style.border
         }`}
       >
         {/* Minimalist Single-Line Header (Stable height across locked & unlocked states) */}
         <div
-          className={`shrink-0 px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-t-2xl sm:rounded-t-3xl flex items-center justify-between gap-3 ${style.headerBar}`}
+          className="shrink-0 px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-t-2xl sm:rounded-t-3xl flex items-center justify-between gap-3 border-b border-white/[0.08] bg-white/[0.02]"
         >
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -318,7 +254,7 @@ export default function DiegeticStationModal({
                 soundManager.playClick();
                 onClose();
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-slate-300 hover:text-white bg-slate-900/80 hover:bg-slate-800 border border-white/12 px-2.5 py-1 rounded-xl transition-colors shrink-0 cursor-pointer whitespace-nowrap"
+              className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-xl shrink-0 whitespace-nowrap ${UI_SURFACES.subtleButton}`}
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span>Salle</span>
@@ -430,16 +366,10 @@ export default function DiegeticStationModal({
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: 4, scale: 0.97 }}
                           transition={{ duration: 0.14 }}
-                          className={`absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-slate-950 p-3 shadow-[0_20px_50px_rgba(0,0,0,0.9)] border ${
-                            hydraStatus === 'synced'
-                              ? 'border-emerald-400/40'
-                              : hydraStatus === 'warning'
-                              ? 'border-amber-400/40'
-                              : 'border-rose-400/40'
-                          }`}
+                          className={`absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-2xl p-3.5 ${UI_SURFACES.popover}`}
                         >
                           <span
-                            className={`block text-[10px] font-mono uppercase tracking-[0.14em] mb-1 ${
+                            className={`block text-[10px] font-mono uppercase tracking-[0.14em] mb-1.5 ${
                               hydraStatus === 'synced'
                                 ? 'text-emerald-300'
                                 : hydraStatus === 'warning'
@@ -542,7 +472,7 @@ export default function DiegeticStationModal({
                           transition={{ duration: 0.14 }}
                           onMouseEnter={() => setHoveredPopover('missing')}
                           onMouseLeave={() => setHoveredPopover((p) => (p === 'missing' ? null : p))}
-                          className="absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-slate-950/98 border border-white/15 p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.92)] space-y-2.5"
+                          className={`absolute right-0 top-full mt-2 z-50 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl p-3.5 space-y-2.5 ${UI_SURFACES.popover}`}
                         >
                           <span className="block text-[10px] font-mono uppercase tracking-[0.14em] text-amber-300">
                             {missingDocuments.length > 1
@@ -552,7 +482,7 @@ export default function DiegeticStationModal({
                           {missingDocuments.map((doc) => (
                             <div
                               key={doc.id}
-                              className="rounded-xl bg-amber-950/25 border border-amber-400/25 p-2.5 flex items-center justify-between gap-2.5"
+                              className={`rounded-xl p-2.5 flex items-center justify-between gap-2.5 ${UI_SURFACES.card}`}
                             >
                               <p className="text-xs text-slate-200 leading-snug">
                                 {doc.searchClue}
@@ -567,7 +497,7 @@ export default function DiegeticStationModal({
                                     setHoveredPopover(null);
                                     onLocateMissingDocument(doc.id);
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-[11px] font-mono font-semibold text-amber-200 shrink-0 transition-colors cursor-pointer whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-400/12 hover:bg-amber-400/20 border border-amber-400/30 text-[11px] font-medium text-amber-200 shrink-0 transition-colors cursor-pointer whitespace-nowrap"
                                 >
                                   <MapPin className="w-3 h-3 shrink-0" />
                                   <span>Repérer</span>
@@ -603,7 +533,7 @@ export default function DiegeticStationModal({
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
               data-testid="station-inline-memo"
-              className="shrink-0 border-b border-white/[0.08] bg-slate-900/72 px-3.5 py-2 sm:px-5"
+              className="shrink-0 border-b border-white/[0.08] bg-white/[0.025] px-3.5 py-2 sm:px-5"
             >
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3.5">
                 {/* Document Sprite + Content */}
@@ -631,7 +561,7 @@ export default function DiegeticStationModal({
                         <div
                           role="tablist"
                           aria-label="Documents collectés pour ce poste"
-                          className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-950/75 border border-white/[0.08] ml-auto sm:ml-2"
+                          className={`inline-flex items-center gap-0.5 p-0.5 rounded-lg ml-auto sm:ml-2 ${UI_SURFACES.segmentedTrack}`}
                         >
                           {collectedDocuments.map((doc, idx) => {
                             const isActiveTab = idx === selectedDocIndex;

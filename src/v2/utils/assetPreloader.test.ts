@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { ROOM_CONFIGS } from '../data/roomRegistry';
 import { ACT1_TO_ACT2_CINEMATIC, PROLOGUE_CINEMATIC } from '../data/act1Data';
 import { ACT2A_TO_2B_CINEMATIC } from '../data/act2CoreData';
@@ -97,6 +99,14 @@ test('getRoomPreloadPlan remains backward compatible and salle4 has no next prel
   const plan4 = getRoomPreloadPlan('salle4', ROOM_CONFIGS, CINEMATICS);
   assert.equal(plan4.background.length, 0);
 
+  assert.equal(ACT1_TO_ACT2_CINEMATIC.length, 3);
+  assert.equal(ACT2A_TO_2B_CINEMATIC.length, 3);
+  assert.equal(ACT2_TO_3_CINEMATIC.length, 3);
+
+  const plan2 = getStagedRoomPreloadPlan('salle2', ROOM_CONFIGS, CINEMATICS);
+  assert.ok(plan2.next.includes('/v2/cinematics/act2a-to-2b-2.webp'));
+  assert.ok(plan2.next.includes('/v2/cinematics/act2a-to-2b-3.webp'));
+
   const allCinematicUrls = [
     ...PROLOGUE_CINEMATIC,
     ...ACT1_TO_ACT2_CINEMATIC,
@@ -104,9 +114,23 @@ test('getRoomPreloadPlan remains backward compatible and salle4 has no next prel
     ...ACT2_TO_3_CINEMATIC,
   ].map((s) => s.imageUrl);
 
+  assert.equal(
+    new Set(allCinematicUrls).size,
+    allCinematicUrls.length,
+    'Every cinematic slide should use a distinct illustration'
+  );
+
   for (const url of allCinematicUrls) {
     assert.ok(url.endsWith('.webp'), `Expected WebP cinematic URL, got ${url}`);
     assert.ok(!url.includes('salle3-alert.jpg'), 'Legacy flat salle3-alert.jpg must not be referenced');
+    assert.ok(!url.includes('/v2/rooms/'), `Cinematic slide must not reuse a room backdrop: ${url}`);
+    const diskPath = join(process.cwd(), 'public', url.replace(/^\//, ''));
+    assert.ok(existsSync(diskPath), `Missing cinematic WebP asset on disk: ${url}`);
+  }
+
+  for (const actNum of [1, 2, 3, 4]) {
+    const chapterPath = join(process.cwd(), 'public', 'chapters', `acte-${actNum}.webp`);
+    assert.ok(existsSync(chapterPath), `Missing chapter backdrop on disk: /chapters/acte-${actNum}.webp`);
   }
 });
 

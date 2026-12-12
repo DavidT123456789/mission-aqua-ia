@@ -66,7 +66,7 @@ export const PROLOGUE_CINEMATIC: CinematicSlide[] = [
     fallbackImageUrl: '/chapters/acte-1.webp',
     speaker: 'hydra',
     speakerLabel: 'HYDRA · Surcharge',
-    text: 'Cœur GPU à 94 °C. Priorité absolue : maintien du calcul continu. Prélèvement hydraulique maximal maintenu sur le réseau municipal.',
+    text: 'Cœur GPU à 94 °C. Priorité absolue : maintien du calcul continu. Prélèvement hydrique maximal maintenu sur le réseau municipal.',
     camera: 'pan-right',
   },
   {
@@ -99,7 +99,7 @@ export const ACT1_TO_ACT2_CINEMATIC: CinematicSlide[] = [
     speaker: 'naia',
     emotion: 'happy',
     speakerLabel: 'NAÏA · Sas Déverrouillé',
-    text: "Bravo Agent ! L'urgence hydrique immédiate est contenue : le débit des vannes est régulé et la fuite souterraine est isolée (16 % du réseau stabilisé).",
+    text: "Bravo Agent ! L'urgence hydrique immédiate est contenue : le débit des vannes est régulé et la fuite souterraine est isolée (déjà 16 % d'eau préservée sur la mission).",
     camera: 'zoom-in',
   },
   {
@@ -117,8 +117,8 @@ export const ACT1_TO_ACT2_CINEMATIC: CinematicSlide[] = [
     fallbackImageUrl: '/chapters/acte-2.webp',
     speaker: 'naia',
     emotion: 'thinking',
-    speakerLabel: 'NAÏA · Acte II : IA Sobre',
-    text: "Nous entrons maintenant au cœur du datacenter HYDRA. À nous de repenser son implantation, ses algorithmes et d'imposer une charte éthique durable.",
+    speakerLabel: 'NAÏA · Acte II : Infrastructure',
+    text: "Nous entrons maintenant au cœur du datacenter HYDRA. À nous d'optimiser son implantation, sa consommation électrique, ses algorithmes et son matériel, puis de valoriser sa chaleur fatale.",
     camera: 'zoom-in',
   },
 ];

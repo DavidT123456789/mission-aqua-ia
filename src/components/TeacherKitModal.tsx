@@ -8,7 +8,6 @@ import {
   MessageSquare,
   Printer,
   X,
-  ShieldCheck,
   ChevronDown,
   Users,
   Timer,
@@ -23,6 +22,7 @@ import {
   EASE_OUT_EXPO,
   EASE_IN_OUT,
 } from '../utils/motion';
+import { UI_SURFACES } from '../utils/uiTheme';
 import {
   SESSION_PLANS,
   QUICK_ESSENTIALS,
@@ -416,27 +416,27 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="teacher-kit-title"
-      className="fixed inset-0 z-[125] flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-sm"
+      className={`fixed inset-0 z-[125] flex items-center justify-center p-3 sm:p-4 ${UI_SURFACES.modalBackdrop}`}
     >
       <motion.div
         {...MODAL_PANEL_MOTION}
         onClick={(e) => e.stopPropagation()}
-        className="bg-slate-900/95 backdrop-blur-xl border border-indigo-500/25 rounded-2xl max-w-3xl w-full h-[min(46rem,88vh)] flex flex-col overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_48px_rgba(0,0,0,0.65)]"
+        className={`${UI_SURFACES.modal} rounded-2xl max-w-3xl w-full h-[min(46rem,88vh)] flex flex-col overflow-hidden`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-white/10 bg-slate-900/95 shrink-0">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-white/[0.08] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-indigo-950/80 border border-indigo-500/35 flex items-center justify-center shrink-0">
-              <GraduationCap className="w-5 h-5 text-indigo-300" />
+            <div className="w-8 h-8 rounded-xl bg-indigo-400/[0.10] ring-1 ring-inset ring-indigo-400/20 flex items-center justify-center shrink-0">
+              <GraduationCap className="w-4 h-4 text-indigo-300" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2
                 id="teacher-kit-title"
-                className="text-base sm:text-lg font-bold text-white leading-tight truncate"
+                className="text-base font-semibold text-white leading-tight truncate"
               >
                 Kit enseignant
               </h2>
-              <p className="text-xs text-slate-400 truncate">
+              <p className="text-xs text-slate-400 truncate mt-0.5">
                 Préparer, animer et débriefer Mission Aqua IA
               </p>
             </div>
@@ -446,10 +446,10 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-950/70 hover:bg-indigo-900/70 text-indigo-200 border border-indigo-500/35 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${UI_SURFACES.secondaryButton}`}
               title="Imprimer ou enregistrer en PDF (fiche A4 complète)"
             >
-              <Printer className="w-3.5 h-3.5 shrink-0" />
+              <Printer className="w-3.5 h-3.5 text-slate-300 shrink-0" />
               <span className="hidden sm:inline">Imprimer / PDF</span>
               <span className="sm:hidden">PDF</span>
             </button>
@@ -457,16 +457,16 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Fermer le kit enseignant"
-              className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-white transition-colors hover:bg-slate-800 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className={`${UI_SURFACES.iconCloseButton} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
+        {/* Minimalist Underline Navigation Tabs */}
         <div
-          className="flex gap-1 sm:gap-1.5 px-4 sm:px-6 py-2.5 border-b border-white/10 bg-slate-950/45 shrink-0 overflow-x-auto"
+          className="flex items-center gap-5 px-4 sm:px-6 border-b border-white/[0.08] shrink-0 overflow-x-auto"
           role="tablist"
           aria-label="Sections du kit enseignant"
         >
@@ -482,23 +482,27 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 aria-selected={isActive}
                 aria-controls={`kit-panel-${tab.id}`}
                 onClick={() => handleTabChange(tab.id)}
-                className={`relative flex items-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+                className={`relative flex items-center gap-1.5 py-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:text-white ${
                   isActive
                     ? 'text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/50'
+                    : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
+                <Icon
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isActive ? 'text-indigo-300' : 'text-slate-500'
+                  }`}
+                />
+                <span className="hidden sm:inline">{tab.label}</span>
+                <span className="sm:hidden">{tab.mobileLabel}</span>
                 {isActive && (
                   <motion.span
                     layoutId="teacherKitActiveTab"
                     transition={SPRING_SNAPPY}
-                    className="absolute inset-0 rounded-lg bg-indigo-600 shadow-[0_0_12px_rgba(99,102,241,0.3)]"
+                    className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-indigo-400"
                     aria-hidden="true"
                   />
                 )}
-                <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />
-                <span className="relative z-10 hidden sm:inline">{tab.label}</span>
-                <span className="relative z-10 sm:hidden">{tab.mobileLabel}</span>
               </button>
             );
           })}
@@ -521,13 +525,13 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 aria-labelledby="kit-tab-deroule"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: EASE_OUT_EXPO } }}
-                className="space-y-3"
+                className="space-y-4"
               >
                 {/* Format switcher + Selected timeline */}
-                <section className="space-y-2">
+                <section className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div
-                      className="inline-flex items-center p-1 rounded-lg bg-slate-950/75 border border-white/10"
+                      className={UI_SURFACES.segmentedTrack}
                       role="group"
                       aria-label="Choisir la durée de séance"
                     >
@@ -540,7 +544,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                             type="button"
                             aria-pressed={isSelected}
                             onClick={() => setSessionFormat(formatId)}
-                            className={`relative px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+                            className={`relative px-2.5 sm:px-3 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
                               isSelected
                                 ? 'text-white'
                                 : 'text-slate-400 hover:text-slate-200'
@@ -550,7 +554,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                               <motion.span
                                 layoutId="teacherKitSessionFormat"
                                 transition={SPRING_SNAPPY}
-                                className="absolute inset-0 rounded-md bg-slate-800 shadow-sm"
+                                className="absolute inset-0 rounded-md bg-white/[0.11]"
                                 aria-hidden="true"
                               />
                             )}
@@ -574,32 +578,49 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                     </span>
                   </div>
 
-                  <div className="rounded-xl bg-slate-950/55 border border-white/10 overflow-hidden">
+                  <div className={`rounded-xl ${UI_SURFACES.card} overflow-hidden`}>
                     <div className="divide-y divide-white/[0.06]">
-                      {currentPlan.steps.map((step) => (
-                        <div
-                          key={step.duration}
-                          className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4"
-                        >
-                          <span
-                            className={`font-mono text-xs font-semibold text-cyan-300 tabular-nums shrink-0 ${
-                              sessionFormat === 'one_session' ? 'sm:w-16' : 'sm:w-32'
-                            }`}
+                      {currentPlan.steps.map((step) => {
+                        const durationParts = step.duration.split(' · ');
+                        const hasSplitDuration = durationParts.length === 2;
+                        return (
+                          <div
+                            key={step.duration}
+                            className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4"
                           >
-                            {step.duration}
-                          </span>
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="text-sm font-semibold text-white">
-                              {step.label}
+                            <div
+                              className={`shrink-0 ${
+                                sessionFormat === 'one_session' ? 'sm:w-16 pt-0.5' : 'sm:w-24 pt-0.5'
+                              }`}
+                            >
+                              {hasSplitDuration ? (
+                                <div className="flex sm:flex-col items-baseline sm:items-start gap-2 sm:gap-0.5">
+                                  <span className="text-xs font-medium text-indigo-200/95">
+                                    {durationParts[0]}
+                                  </span>
+                                  <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                                    {durationParts[1]}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="font-mono text-xs tabular-nums text-slate-300">
+                                  {step.duration}
+                                </span>
+                              )}
                             </div>
-                            <p className="text-xs text-slate-300 leading-relaxed">
-                              {renderStepDetail(step, handleTabChange)}
-                            </p>
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="text-[13px] sm:text-sm font-semibold text-white">
+                                {step.label}
+                              </div>
+                              <p className="text-xs text-slate-300 leading-relaxed">
+                                {renderStepDetail(step, handleTabChange)}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
-                    <div className="px-4 py-2 bg-slate-950/70 border-t border-white/[0.06] text-xs text-slate-400">
+                    <div className="px-4 py-2 bg-white/[0.02] border-t border-white/[0.06] text-xs text-slate-400">
                       {currentPlan.footnote}
                     </div>
                   </div>
@@ -607,10 +628,10 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
 
                 {/* 4 Scannable Classroom Essentials */}
                 <section className="space-y-2">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <h3 className="text-xs font-medium text-slate-400">
                     L’essentiel en classe
                   </h3>
-                  <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5 pt-2 border-t border-white/[0.08]">
+                  <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2 pt-2 border-t border-white/[0.07]">
                     {QUICK_ESSENTIALS.map((item) => {
                       const EssentialIcon = ESSENTIAL_ICONS[item.id];
                       return (
@@ -632,10 +653,10 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
 
                 {/* Progressive Disclosure Accordions */}
                 <section className="space-y-2 pb-1">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <h3 className="text-xs font-medium text-slate-400">
                     Pour aller plus loin
                   </h3>
-                  <div className="rounded-xl border border-white/10 bg-slate-950/40 divide-y divide-white/[0.06] overflow-hidden isolate">
+                  <div className={`rounded-xl ${UI_SURFACES.card} divide-y divide-white/[0.06] overflow-hidden isolate`}>
                     {CLASSROOM_GUIDES.map((guide, idx) => {
                       const isOpen = openGuideId === guide.id;
                       const isFirst = idx === 0;
@@ -711,7 +732,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 </p>
 
                 {/* Core Technologie Cycle 4 + Pix */}
-                <div className="rounded-xl border border-white/10 bg-slate-950/45 divide-y divide-white/[0.06] overflow-hidden">
+                <div className={`rounded-xl ${UI_SURFACES.card} divide-y divide-white/[0.06] overflow-hidden`}>
                   {TECHNO_CURRICULUM_ROWS.map((row) => {
                     const isOpen = openCurriculumIds.includes(row.id);
                     return (
@@ -766,7 +787,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                 </div>
 
                 {/* Optional Interdisciplinary Bridges (collapsed by default) */}
-                <div className="rounded-xl border border-white/10 bg-slate-950/35 overflow-hidden isolate">
+                <div className={`rounded-xl ${UI_SURFACES.cardMuted} overflow-hidden isolate`}>
                   <button
                     type="button"
                     aria-expanded={isBridgesOpen}
@@ -845,7 +866,7 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
                     return (
                       <div
                         key={item.id}
-                        className="rounded-xl bg-slate-950/50 border border-white/10 overflow-hidden"
+                        className={`rounded-xl ${UI_SURFACES.card} overflow-hidden`}
                       >
                         <div className="px-4 pt-3.5 pb-3 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -917,26 +938,10 @@ export default function TeacherKitModal({ onClose }: TeacherKitModalProps) {
           </div>
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-slate-900 via-slate-900/60 to-transparent transition-opacity duration-200 ${
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-8 rounded-b-2xl bg-gradient-to-t from-[#070b18] via-[#070b18]/60 to-transparent transition-opacity duration-200 ${
               canScrollDown ? 'opacity-100' : 'opacity-0'
             }`}
           />
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-t border-white/10 bg-slate-900/95 shrink-0">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 min-w-0">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="hidden sm:inline">Sans corrigés : les réponses restent protégées dans le Mode Enseignant.</span>
-            <span className="sm:hidden truncate">Sans corrigés · Mode Enseignant</span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-white/10 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
-          >
-            Fermer
-          </button>
         </div>
       </motion.div>
     </motion.div>

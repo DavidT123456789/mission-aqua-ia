@@ -12,9 +12,11 @@ import {
 } from 'lucide-react';
 import {
   LEVEL_NAMES,
+  TOTAL_PLAYABLE_LEVELS,
   formatMissionClock,
   LOCKOUT_RESTORE_LIVES,
   getActForLevel,
+  formatActRoman,
   type ActCheckpoint,
 } from '../constants';
 import ActionButton from '../components/ActionButton';
@@ -59,7 +61,7 @@ export default function GameOver({
     !canUseSecondChance &&
     Boolean(onResumeAct) &&
     Boolean(actCheckpoint) &&
-    (actCheckpoint?.actId === 2 || actCheckpoint?.actId === 3);
+    (actCheckpoint?.actId ?? 1) > 1;
   const checkpointAct = canResumeAct && actCheckpoint ? getActForLevel(actCheckpoint.level) : undefined;
 
   return (
@@ -170,7 +172,7 @@ export default function GameOver({
                       <span className="text-white font-semibold">{displayAgent}</span>,{' '}
                     </>
                   )}
-                  {isAnonymous ? 'Vous' : 'vous'} avez épuisé vos vies et votre seconde chance. NAÏA restaure votre point de contrôle au début de {checkpointAct.id === 2 ? "l'Acte II" : "l'Acte III"} : appuyez-vous sur les réponses notées dans votre cahier pour remonter rapidement !
+                  {isAnonymous ? 'Vous' : 'vous'} avez épuisé vos vies et votre seconde chance. NAÏA restaure votre point de contrôle au début de l&apos;Acte {formatActRoman(checkpointAct.id)} : appuyez-vous sur les réponses notées dans votre cahier pour remonter rapidement !
                 </>
               ) : (
                 <>
@@ -193,7 +195,7 @@ export default function GameOver({
                 </span>
                 <span className="font-mono font-bold text-white text-lg sm:text-xl tabular-nums leading-tight">
                   {level}
-                  <span className="text-slate-500 text-sm font-semibold">/13</span>
+                  <span className="text-slate-500 text-sm font-semibold">/{TOTAL_PLAYABLE_LEVELS}</span>
                 </span>
                 <span className="text-xs text-slate-400 truncate max-w-full">{levelName}</span>
               </div>

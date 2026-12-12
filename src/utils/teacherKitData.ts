@@ -4,7 +4,6 @@ import {
   MAX_LIVES,
   HEART_COST_POINTS,
   LOCKOUT_RESTORE_LIVES,
-  MID_ACT_TWO_HEAL_LEVEL,
 } from '../constants';
 
 export type SessionFormatId = 'two_sessions' | 'one_session';
@@ -146,13 +145,13 @@ export const SESSION_PLANS: Record<SessionFormatId, SessionPlan> = {
     steps: [
       {
         duration: 'Séance 1 · 55 min',
-        label: 'Actes I & II (Niveaux 1 à 10)',
+        label: 'Actes I à III (Niveaux 1 à 10)',
         detail:
           '5 min de lancement en binômes · 40 min d’autonomie (N1 à N10) · 10 min de mini-bilan sur les biais (N9) et le greenwashing (N10).',
       },
       {
         duration: 'Séance 2 · 55 min',
-        label: 'Acte III, Défis bonus & Débat',
+        label: 'Acte IV, Défis bonus & Débat',
         detail:
           '5 min de reprise sur le même poste · 35 min pour N11 à N13, défis bonus et export du dossier A4 · 15 min de débat oral collectif.',
       },
@@ -165,7 +164,7 @@ export const SESSION_PLANS: Record<SessionFormatId, SessionPlan> = {
     tabLabel: '1 séance (55 min)',
     title: 'Format express en 1 séance',
     subtitleLead: 'Découverte ciblée',
-    subtitleDetail: 'Actes I & II + débrief rapide',
+    subtitleDetail: 'Actes I à III + débrief rapide',
     steps: [
       {
         duration: '5 min',
@@ -223,13 +222,13 @@ export const CLASSROOM_GUIDES: ClassroomGuide[] = [
     bullets: [
       `${MAX_LIVES} vies au départ, avec indices méthodologiques gratuits débloqués dans NAÏA en cas d’erreur et achat d’une vie possible (${HEART_COST_POINTS} pts).`,
       `1 Seconde chance par partie : reprise immédiate sur le niveau en cours avec ${LOCKOUT_RESTORE_LIVES}/${MAX_LIVES} vies.`,
-      `Points de contrôle automatiques à l’entrée de l’Acte II (N4) et de l’Acte III (N11) avec restauration ${MAX_LIVES}/${MAX_LIVES} vies, plus +1 vie au Niveau ${MID_ACT_TWO_HEAL_LEVEL}.`,
+      `Points de contrôle automatiques à l’entrée de l’Acte II (N4), de l’Acte III (N9) et de l’Acte IV (N11) avec restauration ${MAX_LIVES}/${MAX_LIVES} vies.`,
       'Chrono de mission indicatif (N1 à N12) : mesure le temps actif sans compte à rebours stressant ; pause automatique hors onglet, pendant les bilans d’étape et tout le Niveau 13.',
     ],
   },
   {
     id: 'acts-overview',
-    title: 'Vue d’ensemble des 3 actes (sans corrigés)',
+    title: 'Vue d’ensemble des 4 actes (sans corrigés)',
     summary: 'Repérer rapidement ce que travaillent les élèves du N1 au N13.',
     bullets: [
       ...MISSION_ACTS.map((act) => {

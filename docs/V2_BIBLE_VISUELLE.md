@@ -7,8 +7,8 @@
 - **Courbe chromatique narrative** :
   - **Prologue & Acte I (Urgence Hydrique)** : crépuscule tendu, acier sombre, tuyauterie cuivre/acier, vapeur dense, halos rouge alerte (`#f43f5e`) et ambre (`#f59e0b`), basculant vers le cyan (`#06b6d4`) et l'émeraude (`#10b981`) à mesure que la Station de Pompage est stabilisée.
   - **Acte II — Salle 2 (Cœur Datacenter HYDRA)** : architecture monumentale bleue cobalt et acier froid, racks GPU, flux de refroidissement.
-  - **Acte II — Salle 3 (Salle de Gouvernance & Audit)** : verre architectural, carte territoriale lumineuse, ton neutre/institutionnel.
-  - **Acte III — Salle 4 (Observatoire Symbiose & Labo)** : Solarpunk lumineux, verrières végétalisées, eau cristalline, soleil levant.
+  - **Acte III — Salle 3 (Salle de Gouvernance & Audit)** : verre architectural, carte territoriale lumineuse, ton neutre/institutionnel.
+  - **Acte IV — Salle 4 (Observatoire Symbiose & Labo)** : Solarpunk lumineux, verrières végétalisées, eau cristalline, soleil levant.
 
 ---
 
@@ -30,9 +30,9 @@
 | Salle | Acte | Niveaux couverts | État initial | État final |
 | :--- | :--- | :--- | :--- | :--- |
 | **Salle 1 — Station de Pompage & Contrôle** | Acte I | N1, N2, N3 | Alerte rouge/ambre, vapeur, porte blindée verrouillée | Cyan/émeraude, vapeur dissipée, porte vers HYDRA ouverte |
-| **Salle 2 — Cœur du Datacenter HYDRA** | Acte II-A | N4, N5, N6, N7, N8 | Surchauffe, racks surchargés, échangeur en vapeur | Free cooling, boucle fermée, ascenseur vers Gouvernance ouvert |
-| **Salle 3 — Salle de Gouvernance & Audit** | Acte II-B | N9, N10 | Données fragmentées, anneaux d'alerte, baies scellées | Audit équitable, charte ratifiée, passerelle Symbiose ouverte |
-| **Salle 4 — Observatoire Symbiose & Innovation Lab** | Acte III | N11, N12, N13 | Aube fraîche, répartiteur à équilibrer, Lab en attente | Ville en symbiose Solarpunk dorée, terrasse finale ouverte |
+| **Salle 2 — Cœur du Datacenter HYDRA** | Acte II | N4, N5, N6, N7, N8 | Surchauffe, racks surchargés, échangeur en vapeur | Free cooling, boucle fermée, ascenseur vers Gouvernance ouvert |
+| **Salle 3 — Salle de Gouvernance & Audit** | Acte III | N9, N10 | Données fragmentées, anneaux d'alerte, baies scellées | Audit équitable, charte ratifiée, passerelle Symbiose ouverte |
+| **Salle 4 — Observatoire Symbiose & Innovation Lab** | Acte IV | N11, N12, N13 | Aube fraîche, répartiteur à équilibrer, Lab en attente | Ville en symbiose Solarpunk dorée, terrasse finale ouverte |
 
 ---
 
@@ -65,26 +65,30 @@ Tous les décors et plans de cinématiques sont au ratio **16:9**. Les portraits
 - `public/v2/cinematics/act1-to-2-2.jpg` *(16:9)* — Vue nocturne du monolithe HYDRA relié à la ville par des pipelines cyan, tours encore actives.
 - `public/v2/cinematics/act1-to-2-3.jpg` *(16:9)* — Entrée monumentale d'une salle de serveurs géante baignée d'une lumière bleu cobalt et cyan, allées de racks GPU.
 
-### Salle 2 — Cœur du Datacenter HYDRA (`Acte II-A`, N4–N8)
-- `public/v2/rooms/salle2-alert.jpg` *(16:9)* — Salle monumentale des baies GPU en surcharge thermique rouge/ambre : console cartographique (N4), mur de télémétrie réseau (N5), colonne neurale centrale (N6), établi de maintenance matériel (N7), échangeur thermique en vapeur (N8), ascenseur vitré verrouillé et 4 indices collectables.
-- `public/v2/rooms/salle2-stabilized.jpg` *(16:9)* — Variante stabilisée alignée au pixel près par traitement colorimétrique sélectif (remplaçable ultérieurement par une édition Nano Banana 3) : cœur neural et consoles basculés au cyan/émeraude, LED RAM passée au vert, fluides de l'échangeur refroidis et porte d'ascenseur déverrouillée.
+### Salle 2 — Cœur du Datacenter HYDRA (`Acte II`, N4–N8)
+- `public/v2/rooms/salle2/far-alert.webp` *(16:9)* — Salle monumentale des baies GPU en surcharge thermique rouge/ambre : console cartographique (N4), mur de télémétrie réseau (N5), colonne neurale centrale (N6), établi de maintenance matériel (N7), échangeur thermique en vapeur (N8), ascenseur vitré verrouillé et 4 indices collectables.
+- `public/v2/rooms/salle2/far-stabilized.webp` & `near-stabilized.webp` *(16:9 — édition alignée au pixel près)* : cœur neural et consoles basculés proprement au cyan/émeraude sans artefacts colorimétriques, vapeur dissipée, fluide bleu clair dans les voyants, LED RAM passée au vert émeraude sur l'établi nettoyé et portes de l'ascenseur panoramique physiquement ouvertes.
 
-### Cinématique 3 « Vers la Gouvernance »
-- `public/v2/cinematics/act2a-to-2b-1.jpg` *(16:9)* — Ascenseur panoramique montant depuis le cœur GPU refroidi vers l'atrium vitré de la Salle de Gouvernance.
-- Slide 2 réutilise `public/v2/rooms/salle3-alert.jpg`.
+### Cinématique 3 « Vers la Gouvernance » (`Acte II → III`)
+- `public/v2/cinematics/act2a-to-2b-1.webp` *(16:9)* — Ascenseur panoramique montant depuis le cœur GPU refroidi vers l'atrium vitré de la Salle de Gouvernance.
+- `public/v2/cinematics/act2a-to-2b-2.webp` *(16:9)* — Mur holographique d'archives numériques saturé en alerte rouge/ambre (230 To de flux bruts redondants et anneaux de verrouillage bloquant le redémarrage d'HYDRA).
+- `public/v2/cinematics/act2a-to-2b-3.webp` *(16:9)* — Plan rapproché sur le pupitre en marbre portant le sceau doré de la Charte municipale et la table holographique 3D d'audit territorial (centre en cyan, quartier périphérique sous-représenté en ambre) face à la ville riveraine au crépuscule (réplique éthique et citoyenne de NAÏA).
 
-### Salle 3 — Salle de Gouvernance & Audit (`Acte II-B`, N9–N10)
-- `public/v2/rooms/salle3-alert.jpg` *(16:9)* — Chambre civique vitrée au crépuscule : banc avec enquête terrain, grand mur holographique d'audit des données (N9), pupitre central de la Charte municipale (N10) et portes vitrées scellées.
-- `public/v2/rooms/salle3-stabilized.jpg` *(16:9)* — Variante stabilisée alignée au pixel près par traitement colorimétrique sélectif (remplaçable ultérieurement par une édition Nano Banana 3) : balises et sceaux passés à l'émeraude, ciel éclairci vers l'aube et portes vitrées déverrouillées.
+### Salle 3 — Salle de Gouvernance & Audit (`Acte III`, N9–N10)
+- `public/v2/rooms/salle3/far-alert.webp` *(16:9)* — Chambre civique vitrée au crépuscule : banc avec enquête terrain, grand mur holographique d'audit des données (N9), pupitre central de la Charte municipale (N10) et portes vitrées scellées.
+- `public/v2/rooms/salle3/far-stabilized.webp` *(16:9 — édition alignée au pixel près)* : balises passées à l'émeraude, ciel éclairci vers une aube pastel sur la ville riveraine, console d'audit turquoise et doubles portes vitrées physiquement ouvertes sur la terrasse végétalisée.
 
-### Cinématique 4 « Vers le Mode Symbiose »
-- `public/v2/cinematics/act2-to-3-1.jpg` *(16:9)* — Atrium de Gouvernance traversé par une impulsion cyan/émeraude partant du pupitre ratifié vers HYDRA.
-- `public/v2/cinematics/act2-to-3-2.jpg` *(16:9)* — Panorama extérieur d'HYDRA transformée à l'aube dorée : tours végétalisées sans panache de vapeur, panneaux solaires, fleuve limpide et éco-quartiers chauffés. Accompagné de l'emblème `public/v2/characters/hydra-synced.jpg` *(1:1)*.
-- `public/v2/cinematics/act2-to-3-3.jpg` *(16:9)* — Passerelle botanique vitrée menant à l'Observatoire Solarpunk au lever du soleil.
+### Cinématique 4 « Vers le Mode Symbiose » (`Acte III → IV`)
+- `public/v2/cinematics/act2-to-3-1.webp` *(16:9)* — Atrium de Gouvernance traversé par une impulsion cyan/émeraude partant du pupitre ratifié vers HYDRA.
+- `public/v2/cinematics/act2-to-3-2.webp` *(16:9)* — Panorama extérieur d'HYDRA transformée à l'aube dorée : tours végétalisées sans panache de vapeur, panneaux solaires, fleuve limpide et éco-quartiers chauffés. Accompagné de l'emblème `public/v2/characters/hydra-synced.webp` *(1:1)*.
+- `public/v2/cinematics/act2-to-3-3.webp` *(16:9)* — Passerelle botanique vitrée menant à l'Observatoire Solarpunk au lever du soleil.
 
-### Salle 4 — Observatoire Symbiose & Innovation Lab (`Acte III`, N11–N13)
-- `public/v2/rooms/salle4-alert.jpg` *(16:9)* — Verrière panoramique à l'aube fraîche : station agritech d'arrosage (N11), table circulaire du répartiteur territorial (N12), établi Innovation Lab (N13), terrasse verrouillée et 3 indices.
-- `public/v2/rooms/salle4-stabilized.jpg` *(16:9)* — Variante stabilisée alignée au pixel près par traitement colorimétrique sélectif (remplaçable ultérieurement par une édition Nano Banana 3) : lumière Solarpunk dorée, flux turquoise équilibrés, hologramme de brevet lumineux et loquet de terrasse vert émeraude.
+### Salle 4 — Observatoire Symbiose & Innovation Lab (`Acte IV`, N11–N13)
+- `public/v2/rooms/salle4/far-alert.webp` *(16:9)* — Verrière panoramique à l'aube fraîche : station agritech d'arrosage (N11), table circulaire du répartiteur territorial (N12), établi Innovation Lab (N13), terrasse verrouillée et 3 indices.
+- `public/v2/rooms/salle4/far-stabilized.webp` *(16:9 — édition alignée au pixel près)* : lumière Solarpunk dorée traversant la verrière, bassin turquoise scintillant, hologramme de brevet lumineux au-dessus de l'établi du Lab et porte vitrée cintrée physiquement ouverte sur la terrasse finale.
+
+### Fonds de Chapitres Hors-Salle (`public/chapters/`)
+- `acte-1.webp` (Acte I · Urgence Hydrique), `acte-2.webp` (Acte II · Infrastructure Sobre), `acte-3.webp` (Acte III · Gouvernance & Éthique — atrium vitré et sphère territoriale à l'aube), `acte-4.webp` (Acte IV · Mode Symbiose Solarpunk).
 
 ---
 

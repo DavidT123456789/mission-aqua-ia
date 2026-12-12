@@ -124,11 +124,11 @@ function SlotPortalTooltip({
           {isCollected ? (
             <>
               <span
-                className={`block text-[9.5px] font-mono uppercase tracking-[0.14em] mb-0.5 ${
+                className={`block text-[11px] font-medium mb-0.5 ${
                   isKeyReady
                     ? 'text-amber-300/95'
                     : isClueActive
-                    ? 'text-cyan-200'
+                    ? 'text-cyan-300'
                     : 'text-slate-400'
                 }`}
               >
@@ -140,7 +140,7 @@ function SlotPortalTooltip({
             </>
           ) : (
             <>
-              <span className="block text-[9.5px] font-mono uppercase tracking-[0.14em] text-amber-300/90 mb-0.5">
+              <span className="block text-[11px] font-medium text-amber-300/90 mb-0.5">
                 À repérer dans la salle
               </span>
               <span className="block text-xs text-slate-200 leading-snug">
@@ -505,7 +505,7 @@ export default function InventoryDock({
               ) : remainingClues > 0 && !scannerActive ? (
                 <span
                   aria-hidden="true"
-                  className="text-[10px] font-mono tabular-nums text-amber-300/95"
+                  className="text-[10px] font-mono tabular-nums text-cyan-200/80"
                 >
                   · {remainingClues}
                 </span>

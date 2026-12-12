@@ -39,18 +39,28 @@ export const ACT2A_TO_2B_CINEMATIC: CinematicSlide[] = [
     speaker: 'naia',
     emotion: 'happy',
     speakerLabel: 'NAÏA · Cœur HYDRA Assaini',
-    text: "L'infrastructure technique d'HYDRA respire enfin : les calculs lourds migrent vers le froid nordique et la chaleur urbaine est récupérée en boucle fermée.",
+    text: "L'infrastructure technique d'HYDRA respire enfin : les calculs lourds migrent vers le froid nordique et la chaleur fatale des serveurs est récupérée en boucle fermée pour le chauffage urbain.",
     camera: 'zoom-in',
   },
   {
     id: 'act2a-to-2b-2',
-    imageUrl: '/v2/rooms/salle3/far-alert.webp',
-    fallbackImageUrl: '/chapters/acte-2.webp',
+    imageUrl: '/v2/cinematics/act2a-to-2b-2.webp',
+    fallbackImageUrl: '/chapters/acte-3.webp',
     speaker: 'hydra',
     hydraTone: 'hostile',
-    speakerLabel: 'HYDRA · Gouvernance',
+    speakerLabel: 'HYDRA · Acte III : Gouvernance',
     text: "Redémarrage demandé. Mais 230 To d'archives brutes et l'absence de charte municipale bloquent encore la mise en conformité.",
     camera: 'pan-left',
+  },
+  {
+    id: 'act2a-to-2b-3',
+    imageUrl: '/v2/cinematics/act2a-to-2b-3.webp',
+    fallbackImageUrl: '/chapters/acte-3.webp',
+    speaker: 'naia',
+    emotion: 'thinking',
+    speakerLabel: 'NAÏA · Acte III : Gouvernance',
+    text: "Réparer la machine ne suffit pas : qui décide des données qu'HYDRA utilise et des règles qu'elle doit respecter ? Entrons auditer ses archives et sceller une charte citoyenne exigeante.",
+    camera: 'zoom-in',
   },
 ];
 
@@ -153,7 +163,7 @@ export const SALLE2_ITEMS: InventoryItem[] = [
     relatedLevel: 8,
     hintTip:
       'Suivez le fluide étape par étape en alternant toujours un échangeur et une conduite jusqu’au retour refroidi.',
-    glossaryTerms: ['Serveur', 'Eau virtuelle'],
+    glossaryTerms: ['Serveur', 'Chaleur fatale', 'Eau virtuelle'],
   },
 ];
 
@@ -279,7 +289,7 @@ export const SALLE2_HOTSPOTS: RoomHotspot[] = [
   {
     id: 'exit-governance-hall',
     label: 'Ascenseur vers Gouvernance',
-    subtitle: 'Rejoindre la Salle 3',
+    subtitle: "Rejoindre l'Acte III",
     kind: 'exit',
     layer: 'far',
     x: 89.5,
@@ -362,14 +372,15 @@ export const SALLE2_STABILIZATION_REPORTS: Record<
     stationLabel: 'Échangeur Thermique',
     summary:
       "Un circuit hydraulique étanche en boucle fermée supprime l'évaporation tout en valorisant la chaleur fatale des serveurs vers les besoins de chauffage urbains.",
-    glossaryTerms: ['Serveur', 'Refroidissement', 'Datacenter'],
+    glossaryTerms: ['Serveur', 'Refroidissement', 'Chaleur fatale', 'Datacenter'],
   },
 };
 
 export const SALLE2_STAGE_VISUALS: StageVisualConfig = {
   altText: 'Cœur du Datacenter HYDRA',
   maxStage: 5,
-  globalCrossfadeByStage: [0, 0.14, 0.3, 0.5, 0.72, 1],
+  // Keep global crossfade at 0 until Stage 5 so the elevator doors stay solidly closed until all 5 systems are stabilized
+  globalCrossfadeByStage: [0, 0, 0, 0, 0, 1],
   revealMasks: [
     {
       minStage: 1,
@@ -531,7 +542,7 @@ export function getSalle2GuideMessage(state: RoomState): {
       return {
         emotion: 'thinking',
         message:
-          "Dernier point chaud ici : l'échangeur thermique à droite dissipe encore de la vapeur. Raccordez-le en boucle fermée pour passer à la gouvernance.",
+          "Dernier point chaud ici : l'échangeur thermique à droite rejette encore de la vapeur. Raccordez-le en boucle fermée pour passer à la gouvernance.",
       };
   }
 }

@@ -244,7 +244,8 @@ export const SALLE4_STABILIZATION_REPORTS: Record<
 export const SALLE4_STAGE_VISUALS: StageVisualConfig = {
   altText: 'Observatoire Symbiose & Innovation Lab',
   maxStage: 3,
-  globalCrossfadeByStage: [0, 0.28, 0.62, 1],
+  // Keep global crossfade at 0 until Stage 3 so the arched terrace door stays solidly closed until all 3 systems are stabilized
+  globalCrossfadeByStage: [0, 0, 0, 1],
   revealMasks: [
     {
       minStage: 1,

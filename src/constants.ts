@@ -13,10 +13,22 @@ export const LAB_REOPEN_PENALTY_POINTS = 50;
 export const TERM_DISCOVERY_DELAY_MS = 2500; // 2,5 s de lecture avant validation dans le glossaire
 export const TERM_DISCOVERY_POINTS = 15;
 export const LOCKOUT_RESTORE_LIVES = 2; // Reprise avec 2 vies sur 3 pour maintenir la tension
-export const MID_ACT_TWO_HEAL_LEVEL = 8; // Unique palier intermédiaire (+1 vie) au milieu de l'Acte II (N4–N10)
+
+export type ActId = 1 | 2 | 3 | 4;
+
+const ACT_ROMAN: Record<ActId, string> = {
+  1: 'I',
+  2: 'II',
+  3: 'III',
+  4: 'IV',
+};
+
+export function formatActRoman(actId: ActId): string {
+  return ACT_ROMAN[actId];
+}
 
 export interface ActCheckpoint {
-  actId: 1 | 2 | 3;
+  actId: ActId;
   level: number;
   score: number;
   baseNetworkWater: number;
@@ -83,7 +95,7 @@ export const FACTS: Record<number, string> = {
 };
 
 export interface MissionAct {
-  id: 1 | 2 | 3;
+  id: ActId;
   label: string;
   title: string;
   subtitle: string;
@@ -96,27 +108,46 @@ export const MISSION_ACTS: MissionAct[] = [
     id: 1,
     label: 'ACTE I',
     title: 'Urgence Hydrique',
-    subtitle: 'Mesurer la soif d\'HYDRA et stopper les pertes immédiates',
+    subtitle: "Mesurer la soif d'HYDRA et stopper les pertes immédiates",
     startLevel: 1,
     endLevel: 3,
   },
   {
     id: 2,
     label: 'ACTE II',
-    title: 'IA Sobre',
-    subtitle: 'Reconstruire, optimiser et encadrer l\'infrastructure',
+    title: 'Infrastructure Sobre',
+    subtitle: "Optimiser l'implantation, l'énergie, les algorithmes et la thermique",
     startLevel: 4,
-    endLevel: 10,
+    endLevel: 8,
   },
   {
     id: 3,
     label: 'ACTE III',
+    title: 'Gouvernance & Éthique',
+    subtitle: "Assainir les données, corriger les biais et encadrer HYDRA",
+    startLevel: 9,
+    endLevel: 10,
+  },
+  {
+    id: 4,
+    label: 'ACTE IV',
     title: 'Mode Symbiose',
-    subtitle: 'Mettre l\'IA sobre au service de l\'eau et de l\'éco-innovation',
+    subtitle: "Mettre l'IA sobre au service de l'eau et de l'éco-innovation",
     startLevel: 11,
     endLevel: 13,
   },
 ];
+
+export const TOTAL_PLAYABLE_LEVELS = MISSION_ACTS[MISSION_ACTS.length - 1].endLevel;
+export const OUTRO_LEVEL = TOTAL_PLAYABLE_LEVELS + 1;
+
+export function getActById(actId: ActId): MissionAct {
+  const act = MISSION_ACTS.find((item) => item.id === actId);
+  if (!act) {
+    throw new Error(`Unknown ActId: ${actId}`);
+  }
+  return act;
+}
 
 export function getActForLevel(level: number): MissionAct | undefined {
   return MISSION_ACTS.find((act) => level >= act.startLevel && level <= act.endLevel);
